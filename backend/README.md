@@ -43,6 +43,14 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 
 Each run uses one request of your free Gemini quota.
 
+Two test images are included (their true values are listed in the scripts that draw them):
+
+- `samples\bus-a.png`: a clean, straight graph. Gemini read it exactly.
+- `samples\photo.jpg`: a simulated phone photo of a printed page (tilted, uneven light, grain). On
+  2026-12-20 Gemini misread it by a few metres per point, because it measured against the image
+  edges instead of the tilted grid, and the flat part came out sloping slightly. Validation flagged
+  every wrong value for the teacher. This is why the teacher check exists.
+
 ## Test
 
 ```powershell

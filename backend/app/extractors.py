@@ -65,6 +65,11 @@ Report only what is drawn. Do not explain what the graph means or what
 happened (for example, do not say whether anything stopped or moved)."""
 
 
+# 429: free-tier limit used up. 500/503: Google's side is busy or failing.
+# For these the fallback model is tried; other errors (a bad key, say) stop at once.
+TRY_FALLBACK_CODES = {429, 500, 503}
+
+
 class GeminiExtractor:
     def __init__(self, api_key: str, model: str, fallback_model: str | None = None):
         if not api_key:
@@ -96,8 +101,8 @@ class GeminiExtractor:
                     last_error = f"{model} returned a table we could not read ({type(exc).__name__})."
                 except errors.APIError as exc:
                     last_error = f"{model} refused the request (HTTP {exc.code}): {str(exc.message)[:200]}"
-                    if exc.code == 429:
-                        break  # free-tier limit used up: try the fallback model
+                    if exc.code in TRY_FALLBACK_CODES:
+                        break  # limit used up or model busy: try the fallback model
                     raise ExtractionError(last_error) from exc
         raise ExtractionError(last_error)
 
