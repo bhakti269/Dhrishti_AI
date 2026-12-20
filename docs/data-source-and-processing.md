@@ -1,8 +1,9 @@
 # Data source and processing approach
 
 Drishti AI does **not train its own AI model**, so it does not need a large training dataset.
-It uses Google's Gemini, an already-trained vision-language model, only to **read** a graph
-image into a table. Everything after that is plain code and a teacher's check.
+It uses Google's Gemini, an already-trained model, for two jobs only: to **read** a graph image into
+a table, and to word the tutor's hints from the student's answer. The numbers, the checks and the
+sound are plain code, and a teacher checks every table.
 
 This page explains where our data comes from and what we do with it, step by step.
 
@@ -13,7 +14,8 @@ This page explains where our data comes from and what we do with it, step by ste
 | 1 | **Teacher uploads** (main source) | A photo or scan of a graph from the class textbook, plus the question the teacher wants to ask | The graphs students actually hear | Built (Phase 2) |
 | 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 7 images |
 | 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
-| 4 | **Pilot logs** | Whether each answer was right, time taken, hints used (no names) | Showing if students learn | Planned (Phase 5) |
+| 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4), not stored |
+| 5 | **Pilot logs** | Whether each answer was right, time taken, hints used (no names) | Showing if students learn | Planned (Phase 5) |
 
 ### Source 1: Teacher uploads
 - Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
@@ -35,7 +37,8 @@ and [`scripts/try_folder.py`](../backend/scripts/try_folder.py) scores every rea
 
 ### Source 3: Hand-checked tables
 [`frontend/src/data/graphs.js`](../frontend/src/data/graphs.js) holds two bus graphs typed in by hand,
-in the same table format a teacher will lock. Later, these will come from the backend.
+in the same table format a teacher locks. The backend has the same two (`app/samples.py`, a test
+checks they match) so the tutor works with them too.
 
 ## 2. Processing pipeline
 
@@ -48,6 +51,7 @@ flowchart LR
     E --> F[5. Teacher checks,<br/>fixes and locks<br/>Phase 3]
     F --> G[6. Turn into sound<br/>sonify.js]
     G --> H[Student hears<br/>the graph]
+    H --> I[7. Student answers<br/>tutor.py]
 ```
 
 ### Step 1: Clean the image ([`images.py`](../backend/app/images.py))
@@ -136,6 +140,18 @@ This is ordinary code, not AI, so it is exact and the same every time.
 - A soft click marks each grid step on the time axis.
 - A flat part of the graph gives a steady tone.
 
+### Step 7: The tutor ([`tutor.py`](../backend/app/tutor.py), Phase 4)
+- The student types an answer, or speaks it. Spoken words are shown in the answer box to be corrected
+  before anything is sent.
+- Plain code ([`analysis.py`](../backend/app/analysis.py)) works out the facts from the locked table: each
+  part of the line, its rate, and a steady version to compare. It also notes which readings the answer
+  mentions.
+- Gemini gets the table, the facts, the conversation and the hint level (1 to 4, set by code). It judges
+  the answer and words one hint.
+- The backend checks the reply: any number that is not in the table, or a reading named too early,
+  and the reply is replaced by a fixed hint. If Gemini is busy, the fixed hints are used too.
+- Nothing about the student is stored. (Pilot logs are Phase 5.)
+
 ## 3. How we check accuracy
 
 Results from 2026-12-20:
@@ -159,10 +175,18 @@ same script. We will report how many values Gemini reads exactly and how many wr
 
 ## 4. Privacy and safety
 
-- **No student personal data** goes to the AI. Only textbook graph images are uploaded.
+- **No student personal data** goes to the AI: no name, no id, no photo. Graph reading sends only
+  textbook graph images.
+- **The tutor sends the student's answer text** and the conversation to Gemini, to choose the next
+  hint. The screen tells the student this. Nothing is stored.
+- On Gemini's free tier, Google may use requests to improve its products. That is acceptable for our
+  team demos only. Before real students use it, we switch to a paid tier (not used for training) or set
+  `DRISHTI_TUTOR=offline`, which uses fixed hints and sends nothing.
+- **Voice typing** uses the browser's speech service, which may send the audio to Google or Microsoft.
+  The screen says so, and typing always works instead.
 - Photo details (location, camera, time) are removed before anything is saved or sent.
 - The API key is kept only in `backend/.env`, which git ignores.
-- On Gemini's free tier, Google may use the requests to improve its products. That is why we send only textbook graphs.
 - Planned pilot logs (Phase 5) will store results without names.
-- The AI only reads the graph and never gives the student the answer. Everything the student hears
-  comes from a table a teacher has checked.
+- The AI never just gives the student the answer: the hint ladder is kept by code, and every number
+  in a hint is checked against the table. Everything the student hears comes from a table a teacher
+  has checked.

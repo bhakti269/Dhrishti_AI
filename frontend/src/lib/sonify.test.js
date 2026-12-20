@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  contrastAvailable,
+  contrastVersion,
   detectSegments,
   freqAtX,
   tickXs,
@@ -115,5 +117,35 @@ describe('words', () => {
   it('never gives away the answer in the graph description', () => {
     const text = describeGraph(busA, 'en').toLowerCase()
     expect(text).not.toMatch(/stop|flat|steady|constant/)
+  })
+})
+
+describe('steady version to compare', () => {
+  const busA = GRAPHS[0].points
+  const busB = GRAPHS[1].points
+
+  it('is offered for bus A but not for the already steady bus B', () => {
+    expect(contrastAvailable(busA)).toBe(true)
+    expect(contrastAvailable(busB)).toBe(false)
+  })
+
+  it('is not offered for a line that goes back down', () => {
+    const trip = [{ x: 0, y: 0 }, { x: 10, y: 400 }, { x: 30, y: 400 }, { x: 40, y: 0 }]
+    expect(contrastAvailable(trip)).toBe(false)
+  })
+
+  it('keeps the start, the end and the times, and climbs evenly', () => {
+    const steady = contrastVersion(busA)
+    expect(steady.map((p) => p.x)).toEqual([0, 2, 4, 7, 9])
+    expect(steady[0].y).toBe(0)
+    expect(steady[4].y).toBe(3)
+    expect(contrastAvailable(steady)).toBe(false) // it is steady now
+  })
+
+  it('uses the same notes for the start and end as the real graph', () => {
+    const real = withFrequencies(busA)
+    const steady = withFrequencies(contrastVersion(busA))
+    expect(steady[0].freq).toBe(real[0].freq)
+    expect(steady[4].freq).toBe(real[4].freq)
   })
 })

@@ -39,6 +39,7 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 | `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, Hindi falling back to English |
+| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or a sample (`bus-a`, `bus-b`); an empty answer asks for a hint. Nothing is stored |
 
 Status of a graph: `NEEDS_REVIEW` → (teacher locks) → `LOCKED` → (teacher unlocks) → `NEEDS_REVIEW`.
 `EXTRACTION_FAILED` graphs can be read again or typed in by hand; either makes them `NEEDS_REVIEW`.
@@ -129,6 +130,10 @@ The tests use the mock extractor, so they run offline and use no quota.
 | `GEMINI_MODEL` | `gemini-3.8-flash` | The model that reads graphs |
 | `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Tried once if the main model's limit is used up |
 | `DRISHTI_EXTRACTOR` | `gemini` with a key, else `mock` | Force `mock` for offline demos |
+| `DRISHTI_TUTOR` | `gemini` with a key, else `offline` | `offline` uses fixed hints only: no student text leaves the computer |
+| `GEMINI_TUTOR_MODEL` | same as `GEMINI_MODEL` | The model the tutor uses (it falls back to `GEMINI_FALLBACK_MODEL`) |
 
 Free-tier note: Google may use free-tier requests to improve its products. Upload only textbook graph
-images, never anything about students.
+images, never anything about students. The tutor sends the student's answer text (never a name) to
+Gemini: fine for demos with the team, but before real students use it, switch the key to a paid tier
+or set `DRISHTI_TUTOR=offline`.

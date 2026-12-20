@@ -1,6 +1,6 @@
 // Verified graph tables (format: docs/graph-table-format.md).
-// In Phase 2 these come from the backend after the teacher confirms them.
-// For now they are typed in by hand, as a teacher-verified table would be.
+// Graphs a teacher locks come from the backend; these two always work offline.
+// They are typed in by hand and checked (backend/app/samples.py has the same two).
 
 export const GRAPHS = [
   {

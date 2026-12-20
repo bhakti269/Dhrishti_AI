@@ -23,7 +23,9 @@ class Settings:
     gemini_api_key: str = ""
     gemini_model: str = DEFAULT_MODEL
     gemini_fallback_model: str = DEFAULT_FALLBACK_MODEL
+    tutor_model: str = DEFAULT_MODEL  # can differ from the graph reader
     extractor: str = "mock"  # "gemini" or "mock"
+    tutor: str = "offline"  # "gemini" or "offline" (fixed hints, nothing leaves the computer)
     data_dir: Path = BACKEND_DIR / "data"
     allowed_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -43,10 +45,16 @@ def get_settings() -> Settings:
     key = os.environ.get("GEMINI_API_KEY", "").strip()
     # Use Gemini when a key is set, unless DRISHTI_EXTRACTOR says otherwise.
     extractor = os.environ.get("DRISHTI_EXTRACTOR", "gemini" if key else "mock")
+    # The tutor sends the student's answer text (never a name) to Gemini.
+    # On the free tier Google may use it: switch the key to the paid tier,
+    # or set DRISHTI_TUTOR=offline, before real students use it.
+    tutor = os.environ.get("DRISHTI_TUTOR", "gemini" if key else "offline")
     return Settings(
         gemini_api_key=key,
         gemini_model=os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
         gemini_fallback_model=os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL),
+        tutor_model=os.environ.get("GEMINI_TUTOR_MODEL", os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)),
         extractor=extractor,
+        tutor=tutor,
         data_dir=Path(os.environ.get("DRISHTI_DATA_DIR", BACKEND_DIR / "data")),
     )

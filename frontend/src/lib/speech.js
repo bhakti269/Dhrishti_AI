@@ -27,14 +27,19 @@ function pickVoice(lang) {
   return indian || list[0] || null
 }
 
-export function speak(text, lang) {
-  if (!supported()) return
+// onEnd (optional) runs when the voice has finished speaking.
+export function speak(text, lang, onEnd) {
+  if (!supported()) {
+    onEnd?.()
+    return
+  }
   window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   const voice = pickVoice(lang)
   if (voice) utterance.voice = voice
   utterance.lang = lang === 'hi' ? 'hi-IN' : 'en-IN'
   utterance.rate = 0.95
+  if (onEnd) utterance.onend = onEnd
   window.speechSynthesis.speak(utterance)
 }
 

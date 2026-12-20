@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
-import { withFrequencies } from './lib/sonify.js'
+import { contrastAvailable, contrastVersion, withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, onVoicesChanged, speak, stopSpeaking } from './lib/speech.js'
+import { canListen, listen } from './lib/listen.js'
 import { UI, describeGraph, describePoint } from './lib/words.js'
 import GraphPicture from './components/GraphPicture.jsx'
 import './App.css'
@@ -12,6 +13,8 @@ import './App.css'
 // from 0 to 60 seconds in steps of 10 plays as fast as one from 0 to 6.
 const SECONDS_PER_STEP = { normal: 1, slow: 2 }
 const NO_MARK = { start: null, end: null }
+const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
+const HISTORY_SENT = 8 // the backend accepts at most 12 turns
 
 export default function App() {
   const [engine] = useState(() => new AudioEngine())
@@ -30,8 +33,18 @@ export default function App() {
   const [message, setMessage] = useState(UI.en.welcome)
   const [appVoice, setAppVoice] = useState(true)
   const [hindiVoice, setHindiVoice] = useState(false)
+  const [contrastOn, setContrastOn] = useState(false)
+  const [tutor, setTutor] = useState(NEW_TUTOR)
+  const [answer, setAnswer] = useState('')
+  const [tutorMode, setTutorMode] = useState(null) // 'gemini', 'offline', or null when unknown
+  const [listening, setListening] = useState(false)
+  const [voiceNote, setVoiceNote] = useState('')
   const speakTimer = useRef(null)
   const playerRef = useRef(null)
+  const answerRef = useRef(null)
+  const stopListening = useRef(null)
+  const tutorRequest = useRef(0) // replies for an older graph are ignored
+  const contrastPending = useRef(null) // the steady version waiting for its introduction
 
   const graph = graphs.find((g) => g.id === graphId) ?? graphs[0]
   const notes = useMemo(() => withFrequencies(graph.points), [graph])
@@ -43,6 +56,7 @@ export default function App() {
   // makeText(lang) returns the text in that language.
   function announce(makeText, forLang = lang) {
     clearTimeout(speakTimer.current) // a newer message replaces a pending one
+    contrastPending.current = null
     setMessage(makeText(forLang))
     if (!appVoice) return
     const speakLang = forLang === 'hi' && !hindiVoice ? 'en' : forLang
@@ -54,6 +68,7 @@ export default function App() {
   })
 
   function startPlayback(fromX, toX, secondsPerUnit) {
+    contrastPending.current = null
     stopSpeaking()
     clearTimeout(speakTimer.current)
     engine.play({
@@ -85,6 +100,14 @@ export default function App() {
   }
 
   function togglePlay() {
+    if (playing && contrastOn) {
+      engine.stop()
+      setPlaying(false)
+      setContrastOn(false)
+      setPlayheadX(null)
+      announce((l) => UI[l].paused)
+      return
+    }
     if (playing) {
       const x = engine.stop()
       setPlaying(false)
@@ -108,6 +131,7 @@ export default function App() {
 
   function step(i) {
     const k = Math.min(Math.max(i, 0), last)
+    contrastPending.current = null
     engine.stop()
     setPlaying(false)
     setPausedX(null)
@@ -146,7 +170,7 @@ export default function App() {
   function toggleSpeed() {
     const nextSlow = !slow
     setSlow(nextSlow)
-    if (playing) {
+    if (playing && !contrastOn) {
       // Carry on from the same place at the new speed.
       const x = engine.stop()
       startPlayback(x ?? graph.points[0].x, playTo, speedFor(nextSlow))
@@ -193,7 +217,147 @@ export default function App() {
     setPlayTo(null)
     setIndex(0)
     setMark(NO_MARK)
+    setContrastOn(false)
+    contrastPending.current = null
+    tutorRequest.current += 1
+    stopListening.current?.()
+    setTutor(NEW_TUTOR)
+    setAnswer('')
+    setVoiceNote('')
     announce((l) => `${g.title[l]}. ${g.question[l]}`)
+  }
+
+  // ----- Tutor -----
+
+  // Tutor replies come in one language, so speak them as they are.
+  function sayTutor(text) {
+    contrastPending.current = null
+    if (!appVoice) return // the log is a live region; the screen reader reads it
+    clearTimeout(speakTimer.current)
+    speak(text, lang)
+  }
+
+  async function askTutor(text) {
+    const said = text.trim()
+    const request = ++tutorRequest.current
+    const turns = said ? [...tutor.turns, { role: 'student', text: said }] : tutor.turns
+    setTutor((tu) => ({ ...tu, turns, busy: true, error: null }))
+    setAnswer('')
+    setVoiceNote('')
+    try {
+      const reply = await api.tutorTurn({
+        lessonId: graph.id,
+        lang,
+        answer: said,
+        history: tutor.turns.slice(-HISTORY_SENT),
+        level: tutor.level,
+      })
+      if (request !== tutorRequest.current) return
+      setTutor((tu) => ({
+        turns: [...turns, { role: 'tutor', text: reply.reply, verdict: reply.verdict }],
+        level: reply.level,
+        offerContrast: tu.offerContrast || reply.offer_contrast,
+        busy: false,
+        error: null,
+      }))
+      sayTutor(reply.verdict === 'correct' ? `${t.correct} ${reply.reply}` : reply.reply)
+    } catch {
+      if (request !== tutorRequest.current) return
+      setTutor((tu) => ({ ...tu, busy: false, error: 'tutorDown' }))
+      sayTutor(t.tutorDown)
+    }
+  }
+
+  function sendAnswer(e) {
+    e.preventDefault()
+    if (tutor.busy) return
+    if (!answer.trim()) {
+      setVoiceNote(t.emptyAnswer)
+      sayTutor(t.emptyAnswer)
+      return
+    }
+    askTutor(answer)
+  }
+
+  function askHint() {
+    if (!tutor.busy) askTutor('')
+  }
+
+  function toggleListening() {
+    if (listening) {
+      stopListening.current?.()
+      return
+    }
+    // Stop our own sound and voice, or the microphone hears them.
+    contrastPending.current = null
+    engine.stop()
+    setPlaying(false)
+    setContrastOn(false)
+    stopSpeaking()
+    clearTimeout(speakTimer.current)
+    setListening(true)
+    setVoiceNote(t.listening)
+    let heard = ''
+    stopListening.current = listen(lang, {
+      onText: (text) => {
+        heard = text
+        setAnswer(text)
+      },
+      onEnd: (errorKey) => {
+        setListening(false)
+        stopListening.current = null
+        const note = errorKey ? UI[lang][errorKey] : heard ? UI[lang].youSaid(heard) : UI[lang].noSpeech
+        setVoiceNote(note)
+        sayTutor(note)
+        answerRef.current?.focus()
+      },
+    })
+  }
+
+  function playContrast() {
+    if (!tutor.offerContrast || !contrastAvailable(graph.points)) return
+    engine.stop()
+    stopSpeaking()
+    clearTimeout(speakTimer.current)
+    setPlaying(false)
+    setContrastOn(false)
+    setPausedX(null)
+    setMessage(t.contrastIntro)
+    const steady = withFrequencies(contrastVersion(graph.points))
+    const first = graph.points[0].x
+    // The sound starts once the introduction has been spoken. Any other
+    // key press or message in between cancels it.
+    const token = {}
+    contrastPending.current = token
+    const start = () => {
+      if (contrastPending.current !== token) return
+      contrastPending.current = null
+      engine.play({
+        notes: steady,
+        fromX: first,
+        toX: graph.points[last].x,
+        secondsPerUnit: speedFor(slow),
+        tickStep: graph.x_axis.tick_step,
+        onEnd: () => {
+          setPlaying(false)
+          setContrastOn(false)
+          setPlayheadX(null)
+          announceRef.current((l) => UI[l].contrastDone)
+        },
+      })
+      setPlaying(true)
+      setContrastOn(true)
+    }
+    if (appVoice) {
+      speak(UI[voiceLang()].contrastIntro, voiceLang(), start)
+      setTimeout(start, 15000) // in case the browser never says the voice finished
+    } else {
+      setTimeout(start, 1500) // time for the screen reader to begin
+    }
+  }
+
+  function voiceLang() {
+    return lang === 'hi' && !hindiVoice ? 'en' : lang
   }
 
   // Keyboard controls. We use the physical key (event.code), so they also
@@ -216,6 +380,9 @@ export default function App() {
       KeyS: toggleSpeed,
       KeyL: toggleLang,
       KeyV: toggleVoice,
+      KeyA: () => answerRef.current?.focus(),
+      KeyH: askHint,
+      KeyC: playContrast,
     }
     // Fallback by typed character, for keyboards that report no key code.
     const byChar = {
@@ -227,6 +394,9 @@ export default function App() {
       s: 'KeyS',
       l: 'KeyL',
       v: 'KeyV',
+      a: 'KeyA',
+      h: 'KeyH',
+      c: 'KeyC',
     }
     const action = actions[e.code] || actions[byChar[e.key?.toLowerCase()]]
     if (action) {
@@ -261,6 +431,10 @@ export default function App() {
   // Load the graphs the teacher has locked. Without the backend, the samples still work.
   useEffect(() => {
     let live = true
+    api.health().then(
+      (h) => live && setTutorMode(h.tutor ?? null),
+      () => {},
+    )
     api.lessons().then(
       (lessons) => live && setGraphs([...lessons, ...SAMPLES]),
       () => live && setSamplesOnly(true),
@@ -279,7 +453,10 @@ export default function App() {
 
   useEffect(() => {
     playerRef.current?.focus()
-    return () => engine.stop()
+    return () => {
+      engine.stop()
+      stopListening.current?.()
+    }
   }, [engine])
 
   useEffect(() => {
@@ -351,6 +528,70 @@ export default function App() {
             {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
           </button>
         </div>
+
+        <section className="tutor" aria-labelledby="tutor-title">
+          <h2 id="tutor-title">{t.tutorTitle}</h2>
+          <p className="hint-text">{t.tutorIntro}</p>
+
+          <ol className="turns" role="log" aria-live={appVoice ? 'off' : 'polite'} aria-label={t.tutorTitle}>
+            {tutor.turns.map((turn, i) => (
+              <li key={i} className={`from-${turn.role}`}>
+                <strong>{turn.role === 'student' ? t.you : t.tutor}:</strong>{' '}
+                {turn.verdict === 'correct' && <span className="correct">{t.correct} </span>}
+                {turn.text}
+              </li>
+            ))}
+            {tutor.busy && <li className="from-tutor busy">{t.thinking}</li>}
+            {tutor.error && <li className="from-tutor error">{t[tutor.error]}</li>}
+          </ol>
+
+          <form className="answer" onSubmit={sendAnswer}>
+            <label htmlFor="answer">{t.answerLabel}</label>
+            <div className="answer-row">
+              <input
+                id="answer"
+                ref={answerRef}
+                type="text"
+                value={answer}
+                maxLength={600}
+                autoComplete="off"
+                onChange={(e) => setAnswer(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') playerRef.current?.focus()
+                }}
+              />
+              <button type="submit" className="primary" disabled={tutor.busy}>
+                {t.send}
+              </button>
+            </div>
+            <p className="voice-note" aria-live={appVoice ? 'off' : 'polite'}>
+              {voiceNote}
+            </p>
+          </form>
+
+          <div className="controls">
+            {canListen() ? (
+              <button onClick={toggleListening} aria-pressed={listening} disabled={tutor.busy}>
+                {listening ? t.stopListening : t.speakAnswer}
+              </button>
+            ) : (
+              <p className="note">{t.noListen}</p>
+            )}
+            <button onClick={askHint} disabled={tutor.busy}>
+              {t.hint} <kbd>H</kbd>
+            </button>
+            {tutor.offerContrast && contrastAvailable(graph.points) && (
+              <button onClick={playContrast}>
+                {t.contrast} <kbd>C</kbd>
+              </button>
+            )}
+            {tutor.level > 0 && <span className="hint-count">{t.hintLevel(tutor.level)}</span>}
+          </div>
+
+          <p className="privacy">
+            {tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini} {canListen() && t.privacyVoice}
+          </p>
+        </section>
 
         <section className="help">
           <h2>{t.keysTitle}</h2>

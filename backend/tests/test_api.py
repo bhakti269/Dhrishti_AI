@@ -32,7 +32,7 @@ def upload(client, question="When did the bus stop, and how do you know?"):
 
 def test_health_never_shows_a_key(client):
     body = client.get("/health").json()
-    assert body == {"status": "ok", "extractor": "mock", "model": None, "key_configured": False}
+    assert body == {"status": "ok", "extractor": "mock", "model": None, "key_configured": False, "tutor": "offline", "tutor_model": None}
 
 
 def test_upload_reads_and_checks_the_graph(client):

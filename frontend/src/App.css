@@ -204,3 +204,118 @@ kbd {
   fill: var(--accent);
   opacity: 0.18;
 }
+
+/* ----- Tutor ----- */
+
+.tutor {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 24px 0;
+}
+
+.tutor h2 {
+  margin: 0 0 6px;
+}
+
+.hint-text {
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.turns {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 16px;
+  display: grid;
+  gap: 8px;
+}
+
+.turns li {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 1.1rem;
+  line-height: 1.5;
+}
+
+.turns .from-student {
+  background: var(--bg);
+  margin-left: 15%;
+}
+
+.turns .from-tutor {
+  border: 2px solid var(--brand);
+  margin-right: 15%;
+  padding: 10px 14px;
+}
+
+.turns .busy {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.turns .error {
+  border-color: #a3271f;
+  color: #a3271f;
+}
+
+.turns .correct {
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.answer label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.answer-row {
+  display: flex;
+  gap: 10px;
+}
+
+.answer input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 1.1rem;
+  padding: 12px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.voice-note {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+}
+
+.tutor .controls {
+  align-items: center;
+  margin: 8px 0 12px;
+}
+
+.hint-count {
+  color: var(--muted);
+}
+
+.privacy {
+  font-size: 0.9rem;
+  color: var(--muted);
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .answer-row {
+    flex-direction: column;
+  }
+
+  .turns .from-student,
+  .turns .from-tutor {
+    margin-left: 0;
+    margin-right: 0;
+  }
+}

@@ -54,8 +54,8 @@ export function tickXs(fromX, toX, step) {
   return ticks
 }
 
-// How the value changes between each pair of readings. The AI tutor will
-// receive these facts (Phase 4) instead of working out numbers itself.
+// How the value changes between each pair of readings. The backend works
+// out the same facts for the tutor (backend/app/analysis.py).
 export function detectSegments(points) {
   const segments = []
   for (let i = 0; i < points.length - 1; i += 1) {
@@ -68,6 +68,26 @@ export function detectSegments(points) {
     segments.push({ fromX: a.x, toX: b.x, fromY: a.y, toY: b.y, rate, kind })
   }
   return segments
+}
+
+// A steady version of the graph to compare by ear: the same start and end,
+// changing at one steady rate (for a bus: the same trip at one steady speed).
+// Only for a line that never goes down, ends higher than it starts and is not
+// steady already. Same rule as backend/app/analysis.py.
+export function contrastAvailable(points) {
+  if (points.length < 3) return false
+  const ys = points.map((p) => p.y)
+  const neverDown = ys.every((y, i) => i === 0 || y >= ys[i - 1])
+  const rates = detectSegments(points).map((s) => s.rate)
+  const steady = rates.every((r) => Math.abs(r - rates[0]) < 1e-6)
+  return neverDown && ys[ys.length - 1] > ys[0] && !steady
+}
+
+export function contrastVersion(points) {
+  const first = points[0]
+  const last = points[points.length - 1]
+  const rate = (last.y - first.y) / (last.x - first.x)
+  return points.map((p) => ({ x: p.x, y: Math.round((first.y + rate * (p.x - first.x)) * 1e6) / 1e6 }))
 }
 
 // Check a table before anyone hears it. Returns a list of problems

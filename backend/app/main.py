@@ -7,6 +7,7 @@ Then open http://127.0.0.1:8000/docs to try the endpoints.
 """
 
 import logging
+import re
 import uuid
 from datetime import datetime, timezone
 
@@ -18,6 +19,8 @@ from fastapi.responses import FileResponse
 from .config import Settings, get_settings
 from .db import GraphStore
 from .extractors import ExtractionError, Extractor, make_extractor
+from .samples import SAMPLE_LESSONS
+from .tutor import Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import (
     Bilingual,
@@ -32,6 +35,7 @@ from .schemas import (
 from .validation import normalize_table, tilt_flag, validate_table
 
 log = logging.getLogger("drishti")
+GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 MAX_POINTS = 100
 
@@ -80,8 +84,8 @@ def to_lesson(record: GraphRecord) -> Lesson:
     )
 
 
-def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAPI:
-    app = FastAPI(title="Drishti AI backend", version="0.3.0")
+def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tutor | None = None) -> FastAPI:
+    app = FastAPI(title="Drishti AI backend", version="0.4.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
@@ -95,6 +99,12 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         settings.extractor,
         settings.gemini_api_key,
         settings.gemini_model,
+        settings.gemini_fallback_model,
+    )
+    coach = tutor or make_tutor(
+        settings.tutor,
+        settings.gemini_api_key,
+        settings.tutor_model,
         settings.gemini_fallback_model,
     )
 
@@ -128,6 +138,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
             "extractor": settings.extractor,
             "model": settings.gemini_model if settings.extractor == "gemini" else None,
             "key_configured": bool(settings.gemini_api_key),
+            "tutor": settings.tutor,
+            "tutor_model": settings.tutor_model if settings.tutor == "gemini" else None,
         }
 
     # ----- Teacher -----
@@ -252,6 +264,20 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         """Locked graphs only, in the sound player's format. This is the only
         way a table reaches a student: no photo, no warnings, nothing unchecked."""
         return [to_lesson(r) for r in store.list(status="LOCKED")]
+
+    @app.post("/tutor/turn")
+    def tutor_turn(request: TutorRequest) -> TutorReply:
+        """One tutor turn: judge the student's answer (or give a hint when the
+        answer is empty) and reply with one guiding question or graded hint.
+        Works only for locked graphs and the built-in samples. Nothing about
+        the student is stored."""
+        lesson = SAMPLE_LESSONS.get(request.lesson_id)
+        if lesson is None:
+            found = store.get(request.lesson_id) if GRAPH_ID_RE.fullmatch(request.lesson_id) else None
+            if found is None or found[0].status != "LOCKED":
+                raise HTTPException(status_code=404, detail="No lesson with this id.")
+            lesson = to_lesson(found[0])
+        return coach.turn(lesson, request)
 
     return app
 

@@ -17,10 +17,10 @@ An AI tutor asks guiding questions, and never gives away the answer.
 | 1 | Sound player for a verified graph table (works offline, no API key) | Done |
 | 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Done |
 | 3 | Teacher review screen: fix values, then lock the table for the class | Done |
-| 4 | AI tutor with a hint ladder, and voice answers | Planned |
+| 4 | AI tutor with a hint ladder, and voice answers | Done |
 | 5 | Pilot logging: accuracy, time and hints used | Planned |
 
-Phases 0 to 3 exist in code. Everything after that is a plan.
+Phases 0 to 4 exist in code. Phase 5 is a plan.
 See [backend/README.md](backend/README.md) to run the backend.
 
 ## How a graph reaches a student
@@ -31,6 +31,7 @@ See [backend/README.md](backend/README.md) to run the backend.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
    with the photo". A locked graph cannot be changed; the teacher must unlock it, which takes it away from students.
 4. **Student page** (`#/`): lists the locked graphs, plus two built-in samples that work with no backend at all.
+5. **Tutor**: the student answers by typing or speaking; the tutor replies with one guiding question or hint.
 
 Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
 an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
@@ -76,6 +77,10 @@ npm test
 | R | Replay the marked section |
 | S | Switch between normal and slow speed |
 | L | Switch between English and Hindi |
+| V | App voice on or off (off when you use a screen reader) |
+| A | Go to the answer box (Escape comes back to the graph) |
+| H | Ask the tutor for a hint |
+| C | Hear a steady version to compare, once the tutor offers it |
 
 ## How the sound works
 
@@ -86,10 +91,33 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 - A soft click marks each grid step on the time axis.
 - A flat part of the graph (the same value at two times) gives a steady tone.
 
+## How the tutor works
+
+The tutor never just tells the answer. Each hint goes one step further (the hint ladder):
+
+1. An open question about the sound ("Where does the note go up, and where does it stay level?")
+2. A narrower question about what the pitch means here ("a higher note means more distance")
+3. Point to one part: "Step from 4 to 7 minutes with the arrow keys. What happens?"
+4. Only then explain, using two readings
+
+- **Plain code keeps control.** The backend works out the facts (each part of the line, its rate, the
+  steady version) and decides the hint level. Gemini only reads the student's reasoning and words the hint.
+- **Every number is checked.** If Gemini's reply has a number that is not in the locked table, or gives
+  away a reading too early (levels 1 and 2), the backend throws it away and uses a fixed hint instead.
+  The same fixed hints are used when Gemini is busy or there is no key, so the tutor always answers.
+- **Steady version to compare:** for a graph like bus A, the tutor can offer the same trip at one steady
+  speed. Hearing both shows that a steady note means "not moving", not "steady speed".
+- **Voice answers** use the browser's speech recognition (Chrome or Edge). What it heard goes into the
+  answer box for the student to check and correct before sending; typing always works too.
+- **Privacy:** only the answer text and the conversation go to Gemini, never a name. Free-tier requests
+  may be used by Google, so this is for demos; before real students use it, switch the key to a paid
+  tier, or set `DRISHTI_TUTOR=offline`. Browser voice typing may send audio to Google or Microsoft; the
+  screen says so.
+
 ## Project layout
 
 ```
 frontend/   React + Vite web app: the student's sound player and the teacher's review screen
-backend/    Python FastAPI service: upload, Gemini extraction, validation, review, locking, SQLite
+backend/    Python FastAPI service: upload, Gemini extraction, validation, review, locking, tutor, SQLite
 docs/       Notes and design documents
 ```
