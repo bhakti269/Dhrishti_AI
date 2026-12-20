@@ -1,0 +1,70 @@
+from app.extractors import MockExtractor
+from app.schemas import Axis, GraphTable, Point
+from app.validation import normalize_table, normalize_unit, validate_table
+
+
+def bus_a() -> GraphTable:
+    return MockExtractor().extract(b"")[0]
+
+
+def with_points(points: list[tuple[float, float]]) -> GraphTable:
+    table = bus_a()
+    table.points = [Point(x=x, y=y) for x, y in points]
+    return table
+
+
+def test_bus_a_passes_cleanly():
+    assert validate_table(bus_a()) == ([], [])
+
+
+def test_off_grid_value_is_flagged_not_blocked():
+    # The research pack's example: the model misreads 2 km as 2.5 km.
+    problems, warnings = validate_table(with_points([(0, 0), (4, 2), (7, 2.5), (9, 3)]))
+    assert problems == []
+    assert len(warnings) == 1
+    assert warnings[0].point == 3
+    assert "2.5" in warnings[0].message
+
+
+def test_value_outside_axis_is_a_problem():
+    problems, _ = validate_table(with_points([(0, 0), (2, 9)]))
+    assert any("outside the y axis" in p for p in problems)
+
+
+def test_time_going_backwards_is_a_problem():
+    problems, _ = validate_table(with_points([(4, 2), (2, 1)]))
+    assert any("must be larger" in p for p in problems)
+
+
+def test_missing_unit_and_bad_axis_are_problems():
+    table = bus_a()
+    table.y_axis = Axis(label="Distance", unit="", min=4, max=0, tick_step=0)
+    problems, _ = validate_table(table)
+    assert "The y axis has no unit." in problems
+    assert "The y axis tick step must be positive." in problems
+    assert "The y axis minimum must be smaller than its maximum." in problems
+
+
+def test_one_reading_is_not_enough():
+    problems, _ = validate_table(with_points([(0, 0)]))
+    assert "The table needs at least two readings." in problems
+
+
+def test_model_doubt_becomes_a_warning():
+    table = bus_a()
+    table.confidence_notes = "The point at 7 minutes is partly covered."
+    _, warnings = validate_table(table)
+    assert warnings[-1].point is None
+    assert "partly covered" in warnings[-1].message
+
+
+def test_units_are_normalized_for_the_sound_player():
+    assert normalize_unit("min") == "minutes"
+    assert normalize_unit("(km)") == "km"
+    assert normalize_unit("Kilometres") == "km"
+    assert normalize_unit("m/s") == "m/s"  # unknown units are kept as they are
+
+
+def test_points_are_sorted_left_to_right():
+    table = with_points([(4, 2), (0, 0), (2, 1)])
+    assert [p.x for p in normalize_table(table).points] == [0, 2, 4]

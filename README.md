@@ -15,12 +15,14 @@ An AI tutor asks guiding questions, and never gives away the answer.
 |---|---|---|
 | 0 | Project setup | Done |
 | 1 | Sound player for a verified graph table (works offline, no API key) | Done |
-| 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Planned |
+| 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Done |
 | 3 | Teacher review screen: fix values, then lock the table for the class | Planned |
 | 4 | AI tutor with a hint ladder, and voice answers | Planned |
 | 5 | Pilot logging: accuracy, time and hints used | Planned |
 
-Only Phases 0 and 1 exist in code. Everything after that is a plan.
+Phases 0 to 2 exist in code. Everything after that is a plan.
+The backend (Phase 2) is not connected to the sound player yet; Phase 3 connects them through the teacher review screen.
+See [backend/README.md](backend/README.md) to run the backend.
 
 ## Run the sound player
 
@@ -67,6 +69,6 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 
 ```
 frontend/   React + Vite web app (the student's sound player)
-backend/    Python FastAPI service (Phase 2, not built yet)
+backend/    Python FastAPI service: upload, Gemini extraction, validation, SQLite
 docs/       Notes and design documents
 ```

@@ -17,6 +17,13 @@ In Phase 2 the vision-language model will produce this format, and the teacher c
 }
 ```
 
+Two small differences between the backend and the sound player today:
+
+- The backend stores `label` and `title` as the text printed on the graph. The sound player's sample
+  data also has a Hindi version (`{ "en": ..., "hi": ... }`). In Phase 3 the teacher adds the Hindi
+  text on the review screen.
+- The backend also returns `confidence_notes`: what the model found hard to read.
+
 Rules the code checks:
 
 - `x` values strictly increase.

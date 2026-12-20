@@ -1,0 +1,93 @@
+"""Checks on an extracted table. Plain rules, no AI.
+
+Problems are errors that must be fixed before the table can be locked.
+Warnings are things the teacher should look at; they do not block.
+"""
+
+from .schemas import Flag, GraphTable
+
+# Units written in different ways on graphs, mapped to the names the
+# sound player knows (frontend/src/lib/words.js).
+UNIT_ALIASES = {
+    "min": "minutes",
+    "mins": "minutes",
+    "minute": "minutes",
+    "minutes": "minutes",
+    "s": "seconds",
+    "sec": "seconds",
+    "secs": "seconds",
+    "second": "seconds",
+    "seconds": "seconds",
+    "h": "hours",
+    "hr": "hours",
+    "hrs": "hours",
+    "hour": "hours",
+    "hours": "hours",
+    "km": "km",
+    "kilometre": "km",
+    "kilometres": "km",
+    "kilometer": "km",
+    "kilometers": "km",
+    "m": "m",
+    "metre": "m",
+    "metres": "m",
+    "meter": "m",
+    "meters": "m",
+}
+
+
+def normalize_unit(unit: str) -> str:
+    cleaned = unit.strip().strip("()[]").strip().rstrip(".")
+    return UNIT_ALIASES.get(cleaned.lower(), cleaned)
+
+
+def normalize_table(table: GraphTable) -> GraphTable:
+    """Tidy units and sort readings left to right."""
+    fixed = table.model_copy(deep=True)
+    fixed.x_axis.unit = normalize_unit(fixed.x_axis.unit)
+    fixed.y_axis.unit = normalize_unit(fixed.y_axis.unit)
+    fixed.points.sort(key=lambda p: p.x)
+    return fixed
+
+
+def _on_grid(value: float, start: float, step: float) -> bool:
+    if step <= 0:
+        return True
+    ratio = (value - start) / step
+    return abs(ratio - round(ratio)) <= 0.02
+
+
+def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
+    problems: list[str] = []
+    warnings: list[Flag] = []
+    xa, ya, points = table.x_axis, table.y_axis, table.points
+
+    for name, axis in (("x", xa), ("y", ya)):
+        if not axis.unit.strip():
+            problems.append(f"The {name} axis has no unit.")
+        if not axis.label.strip():
+            problems.append(f"The {name} axis has no label.")
+        if axis.tick_step <= 0:
+            problems.append(f"The {name} axis tick step must be positive.")
+        if axis.min >= axis.max:
+            problems.append(f"The {name} axis minimum must be smaller than its maximum.")
+
+    if len(points) < 2:
+        problems.append("The table needs at least two readings.")
+
+    for i, p in enumerate(points, start=1):
+        if i > 1 and p.x <= points[i - 2].x:
+            problems.append(f"Reading {i}: x must be larger than the reading before it.")
+        if not xa.min <= p.x <= xa.max:
+            problems.append(f"Reading {i}: x = {p.x:g} is outside the x axis ({xa.min:g} to {xa.max:g}).")
+        if not ya.min <= p.y <= ya.max:
+            problems.append(f"Reading {i}: y = {p.y:g} is outside the y axis ({ya.min:g} to {ya.max:g}).")
+        if not _on_grid(p.x, xa.min, xa.tick_step):
+            warnings.append(Flag(point=i, message=f"x = {p.x:g} is not on a grid line. Please check it."))
+        if not _on_grid(p.y, ya.min, ya.tick_step):
+            warnings.append(Flag(point=i, message=f"y = {p.y:g} is not on a grid line. Please check it."))
+
+    if table.confidence_notes.strip():
+        warnings.append(Flag(point=None, message=f"The model was unsure: {table.confidence_notes.strip()}"))
+
+    return problems, warnings

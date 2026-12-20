@@ -1,11 +1,78 @@
-# Backend (Phase 2, not built yet)
+# Drishti AI backend
 
-Planned: Python + FastAPI + SQLite.
+Python + FastAPI + SQLite. A teacher uploads a graph photo; the backend reads it into a table with a
+vision-language model (Gemini) and checks the table with plain rules. Nothing reaches a student until a
+teacher has reviewed and locked the table (Phase 3).
 
-- `POST /graphs`: the teacher uploads a graph photo.
-- The backend sends it to a vision-language model and receives the graph as JSON (axes, units, points).
-- Validation code checks the values before the teacher reviews them.
-- `PUT /graphs/{id}/confirm`: the teacher locks the table for the class.
-- `GET /graphs/{id}/table`: the student's player loads the locked table.
+## Set up (once)
 
-API keys will live only in a local `.env` file, which git ignores.
+You need Python 3.12 or newer (we test with 3.15). From the `backend` folder:
+
+```powershell
+py -m venv .venv
+```
+```powershell
+.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+Add your Gemini API key: copy `.env.example` to `.env` and paste the key after `GEMINI_API_KEY=`.
+`.env` is ignored by git. Never put the key anywhere else. Without a key the backend uses the mock
+extractor, which always returns the bus A table.
+
+## Run
+
+```powershell
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+
+| Endpoint | What it does |
+|---|---|
+| `GET /health` | Is the backend up, which extractor and model it uses, whether a key is set (never the key itself) |
+| `POST /graphs` | Upload a photo (`file`) and the teacher's `question`; returns the extracted table, problems and warnings |
+| `GET /graphs` | All uploaded graphs, newest first |
+| `GET /graphs/{id}` | One graph |
+| `GET /graphs/{id}/image` | The cleaned image, to compare with the table |
+
+## Try extraction on your own photo
+
+```powershell
+.venv\Scripts\python scripts\try_extraction.py path\to\photo.jpg
+```
+
+Each run uses one request of your free Gemini quota.
+
+## Test
+
+```powershell
+.venv\Scripts\python -m pytest -q
+```
+
+The tests use the mock extractor, so they run offline and use no quota.
+
+## How a photo becomes a table
+
+1. `images.py` checks the file (JPEG, PNG or WEBP, at most 10 MB), turns it upright, shrinks it to at
+   most 1600 pixels, improves contrast and saves a new PNG. This also drops the photo's metadata, such
+   as location.
+2. `extractors.py` sends the PNG to Gemini (temperature 0, strict JSON schema). The model only reads
+   the graph; the prompt forbids it from explaining what happened. If the main model's free-tier limit
+   is used up, it tries the fallback model once.
+3. `validation.py` tidies units (`min` becomes `minutes`) and checks the table. **Problems** block
+   locking (a value outside the axis, time going backwards, a missing unit). **Warnings** ask the
+   teacher to look (a value between grid lines, or something the model said it was unsure about).
+4. `db.py` stores the record with status `NEEDS_REVIEW` in `data/drishti.db`; the image goes to
+   `data/uploads/`. Both stay on this computer and are ignored by git.
+
+## Settings (`backend/.env`)
+
+| Name | Default | Meaning |
+|---|---|---|
+| `GEMINI_API_KEY` | (empty) | Your key; without it the mock extractor is used |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | The model that reads graphs |
+| `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Tried once if the main model's limit is used up |
+| `DRISHTI_EXTRACTOR` | `gemini` with a key, else `mock` | Force `mock` for offline demos |
+
+Free-tier note: Google may use free-tier requests to improve its products. Upload only textbook graph
+images, never anything about students.
