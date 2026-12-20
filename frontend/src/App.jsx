@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { GRAPHS } from './data/graphs.js'
+import { GRAPHS as SAMPLES } from './data/graphs.js'
+import { api } from './lib/api.js'
 import { withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, onVoicesChanged, speak, stopSpeaking } from './lib/speech.js'
@@ -7,12 +8,17 @@ import { UI, describeGraph, describePoint } from './lib/words.js'
 import GraphPicture from './components/GraphPicture.jsx'
 import './App.css'
 
-const SECONDS_PER_UNIT = { normal: 1, slow: 2 }
+// One second per grid step on the time axis (two when slow), so a graph
+// from 0 to 60 seconds in steps of 10 plays as fast as one from 0 to 6.
+const SECONDS_PER_STEP = { normal: 1, slow: 2 }
 const NO_MARK = { start: null, end: null }
 
 export default function App() {
   const [engine] = useState(() => new AudioEngine())
-  const [graphId, setGraphId] = useState(GRAPHS[0].id)
+  // Locked graphs from the teacher come first; the built-in samples always work offline.
+  const [graphs, setGraphs] = useState(SAMPLES)
+  const [samplesOnly, setSamplesOnly] = useState(false)
+  const [graphId, setGraphId] = useState(SAMPLES[0].id)
   const [lang, setLang] = useState('en')
   const [slow, setSlow] = useState(false)
   const [index, setIndex] = useState(0)
@@ -27,10 +33,11 @@ export default function App() {
   const speakTimer = useRef(null)
   const playerRef = useRef(null)
 
-  const graph = GRAPHS.find((g) => g.id === graphId)
+  const graph = graphs.find((g) => g.id === graphId) ?? graphs[0]
   const notes = useMemo(() => withFrequencies(graph.points), [graph])
   const t = UI[lang]
   const last = graph.points.length - 1
+  const speedFor = (isSlow) => SECONDS_PER_STEP[isSlow ? 'slow' : 'normal'] / graph.x_axis.tick_step
 
   // Show a message, and speak it unless the student uses their own screen reader.
   // makeText(lang) returns the text in that language.
@@ -96,7 +103,7 @@ export default function App() {
       to = end
     }
     setPausedX(null)
-    startPlayback(from, to, SECONDS_PER_UNIT[slow ? 'slow' : 'normal'])
+    startPlayback(from, to, speedFor(slow))
   }
 
   function step(i) {
@@ -132,7 +139,7 @@ export default function App() {
     startPlayback(
       graph.points[mark.start].x,
       graph.points[mark.end].x,
-      SECONDS_PER_UNIT[slow ? 'slow' : 'normal'],
+      speedFor(slow),
     )
   }
 
@@ -142,7 +149,7 @@ export default function App() {
     if (playing) {
       // Carry on from the same place at the new speed.
       const x = engine.stop()
-      startPlayback(x ?? graph.points[0].x, playTo, SECONDS_PER_UNIT[nextSlow ? 'slow' : 'normal'])
+      startPlayback(x ?? graph.points[0].x, playTo, speedFor(nextSlow))
       return
     }
     announce((l) => (nextSlow ? UI[l].slow : UI[l].normal))
@@ -176,7 +183,7 @@ export default function App() {
   }
 
   function changeGraph(id) {
-    const g = GRAPHS.find((x) => x.id === id)
+    const g = graphs.find((x) => x.id === id)
     engine.stop()
     clearTimeout(speakTimer.current)
     setGraphId(id)
@@ -251,6 +258,18 @@ export default function App() {
     return () => cancelAnimationFrame(id)
   }, [playing, engine])
 
+  // Load the graphs the teacher has locked. Without the backend, the samples still work.
+  useEffect(() => {
+    let live = true
+    api.lessons().then(
+      (lessons) => live && setGraphs([...lessons, ...SAMPLES]),
+      () => live && setSamplesOnly(true),
+    )
+    return () => {
+      live = false
+    }
+  }, [])
+
   // Find out whether this device has a Hindi voice (voices load late).
   useEffect(() => {
     const update = () => setHindiVoice(hasVoice('hi'))
@@ -279,7 +298,7 @@ export default function App() {
           <label className="field">
             <span>{t.graph}</span>
             <select value={graphId} onChange={(e) => changeGraph(e.target.value)}>
-              {GRAPHS.map((g) => (
+              {graphs.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.title[lang]}
                 </option>
@@ -287,6 +306,7 @@ export default function App() {
             </select>
           </label>
         </div>
+        {samplesOnly && <p className="note">{t.samplesOnly}</p>}
 
         <section className="question" aria-label={t.question}>
           <h2>{t.question}</h2>

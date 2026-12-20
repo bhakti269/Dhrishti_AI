@@ -56,3 +56,28 @@ def test_unreadable_answer_is_retried_once():
     _, used = reader.extract(b"png")
     assert calls == ["main-model", "main-model", "fallback-model"]
     assert used == "fallback-model"
+
+
+def test_slow_model_falls_back():
+    import httpx
+
+    reader, calls = extractor_with({"main-model": httpx.ReadTimeout("slow"), "fallback-model": TABLE})
+    _, used = reader.extract(b"png")
+    assert used == "fallback-model"
+    assert calls == ["main-model", "fallback-model"]
+
+
+def test_no_internet_gives_a_clear_error():
+    import httpx
+
+    reader, calls = extractor_with({"main-model": httpx.ConnectError("down"), "fallback-model": TABLE})
+    with pytest.raises(ExtractionError, match="Could not reach Gemini"):
+        reader.extract(b"png")
+    assert calls == ["main-model"]
+
+
+def test_sdk_retries_are_off_and_a_timeout_is_set():
+    reader = GeminiExtractor("not-a-real-key", "main-model")
+    options = reader.client._api_client._http_options
+    assert options.timeout == 40_000
+    assert options.retry_options.attempts == 1

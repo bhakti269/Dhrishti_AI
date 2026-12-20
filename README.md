@@ -16,18 +16,29 @@ An AI tutor asks guiding questions, and never gives away the answer.
 | 0 | Project setup | Done |
 | 1 | Sound player for a verified graph table (works offline, no API key) | Done |
 | 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Done |
-| 3 | Teacher review screen: fix values, then lock the table for the class | Planned |
+| 3 | Teacher review screen: fix values, then lock the table for the class | Done |
 | 4 | AI tutor with a hint ladder, and voice answers | Planned |
 | 5 | Pilot logging: accuracy, time and hints used | Planned |
 
-Phases 0 to 2 exist in code. Everything after that is a plan.
-The backend (Phase 2) is not connected to the sound player yet; Phase 3 connects them through the teacher review screen.
+Phases 0 to 3 exist in code. Everything after that is a plan.
 See [backend/README.md](backend/README.md) to run the backend.
+
+## How a graph reaches a student
+
+1. **Teacher page** (`#/teacher`): the teacher uploads a photo and types the question. Gemini reads it into a table.
+2. **Review screen**: the photo sits next to the table. The teacher fixes any value (warnings show the nearest grid
+   value as a one-click suggestion), adds Hindi text, and saves; the backend checks the table again.
+3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
+   with the photo". A locked graph cannot be changed; the teacher must unlock it, which takes it away from students.
+4. **Student page** (`#/`): lists the locked graphs, plus two built-in samples that work with no backend at all.
+
+Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
+an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
 For where our data comes from and how it is processed, see [docs/data-source-and-processing.md](docs/data-source-and-processing.md).
 
-## Run the sound player
+## Run it
 
-You need Node.js 20 or newer.
+You need Node.js 20 or newer. The student page works on its own with the two sample graphs.
 
 ```powershell
 cd frontend
@@ -36,6 +47,15 @@ npm run dev
 ```
 
 Open the address it prints (usually http://localhost:5173) in Chrome or Edge.
+For the teacher page and teacher-locked graphs, also start the backend in a second terminal
+(set it up first as [backend/README.md](backend/README.md) says):
+
+```powershell
+cd backend
+.venv\Scripts\python -m uvicorn app.main:app --reload
+```
+
+The frontend passes `/api/...` calls to the backend on port 8000.
 
 Run the unit tests:
 
@@ -61,15 +81,15 @@ npm test
 
 All the sound is ordinary code, not AI, so it is exact and the same every time.
 
-- Time runs left to right: at normal speed, one minute on the graph lasts one second.
+- Time runs left to right: at normal speed, one grid step on the time axis lasts one second (two when slow).
 - The value is mapped to pitch in equal musical steps over two octaves (220 Hz to 880 Hz), because people hear pitch on a logarithmic scale.
-- A soft click marks each unit on the time axis.
+- A soft click marks each grid step on the time axis.
 - A flat part of the graph (the same value at two times) gives a steady tone.
 
 ## Project layout
 
 ```
-frontend/   React + Vite web app (the student's sound player)
-backend/    Python FastAPI service: upload, Gemini extraction, validation, SQLite
+frontend/   React + Vite web app: the student's sound player and the teacher's review screen
+backend/    Python FastAPI service: upload, Gemini extraction, validation, review, locking, SQLite
 docs/       Notes and design documents
 ```

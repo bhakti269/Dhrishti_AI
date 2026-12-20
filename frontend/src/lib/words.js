@@ -87,6 +87,7 @@ export const UI = {
     voiceOnMsg: 'App voice on.',
     voiceOffMsg: 'App voice off. Your screen reader will read the messages.',
     readings: 'readings',
+    samplesOnly: 'Showing the two built-in sample graphs. Graphs from your teacher appear when the school server is running.',
     keysTitle: 'Keyboard controls',
     playerLabel:
       'Graph player. Space plays or pauses. Left and right arrows step through readings. I gives graph information.',
@@ -135,6 +136,7 @@ export const UI = {
     voiceOnMsg: 'ऐप की आवाज़ चालू।',
     voiceOffMsg: 'ऐप की आवाज़ बंद। आपका स्क्रीन रीडर संदेश पढ़ेगा।',
     readings: 'रीडिंग',
+    samplesOnly: 'दो नमूना ग्राफ़ दिखाए जा रहे हैं। स्कूल का सर्वर चलने पर आपके शिक्षक के ग्राफ़ भी दिखेंगे।',
     keysTitle: 'कीबोर्ड नियंत्रण',
     playerLabel:
       'ग्राफ़ प्लेयर। Space से चलाएँ या रोकें। बाएँ और दाएँ तीर से रीडिंग बदलें। I से ग्राफ़ की जानकारी।',

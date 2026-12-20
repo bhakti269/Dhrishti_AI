@@ -109,26 +109,31 @@ Each upload becomes one record in a SQLite database with status `NEEDS_REVIEW`:
 | Field | Meaning |
 |---|---|
 | `id` | A unique ID for the graph |
-| `status` | `NEEDS_REVIEW` or `EXTRACTION_FAILED` (`LOCKED` comes in Phase 3) |
+| `status` | `NEEDS_REVIEW`, `LOCKED` or `EXTRACTION_FAILED` |
 | `question` | The teacher's question |
 | `image_file` | The cleaned PNG, saved in `data/uploads/` |
 | `table_json` | The table Gemini read |
 | `problems_json`, `warnings_json` | The results of step 3 |
 | `extractor` | Which model read it (or `mock`) |
 | `created_at` | When it was uploaded |
+| `hindi_json` | Hindi title, question and axis labels typed by the teacher |
+| `rotated_by` | How many degrees the photo was straightened |
+| `locked_at` | When the teacher locked it (empty while not locked) |
 
 All of this stays on the school's computer and is never committed to git.
 
-### Step 5: Teacher review (Phase 3, planned)
-The teacher sees the cleaned image next to the table, fixes any wrong values, adds Hindi labels and
-**locks** the table. Only locked tables reach students. This is our main safety check: AI can misread
-a graph, so a person always confirms it.
+### Step 5: Teacher review ([`ReviewScreen.jsx`](../frontend/src/components/ReviewScreen.jsx), Phase 3)
+The teacher sees the cleaned image next to the table, fixes any wrong values (a warning offers the
+nearest grid value as a one-click suggestion), adds Hindi labels, saves (the backend checks the table
+again) and **locks** it after ticking "I compared every reading, both axes and the units with the
+photo". Only locked tables reach students, through `GET /lessons`. This is our main safety check: AI
+can misread a graph, so a person always confirms it.
 
 ### Step 6: Turn the table into sound ([`sonify.js`](../frontend/src/lib/sonify.js))
 This is ordinary code, not AI, so it is exact and the same every time.
-- Time runs left to right: at normal speed, 1 minute on the graph lasts 1 second.
+- Time runs left to right: at normal speed, one grid step on the time axis lasts 1 second.
 - A higher value gives a higher note, from 220 Hz to 880 Hz (two octaves) in equal musical steps.
-- A soft click marks each unit on the time axis.
+- A soft click marks each grid step on the time axis.
 - A flat part of the graph gives a steady tone.
 
 ## 3. How we check accuracy

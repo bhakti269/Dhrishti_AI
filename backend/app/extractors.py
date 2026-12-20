@@ -12,6 +12,7 @@ care which is used:
 
 from typing import Protocol
 
+import httpx
 from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
@@ -79,12 +80,24 @@ happened (for example, do not say whether anything stopped or moved)."""
 # For these the fallback model is tried; other errors (a bad key, say) stop at once.
 TRY_FALLBACK_CODES = {429, 500, 503}
 
+# A teacher is waiting, so each request gets at most this long. The SDK's own
+# retries are switched off: by default it retries a busy model 5 times with
+# waits of up to a minute, which kept an upload hanging for minutes. We try
+# the fallback model instead.
+REQUEST_TIMEOUT_MS = 40_000
+
 
 class GeminiExtractor:
     def __init__(self, api_key: str, model: str, fallback_model: str | None = None):
         if not api_key:
             raise ValueError("A Gemini API key is needed for the Gemini extractor.")
-        self.client = genai.Client(api_key=api_key)
+        self.client = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                timeout=REQUEST_TIMEOUT_MS,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            ),
+        )
         self.models = [model] + ([fallback_model] if fallback_model and fallback_model != model else [])
 
     def _ask(self, model: str, png: bytes) -> GraphTable:
@@ -114,6 +127,11 @@ class GeminiExtractor:
                     if exc.code in TRY_FALLBACK_CODES:
                         break  # limit used up or model busy: try the fallback model
                     raise ExtractionError(last_error) from exc
+                except httpx.TimeoutException:
+                    last_error = f"{model} did not answer within {REQUEST_TIMEOUT_MS // 1000} seconds."
+                    break  # too slow: try the fallback model
+                except httpx.TransportError as exc:
+                    raise ExtractionError(f"Could not reach Gemini ({type(exc).__name__}). Check the internet connection.") from exc
         raise ExtractionError(last_error)
 
 

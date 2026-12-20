@@ -40,6 +40,11 @@ select {
   max-width: 100%;
 }
 
+.note {
+  color: var(--muted);
+  margin: -8px 0 16px;
+}
+
 .question {
   background: var(--surface);
   border-left: 8px solid var(--accent);

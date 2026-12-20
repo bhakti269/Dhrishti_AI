@@ -1,0 +1,120 @@
+// Helpers for the teacher's review form. Plain functions, so they are easy to test.
+// The form keeps numbers as typed text; they are only turned into numbers on save.
+
+const EMPTY_AXIS = { label: '', unit: '', min: 0, max: 10, tick_step: 1 }
+
+function axisForm(axis, labelHi) {
+  const a = axis ?? EMPTY_AXIS
+  return {
+    label: a.label,
+    label_hi: labelHi ?? '',
+    unit: a.unit,
+    min: String(a.min),
+    max: String(a.max),
+    tick_step: String(a.tick_step),
+  }
+}
+
+// A backend record -> what the form shows.
+export function recordToForm(record) {
+  const table = record.table
+  const hi = record.hindi ?? {}
+  return {
+    title: table?.title ?? '',
+    title_hi: hi.title ?? '',
+    question: record.question ?? '',
+    question_hi: hi.question ?? '',
+    x: axisForm(table?.x_axis, hi.x_label),
+    y: axisForm(table?.y_axis, hi.y_label),
+    points: (table?.points ?? [{ x: 0, y: 0 }, { x: 1, y: 0 }]).map((p) => ({
+      x: String(p.x),
+      y: String(p.y),
+    })),
+    confidence_notes: table?.confidence_notes ?? '',
+  }
+}
+
+function toNumber(text) {
+  const clean = String(text).trim().replace(',', '.')
+  if (clean === '') return NaN
+  return Number(clean)
+}
+
+// The form -> what the backend saves. Returns { edit, errors }: errors lists
+// anything that is not a number, so nothing half-typed is ever sent.
+export function formToEdit(form) {
+  const errors = []
+  const num = (text, what) => {
+    const n = toNumber(text)
+    if (!Number.isFinite(n)) errors.push(`${what} is not a number.`)
+    return n
+  }
+  const axis = (a, name) => ({
+    label: a.label.trim(),
+    unit: a.unit.trim(),
+    min: num(a.min, `The ${name} axis minimum`),
+    max: num(a.max, `The ${name} axis maximum`),
+    tick_step: num(a.tick_step, `The ${name} axis step`),
+  })
+  const table = {
+    title: form.title.trim(),
+    x_axis: axis(form.x, 'x'),
+    y_axis: axis(form.y, 'y'),
+    points: form.points.map((p, i) => ({
+      x: num(p.x, `Reading ${i + 1}: x`),
+      y: num(p.y, `Reading ${i + 1}: y`),
+    })),
+    confidence_notes: form.confidence_notes,
+  }
+  const edit = {
+    table,
+    question: form.question.trim(),
+    hindi: {
+      title: form.title_hi.trim(),
+      question: form.question_hi.trim(),
+      x_label: form.x.label_hi.trim(),
+      y_label: form.y.label_hi.trim(),
+    },
+  }
+  return { edit, errors }
+}
+
+// The form as a graph the picture and the sound can use, or null while it
+// is not complete enough to draw.
+export function previewGraph(form) {
+  const { edit, errors } = formToEdit(form)
+  const { x_axis: xa, y_axis: ya, points } = edit.table
+  if (errors.length || points.length < 2) return null
+  if (!(xa.max > xa.min && ya.max > ya.min && xa.tick_step > 0 && ya.tick_step > 0)) return null
+  if ((xa.max - xa.min) / xa.tick_step > 200 || (ya.max - ya.min) / ya.tick_step > 200) return null
+  for (let i = 1; i < points.length; i += 1) if (points[i].x <= points[i - 1].x) return null
+  const both = (en, hi) => ({ en, hi: hi || en })
+  return {
+    id: 'preview',
+    title: both(edit.table.title, edit.hindi.title),
+    question: both(edit.question, edit.hindi.question),
+    x_axis: { ...xa, label: both(xa.label, edit.hindi.x_label) },
+    y_axis: { ...ya, label: both(ya.label, edit.hindi.y_label) },
+    points,
+  }
+}
+
+// Put a suggested grid value into one reading. Returns a new form.
+export function applySuggestion(form, flag) {
+  const i = flag.point - 1
+  return {
+    ...form,
+    points: form.points.map((p, k) => (k === i ? { ...p, [flag.axis]: String(flag.suggestion) } : p)),
+  }
+}
+
+// Has the teacher changed anything since the last save?
+export function sameForm(a, b) {
+  return JSON.stringify(a) === JSON.stringify(b)
+}
+
+export const STATUS_TEXT = {
+  NEEDS_REVIEW: 'Needs review',
+  LOCKED: 'Locked: students can hear it',
+  EXTRACTION_FAILED: 'Could not be read',
+}

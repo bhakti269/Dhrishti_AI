@@ -4,7 +4,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from .schemas import Flag, GraphRecord, GraphTable
+from .schemas import Flag, GraphRecord, GraphTable, HindiText
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS graphs (
@@ -21,6 +21,13 @@ CREATE TABLE IF NOT EXISTS graphs (
 )
 """
 
+# Columns added in Phase 3. A database made by Phase 2 gets them on start.
+NEW_COLUMNS = {
+    "hindi_json": "TEXT NOT NULL DEFAULT '{}'",
+    "rotated_by": "REAL NOT NULL DEFAULT 0",
+    "locked_at": "TEXT",
+}
+
 
 class GraphStore:
     def __init__(self, db_path: Path):
@@ -28,6 +35,10 @@ class GraphStore:
         self.db_path = db_path
         with self._connect() as conn:
             conn.execute(SCHEMA)
+            have = {row["name"] for row in conn.execute("PRAGMA table_info(graphs)")}
+            for name, kind in NEW_COLUMNS.items():
+                if name not in have:
+                    conn.execute(f"ALTER TABLE graphs ADD COLUMN {name} {kind}")
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
@@ -38,18 +49,38 @@ class GraphStore:
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO graphs (id, status, question, image_file, table_json, problems_json,"
-                " warnings_json, extractor, error, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " warnings_json, extractor, error, created_at, hindi_json, rotated_by, locked_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record.id,
                     record.status,
                     record.question,
                     image_file,
-                    record.table.model_dump_json() if record.table else None,
-                    json.dumps(record.problems),
-                    json.dumps([w.model_dump() for w in record.warnings]),
+                    *_changeable(record)[1:4],
                     record.extractor,
                     record.error,
                     record.created_at,
+                    *_changeable(record)[4:6],
+                    record.locked_at,
+                ),
+            )
+
+    def update(self, record: GraphRecord) -> None:
+        """Save the teacher's edits, or a status change (lock or unlock)."""
+        status, table_json, problems_json, warnings_json, hindi_json, rotated_by = _changeable(record)
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE graphs SET status = ?, question = ?, table_json = ?, problems_json = ?,"
+                " warnings_json = ?, hindi_json = ?, locked_at = ? WHERE id = ?",
+                (
+                    status,
+                    record.question,
+                    table_json,
+                    problems_json,
+                    warnings_json,
+                    hindi_json,
+                    record.locked_at,
+                    record.id,
                 ),
             )
 
@@ -60,10 +91,26 @@ class GraphStore:
             return None
         return _to_record(row), row["image_file"]
 
-    def list(self) -> list[GraphRecord]:
+    def list(self, status: str | None = None) -> list[GraphRecord]:
         with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM graphs ORDER BY created_at DESC").fetchall()
+            if status is None:
+                rows = conn.execute("SELECT * FROM graphs ORDER BY created_at DESC").fetchall()
+            else:
+                rows = conn.execute(
+                    "SELECT * FROM graphs WHERE status = ? ORDER BY created_at DESC", (status,)
+                ).fetchall()
         return [_to_record(r) for r in rows]
+
+
+def _changeable(record: GraphRecord) -> tuple:
+    return (
+        record.status,
+        record.table.model_dump_json() if record.table else None,
+        json.dumps(record.problems),
+        json.dumps([w.model_dump() for w in record.warnings]),
+        record.hindi.model_dump_json(),
+        record.rotated_by,
+    )
 
 
 def _to_record(row: sqlite3.Row) -> GraphRecord:
@@ -77,4 +124,7 @@ def _to_record(row: sqlite3.Row) -> GraphRecord:
         extractor=row["extractor"],
         error=row["error"],
         created_at=row["created_at"],
+        hindi=HindiText.model_validate_json(row["hindi_json"]),
+        rotated_by=row["rotated_by"],
+        locked_at=row["locked_at"],
     )

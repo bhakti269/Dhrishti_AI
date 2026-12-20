@@ -17,12 +17,12 @@ In Phase 2 the vision-language model will produce this format, and the teacher c
 }
 ```
 
-Two small differences between the backend and the sound player today:
+How the backend's table becomes the sound player's format:
 
-- The backend stores `label` and `title` as the text printed on the graph. The sound player's sample
-  data also has a Hindi version (`{ "en": ..., "hi": ... }`). In Phase 3 the teacher adds the Hindi
-  text on the review screen.
-- The backend also returns `confidence_notes`: what the model found hard to read.
+- The backend stores `label` and `title` as the text printed on the graph, plus the Hindi text the
+  teacher types on the review screen. `GET /lessons` joins them into `{ "en": ..., "hi": ... }`;
+  empty Hindi falls back to English.
+- `GET /lessons` returns locked graphs only, without `confidence_notes`, warnings or the photo.
 
 Rules the code checks:
 
