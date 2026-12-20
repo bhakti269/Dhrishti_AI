@@ -66,12 +66,12 @@ class GraphStore:
             )
 
     def update(self, record: GraphRecord) -> None:
-        """Save the teacher's edits, or a status change (lock or unlock)."""
+        """Save the teacher's edits, a status change (lock or unlock) or a new reading."""
         status, table_json, problems_json, warnings_json, hindi_json, rotated_by = _changeable(record)
         with self._connect() as conn:
             conn.execute(
                 "UPDATE graphs SET status = ?, question = ?, table_json = ?, problems_json = ?,"
-                " warnings_json = ?, hindi_json = ?, locked_at = ? WHERE id = ?",
+                " warnings_json = ?, hindi_json = ?, locked_at = ?, extractor = ?, error = ? WHERE id = ?",
                 (
                     status,
                     record.question,
@@ -80,6 +80,8 @@ class GraphStore:
                     warnings_json,
                     hindi_json,
                     record.locked_at,
+                    record.extractor,
+                    record.error,
                     record.id,
                 ),
             )

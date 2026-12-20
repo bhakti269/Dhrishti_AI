@@ -13,6 +13,7 @@ care which is used:
 from typing import Protocol
 
 import httpx
+import httpx2
 from google import genai
 from google.genai import errors, types
 from pydantic import ValidationError
@@ -76,15 +77,21 @@ Report only what is drawn. Do not explain what the graph means or what
 happened (for example, do not say whether anything stopped or moved)."""
 
 
-# 429: free-tier limit used up. 500/503: Google's side is busy or failing.
+# 429: free-tier limit used up. 500/502/503/504: Google's side is busy, failing
+# or timed out (504 "Deadline expired" happened on a real upload).
 # For these the fallback model is tried; other errors (a bad key, say) stop at once.
-TRY_FALLBACK_CODES = {429, 500, 503}
+TRY_FALLBACK_CODES = {429, 500, 502, 503, 504}
 
 # A teacher is waiting, so each request gets at most this long. The SDK's own
 # retries are switched off: by default it retries a busy model 5 times with
 # waits of up to a minute, which kept an upload hanging for minutes. We try
 # the fallback model instead.
 REQUEST_TIMEOUT_MS = 40_000
+
+# google-genai sends requests with the httpx2 package (older versions used
+# httpx), and the two packages' errors are unrelated classes, so catch both.
+TIMEOUT_ERRORS = (httpx2.TimeoutException, httpx.TimeoutException)
+NETWORK_ERRORS = (httpx2.TransportError, httpx.TransportError)
 
 
 class GeminiExtractor:
@@ -127,10 +134,10 @@ class GeminiExtractor:
                     if exc.code in TRY_FALLBACK_CODES:
                         break  # limit used up or model busy: try the fallback model
                     raise ExtractionError(last_error) from exc
-                except httpx.TimeoutException:
+                except TIMEOUT_ERRORS:
                     last_error = f"{model} did not answer within {REQUEST_TIMEOUT_MS // 1000} seconds."
                     break  # too slow: try the fallback model
-                except httpx.TransportError as exc:
+                except NETWORK_ERRORS as exc:
                     raise ExtractionError(f"Could not reach Gemini ({type(exc).__name__}). Check the internet connection.") from exc
         raise ExtractionError(last_error)
 

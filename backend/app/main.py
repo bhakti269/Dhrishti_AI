@@ -6,6 +6,7 @@ Run it from the backend folder:
 Then open http://127.0.0.1:8000/docs to try the endpoints.
 """
 
+import logging
 import uuid
 from datetime import datetime, timezone
 
@@ -30,6 +31,7 @@ from .schemas import (
 )
 from .validation import normalize_table, tilt_flag, validate_table
 
+log = logging.getLogger("drishti")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 MAX_POINTS = 100
 
@@ -96,6 +98,22 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         settings.gemini_fallback_model,
     )
 
+    def read(png: bytes, rotated_by: float) -> dict:
+        """Ask the extractor to read a cleaned image. Never raises: a failure
+        becomes status EXTRACTION_FAILED with the reason in `error`."""
+        source = settings.gemini_model if settings.extractor == "gemini" else settings.extractor
+        failed = {"status": "EXTRACTION_FAILED", "table": None, "problems": [], "warnings": [], "extractor": source}
+        try:
+            raw, source = reader.extract(png)
+        except ExtractionError as exc:
+            return failed | {"error": str(exc)}
+        except Exception:  # a bug or an error we did not expect: never crash the upload
+            log.exception("Unexpected error while reading a graph")
+            return failed | {"error": "Something unexpected went wrong while reading the graph. Please try again."}
+        table, problems, warnings = check(raw, rotated_by)
+        return {"status": "NEEDS_REVIEW", "table": table, "problems": problems, "warnings": warnings,
+                "extractor": source, "error": None}
+
     def find(graph_id: str) -> tuple[GraphRecord, str]:
         found = store.get(graph_id)
         if found is None:
@@ -136,26 +154,12 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         image_file = f"{graph_id}.png"
         (settings.upload_dir / image_file).write_bytes(prepared.png)
 
-        table, problems, warnings, error = None, [], [], None
-        try:
-            raw, source = reader.extract(prepared.png)
-            table, problems, warnings = check(raw, prepared.rotated_by)
-            status = "NEEDS_REVIEW"
-        except ExtractionError as exc:
-            source = settings.gemini_model if settings.extractor == "gemini" else settings.extractor
-            status, error = "EXTRACTION_FAILED", str(exc)
-
         record = GraphRecord(
             id=graph_id,
-            status=status,
             question=question.strip(),
-            table=table,
-            problems=problems,
-            warnings=warnings,
-            extractor=source,
-            error=error,
             created_at=now(),
             rotated_by=prepared.rotated_by,
+            **read(prepared.png, prepared.rotated_by),
         )
         store.insert(record, image_file)
         return record
@@ -198,6 +202,18 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
                 "error": None,
             }
         )
+        store.update(record)
+        return record
+
+    @app.post("/graphs/{graph_id}/read-again")
+    def read_again(graph_id: str = GRAPH_ID) -> GraphRecord:
+        """Ask the AI to read a graph again after it failed (for example
+        because Gemini was busy). The question and Hindi text are kept."""
+        record, image_file = find(graph_id)
+        if record.status != "EXTRACTION_FAILED":
+            raise HTTPException(status_code=409, detail="Only a graph that could not be read can be read again.")
+        png = (settings.upload_dir / image_file).read_bytes()
+        record = record.model_copy(update=read(png, record.rotated_by))
         store.update(record)
         return record
 

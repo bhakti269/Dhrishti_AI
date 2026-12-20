@@ -35,12 +35,13 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 | `GET /graphs/{id}` | One graph |
 | `GET /graphs/{id}/image` | The cleaned image, to compare with the table |
 | `PUT /graphs/{id}` | Save the teacher's corrections and Hindi text; the table is checked again |
+| `POST /graphs/{id}/read-again` | Ask the AI again after a failed reading (for example Gemini busy); keeps the question |
 | `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, Hindi falling back to English |
 
 Status of a graph: `NEEDS_REVIEW` → (teacher locks) → `LOCKED` → (teacher unlocks) → `NEEDS_REVIEW`.
-`EXTRACTION_FAILED` graphs can be typed in by hand, which makes them `NEEDS_REVIEW`.
+`EXTRACTION_FAILED` graphs can be read again or typed in by hand; either makes them `NEEDS_REVIEW`.
 A database made by Phase 2 gets the new columns automatically.
 
 ## Try extraction on your own photo

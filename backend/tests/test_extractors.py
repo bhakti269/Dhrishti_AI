@@ -1,5 +1,7 @@
 """The Gemini extractor's fallback rules, tested without calling Google."""
 
+import httpx
+import httpx2
 import pytest
 from google.genai import errors
 
@@ -28,7 +30,7 @@ def extractor_with(answers: dict) -> tuple[GeminiExtractor, list]:
     return reader, calls
 
 
-@pytest.mark.parametrize("code", [429, 500, 503])
+@pytest.mark.parametrize("code", [429, 500, 502, 503, 504])
 def test_busy_or_limited_model_falls_back(code):
     reader, calls = extractor_with({"main-model": api_error(code), "fallback-model": TABLE})
     table, used = reader.extract(b"png")
@@ -58,19 +60,18 @@ def test_unreadable_answer_is_retried_once():
     assert used == "fallback-model"
 
 
-def test_slow_model_falls_back():
-    import httpx
-
-    reader, calls = extractor_with({"main-model": httpx.ReadTimeout("slow"), "fallback-model": TABLE})
+@pytest.mark.parametrize("timeout", [httpx2.ReadTimeout("slow"), httpx.ReadTimeout("slow")])
+def test_slow_model_falls_back(timeout):
+    # httpx2 is what google-genai really raises; a real upload hit httpx2.ReadTimeout.
+    reader, calls = extractor_with({"main-model": timeout, "fallback-model": TABLE})
     _, used = reader.extract(b"png")
     assert used == "fallback-model"
     assert calls == ["main-model", "fallback-model"]
 
 
-def test_no_internet_gives_a_clear_error():
-    import httpx
-
-    reader, calls = extractor_with({"main-model": httpx.ConnectError("down"), "fallback-model": TABLE})
+@pytest.mark.parametrize("down", [httpx2.ConnectError("down"), httpx.ConnectError("down")])
+def test_no_internet_gives_a_clear_error(down):
+    reader, calls = extractor_with({"main-model": down, "fallback-model": TABLE})
     with pytest.raises(ExtractionError, match="Could not reach Gemini"):
         reader.extract(b"png")
     assert calls == ["main-model"]

@@ -74,3 +74,18 @@ def test_failed_extraction_is_stored_with_its_reason(tmp_path):
     assert record["status"] == "EXTRACTION_FAILED"
     assert record["table"] is None
     assert "HTTP 500" in record["error"]
+
+
+class BrokenExtractor:
+    def extract(self, png):
+        raise RuntimeError("an error nobody expected")
+
+
+def test_unexpected_reader_error_never_crashes_the_upload(tmp_path):
+    client = make_client(tmp_path, BrokenExtractor())
+    response = upload(client)
+    assert response.status_code == 201
+    record = response.json()
+    assert record["status"] == "EXTRACTION_FAILED"
+    assert "Please try again" in record["error"]
+    assert "nobody expected" not in record["error"]  # no internal details for the teacher

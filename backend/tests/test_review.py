@@ -3,6 +3,7 @@
 import sqlite3
 
 from app.config import Settings
+from app.extractors import ExtractionError, MockExtractor
 from app.db import GraphStore
 from tests.test_api import FailingExtractor, make_client, upload
 
@@ -147,3 +148,44 @@ def test_phase_2_database_gets_new_columns(tmp_path):
         )
     record, _ = GraphStore(db).get("a")
     assert record.hindi.title == "" and record.rotated_by == 0 and record.locked_at is None
+
+
+class FlakyExtractor:
+    """Fails the first time (Gemini busy), then reads the graph."""
+
+    def __init__(self):
+        self.calls = 0
+
+    def extract(self, png):
+        self.calls += 1
+        if self.calls == 1:
+            raise ExtractionError("gemini-test refused the request (HTTP 504): Deadline expired")
+        return MockExtractor().extract(png)
+
+
+def test_failed_graph_can_be_read_again(tmp_path):
+    client = make_client(tmp_path, FlakyExtractor())
+    failed = upload(client, question="Calculate the speed of the cyclist between 0 and 10 seconds.").json()
+    assert failed["status"] == "EXTRACTION_FAILED"
+    again = client.post(f"/graphs/{failed['id']}/read-again")
+    assert again.status_code == 200
+    record = again.json()
+    assert record["status"] == "NEEDS_REVIEW"
+    assert record["error"] is None
+    assert record["question"] == "Calculate the speed of the cyclist between 0 and 10 seconds."
+    assert len(record["table"]["points"]) == 5
+    assert client.get(f"/graphs/{failed['id']}").json() == record  # stored, not just returned
+
+
+def test_only_failed_graphs_can_be_read_again(tmp_path):
+    client = make_client(tmp_path)
+    record = upload(client).json()
+    assert client.post(f"/graphs/{record['id']}/read-again").status_code == 409
+
+
+def test_typing_a_failed_graph_in_clears_the_stored_error(tmp_path):
+    good = upload(make_client(tmp_path / "a")).json()
+    client = make_client(tmp_path / "b", FailingExtractor())
+    failed = upload(client).json()
+    client.put(f"/graphs/{failed['id']}", json=review_body(failed, table=good["table"]))
+    assert client.get(f"/graphs/{failed['id']}").json()["error"] is None

@@ -112,7 +112,14 @@ export default function ReviewScreen({ id }) {
       {record.error && (
         <div className="notice error">
           <p>The AI could not read this image: {record.error}</p>
-          <p>You can still type the table in by hand.</p>
+          <p>This often happens when Gemini is busy. Try again in a minute, or type the table in by hand.</p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => run(() => api.readAgain(id), 'Read again. Please check the table.')}
+          >
+            {busy ? 'Reading the graph…' : 'Try reading again'}
+          </button>
         </div>
       )}
 
@@ -148,13 +155,13 @@ export default function ReviewScreen({ id }) {
             </label>
             <label className="stack">
               <span>Question (English)</span>
-              <textarea rows={2} maxLength={500} value={form.question} onChange={(e) => set('question', e.target.value)} />
+              <textarea rows={3} maxLength={500} value={form.question} onChange={(e) => set('question', e.target.value)} />
             </label>
             <label className="stack">
               <span>Question (Hindi)</span>
               <textarea
                 lang="hi"
-                rows={2}
+                rows={3}
                 maxLength={500}
                 value={form.question_hi}
                 onChange={(e) => set('question_hi', e.target.value)}

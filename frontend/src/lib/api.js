@@ -48,6 +48,7 @@ export const api = {
     return request('/graphs', { method: 'POST', body: form })
   },
   save: (id, edit) => sendJson('PUT', `/graphs/${id}`, edit),
+  readAgain: (id) => request(`/graphs/${id}/read-again`, { method: 'POST' }),
   lock: (id) => sendJson('POST', `/graphs/${id}/lock`, { confirmed: true }),
   unlock: (id) => request(`/graphs/${id}/unlock`, { method: 'POST' }),
 }
