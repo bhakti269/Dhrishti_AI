@@ -383,6 +383,7 @@ export default function App() {
       KeyA: () => answerRef.current?.focus(),
       KeyH: askHint,
       KeyC: playContrast,
+      KeyM: () => canListen() && !tutor.busy && toggleListening(),
     }
     // Fallback by typed character, for keyboards that report no key code.
     const byChar = {
@@ -397,6 +398,7 @@ export default function App() {
       a: 'KeyA',
       h: 'KeyH',
       c: 'KeyC',
+      m: 'KeyM',
     }
     const action = actions[e.code] || actions[byChar[e.key?.toLowerCase()]]
     if (action) {
@@ -560,6 +562,17 @@ export default function App() {
                   if (e.key === 'Escape') playerRef.current?.focus()
                 }}
               />
+              {canListen() && (
+                <button
+                  type="button"
+                  className={listening ? 'mic listening' : 'mic'}
+                  onClick={toggleListening}
+                  aria-pressed={listening}
+                  disabled={tutor.busy}
+                >
+                  <span aria-hidden="true">🎤</span> {listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
+                </button>
+              )}
               <button type="submit" className="primary" disabled={tutor.busy}>
                 {t.send}
               </button>
@@ -570,13 +583,7 @@ export default function App() {
           </form>
 
           <div className="controls">
-            {canListen() ? (
-              <button onClick={toggleListening} aria-pressed={listening} disabled={tutor.busy}>
-                {listening ? t.stopListening : t.speakAnswer}
-              </button>
-            ) : (
-              <p className="note">{t.noListen}</p>
-            )}
+            {!canListen() && <p className="note">{t.noListen}</p>}
             <button onClick={askHint} disabled={tutor.busy}>
               {t.hint} <kbd>H</kbd>
             </button>

@@ -79,6 +79,7 @@ npm test
 | L | Switch between English and Hindi |
 | V | App voice on or off (off when you use a screen reader) |
 | A | Go to the answer box (Escape comes back to the graph) |
+| M | Speak your answer (press again to stop); check the words, then press Enter |
 | H | Ask the tutor for a hint |
 | C | Hear a steady version to compare, once the tutor offers it |
 

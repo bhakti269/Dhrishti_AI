@@ -319,3 +319,16 @@ kbd {
     margin-right: 0;
   }
 }
+
+.answer .mic {
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.answer .mic.listening {
+  background: #a3271f;
+  border-color: #a3271f;
+  color: #ffffff;
+}
