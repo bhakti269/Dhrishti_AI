@@ -18,9 +18,9 @@ An AI tutor asks guiding questions, and never gives away the answer.
 | 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Done |
 | 3 | Teacher review screen: fix values, then lock the table for the class | Done |
 | 4 | AI tutor with a hint ladder, and voice answers | Done |
-| 5 | Pilot logging: accuracy, time and hints used | Planned |
+| 5 | Pilot logging: accuracy, time and hints used; table mode; coaching off | Done |
 
-Phases 0 to 4 exist in code. Phase 5 is a plan.
+Phases 0 to 5 exist in code. Nothing is deployed in a school yet: the pilot is the next step.
 See [backend/README.md](backend/README.md) to run the backend.
 
 ## How a graph reaches a student
@@ -78,6 +78,7 @@ npm test
 | S | Switch between normal and slow speed |
 | L | Switch between English and Hindi |
 | V | App voice on or off (off when you use a screen reader) |
+| T | Table mode: the readings as a table, without the sound graph (Space reads the whole table) |
 | A | Go to the answer box (Escape comes back to the graph) |
 | M | Speak your answer (press again to stop); check the words, then press Enter |
 | H | Ask the tutor for a hint |
@@ -114,6 +115,26 @@ The tutor never just tells the answer. Each hint goes one step further (the hint
   may be used by Google, so this is for demos; before real students use it, switch the key to a paid
   tier, or set `DRISHTI_TUTOR=offline`. Browser voice typing may send audio to Google or Microsoft; the
   screen says so.
+
+## The pilot study
+
+The plan from our proposal: 10 Class 9 motion graphs and 5 blind or low-vision learners. Each learner
+answers one set of questions with a **spoken table** and a matched set with **Drishti AI** (order varied),
+then a new graph with **coaching off**. Target: at least 4 of 5 learners name the stop and justify it
+with two readings.
+
+1. **Student page → "Pilot session"** (for the teacher or helper): type the learner's code (like `L3`,
+   never a name; a code without a number is refused), pick the condition, and untick "Coaching on" for
+   the final task. Then **Start timing this question**. The graph is fixed until the question is finished.
+   - *Spoken table*: the readings as a table; arrows read each one, Space reads them all. No sound graph, no tutor.
+   - *Drishti AI*: the sound graph and the tutor (no tutor when coaching is off).
+2. The backend times the attempt and logs every control pressed, every answer and every tutor reply.
+3. **Teacher page → "Pilot results"**: the measures for both conditions, one card per attempt with
+   the final answer, time, hints and what happened, and two marks to set: *right part of the graph?* and
+   *justified with two readings?* **Accuracy comes from these marks**; the AI's verdict is only a suggestion.
+   Download everything as a CSV spreadsheet.
+4. Attempts are deleted automatically after 90 days (`DRISHTI_KEEP_DAYS`), and "Delete all pilot data"
+   removes everything when the study ends.
 
 ## Project layout
 

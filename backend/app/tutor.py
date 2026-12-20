@@ -61,6 +61,7 @@ class TutorRequest(BaseModel):
     answer: str = Field("", max_length=600)  # empty: the student asked for a hint
     history: list[Turn] = Field(default_factory=list, max_length=12)
     level: int = Field(0, ge=0, le=TOP_LEVEL)  # hints given so far
+    attempt_id: str | None = Field(None, pattern=r"^[0-9a-f]{32}$")  # set during a pilot session
 
 
 class TutorReply(BaseModel):

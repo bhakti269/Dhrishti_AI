@@ -14,8 +14,8 @@ This page explains where our data comes from and what we do with it, step by ste
 | 1 | **Teacher uploads** (main source) | A photo or scan of a graph from the class textbook, plus the question the teacher wants to ask | The graphs students actually hear | Built (Phase 2) |
 | 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 7 images |
 | 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
-| 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4), not stored |
-| 5 | **Pilot logs** | Whether each answer was right, time taken, hints used (no names) | Showing if students learn | Planned (Phase 5) |
+| 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4); stored only in a pilot attempt |
+| 5 | **Pilot logs** | Learner code (never a name), time taken, controls pressed, answers, hints, the teacher's marks | Showing if students learn | Built (Phase 5), deleted after 90 days |
 
 ### Source 1: Teacher uploads
 - Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
@@ -150,7 +150,19 @@ This is ordinary code, not AI, so it is exact and the same every time.
   the answer and words one hint.
 - The backend checks the reply: any number that is not in the table, or a reading named too early,
   and the reply is replaced by a fixed hint. If Gemini is busy, the fixed hints are used too.
-- Nothing about the student is stored. (Pilot logs are Phase 5.)
+- Outside a pilot attempt, nothing about the student is stored. Inside one, the answers and replies
+  are logged under the learner's code (step 8).
+
+### Step 8: Pilot logs ([`pilot.py`](../backend/app/pilot.py), Phase 5)
+- A teacher or helper starts an attempt with a learner code like `L3`. A code without a number is
+  refused, so a plain name cannot be typed in by mistake.
+- The backend keeps the time (its own clock), each control pressed, each answer and tutor reply, and the
+  final answer. Voice is never stored: only the text the student checked.
+- The teacher marks each final answer: the right part of the graph, and two readings as evidence.
+  These marks, not the AI, decide accuracy. The results page compares the spoken-table baseline with
+  Drishti AI, and counts the final task (coaching off) against the target of 4 of 5 learners.
+- Attempts are deleted automatically after 90 days, and the teacher can delete all pilot data at once.
+  The CSV export quotes cells that start with `=`, `+`, `-` or `@`, so a spreadsheet never runs them.
 
 ## 3. How we check accuracy
 
@@ -178,7 +190,7 @@ same script. We will report how many values Gemini reads exactly and how many wr
 - **No student personal data** goes to the AI: no name, no id, no photo. Graph reading sends only
   textbook graph images.
 - **The tutor sends the student's answer text** and the conversation to Gemini, to choose the next
-  hint. The screen tells the student this. Nothing is stored.
+  hint. The screen tells the student this. It is stored only during a pilot attempt (under a code).
 - On Gemini's free tier, Google may use requests to improve its products. That is acceptable for our
   team demos only. Before real students use it, we switch to a paid tier (not used for training) or set
   `DRISHTI_TUTOR=offline`, which uses fixed hints and sends nothing.
@@ -186,7 +198,9 @@ same script. We will report how many values Gemini reads exactly and how many wr
   The screen says so, and typing always works instead.
 - Photo details (location, camera, time) are removed before anything is saved or sent.
 - The API key is kept only in `backend/.env`, which git ignores.
-- Planned pilot logs (Phase 5) will store results without names.
+- Pilot logs use learner codes, never names, and keep only what the pilot measures need. They are
+  deleted after 90 days, or at once with "Delete all pilot data". In coaching-off and spoken-table
+  attempts nothing is sent to Gemini at all.
 - The AI never just gives the student the answer: the hint ladder is kept by code, and every number
   in a hint is checked against the table. Everything the student hears comes from a table a teacher
   has checked.

@@ -7,6 +7,7 @@ import './Teacher.css'
 //   #/              the student's graph player
 //   #/teacher       upload and review graphs
 //   #/teacher/<id>  review one graph
+//   #/teacher/results  pilot results
 function readHash() {
   const parts = window.location.hash.replace(/^#\/?/, '').split('/')
   return { page: parts[0] === 'teacher' ? 'teacher' : 'student', id: parts[1] || null }

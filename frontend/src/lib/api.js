@@ -24,6 +24,7 @@ async function request(path, options = {}) {
     }
     throw new Error(detail)
   }
+  if (options.raw || response.status === 204) return null
   return response.json()
 }
 
@@ -55,5 +56,18 @@ export const api = {
 
 // One tutor turn. An empty answer asks for a hint. Nothing that names the
 // student is sent: only the lesson id, the answer text and the conversation.
-api.tutorTurn = ({ lessonId, lang, answer, history, level }) =>
-  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, history, level })
+api.tutorTurn = ({ lessonId, lang, answer, history, level, attemptId = null }) =>
+  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, history, level, attempt_id: attemptId })
+
+// Pilot study. A learner is a code like "L3", never a name.
+api.startAttempt = ({ learner, lessonId, condition, coaching, lang }) =>
+  sendJson('POST', '/attempts', { learner, lesson_id: lessonId, condition, coaching, lang })
+api.logEvents = (id, events) => sendJson('POST', `/attempts/${id}/events`, { events })
+api.finishAttempt = (id, finalAnswer) => sendJson('POST', `/attempts/${id}/finish`, { final_answer: finalAnswer })
+api.attempts = () => request('/attempts')
+api.summary = () => request('/attempts/summary')
+api.attemptEvents = (id) => request(`/attempts/${id}/events`)
+api.markAttempt = (id, mark) => sendJson('PUT', `/attempts/${id}/mark`, mark)
+api.deleteAttempt = (id) => request(`/attempts/${id}`, { method: 'DELETE', raw: true })
+api.deleteAllAttempts = () => sendJson('POST', '/attempts/delete-all', { confirmed: true })
+api.exportUrl = `${BASE}/attempts/export.csv`

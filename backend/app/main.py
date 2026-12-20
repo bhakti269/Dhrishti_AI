@@ -14,11 +14,24 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi import Path as ApiPath
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 
 from .config import Settings, get_settings
 from .db import GraphStore
 from .extractors import ExtractionError, Extractor, make_extractor
+from .pilot import (
+    Attempt,
+    AttemptStart,
+    DeleteAll,
+    EventBatch,
+    FinishRequest,
+    LoggedEvent,
+    Mark,
+    PilotStore,
+    Summary,
+    summarize,
+    to_csv,
+)
 from .samples import SAMPLE_LESSONS
 from .tutor import Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
@@ -37,6 +50,7 @@ from .validation import normalize_table, tilt_flag, validate_table
 log = logging.getLogger("drishti")
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
+ATTEMPT_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The attempt's id")
 MAX_POINTS = 100
 
 
@@ -85,16 +99,17 @@ def to_lesson(record: GraphRecord) -> Lesson:
 
 
 def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tutor | None = None) -> FastAPI:
-    app = FastAPI(title="Drishti AI backend", version="0.4.0")
+    app = FastAPI(title="Drishti AI backend", version="0.5.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
-        allow_methods=["GET", "POST", "PUT"],
+        allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
 
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     store = GraphStore(settings.db_path)
+    pilot = PilotStore(settings.db_path, settings.keep_days)
     reader = extractor or make_extractor(
         settings.extractor,
         settings.gemini_api_key,
@@ -129,6 +144,23 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         if found is None:
             raise HTTPException(status_code=404, detail="No graph with this id.")
         return found
+
+    def find_lesson(lesson_id: str) -> Lesson:
+        """A built-in sample or a LOCKED graph; anything else is 404."""
+        if lesson_id in SAMPLE_LESSONS:
+            return SAMPLE_LESSONS[lesson_id]
+        found = store.get(lesson_id) if GRAPH_ID_RE.fullmatch(lesson_id) else None
+        if found is None or found[0].status != "LOCKED":
+            raise HTTPException(status_code=404, detail="No lesson with this id.")
+        return to_lesson(found[0])
+
+    def find_attempt(attempt_id: str, open_only: bool = False) -> Attempt:
+        attempt = pilot.get(attempt_id)
+        if attempt is None:
+            raise HTTPException(status_code=404, detail="No pilot attempt with this id.")
+        if open_only and attempt.ended_at:
+            raise HTTPException(status_code=409, detail="This attempt is already finished.")
+        return attempt
 
     @app.get("/health")
     def health() -> dict:
@@ -271,13 +303,86 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         answer is empty) and reply with one guiding question or graded hint.
         Works only for locked graphs and the built-in samples. Nothing about
         the student is stored."""
-        lesson = SAMPLE_LESSONS.get(request.lesson_id)
-        if lesson is None:
-            found = store.get(request.lesson_id) if GRAPH_ID_RE.fullmatch(request.lesson_id) else None
-            if found is None or found[0].status != "LOCKED":
-                raise HTTPException(status_code=404, detail="No lesson with this id.")
-            lesson = to_lesson(found[0])
-        return coach.turn(lesson, request)
+        lesson = find_lesson(request.lesson_id)
+        attempt = None
+        if request.attempt_id:  # a pilot session: check the rules, then log the turn
+            attempt = find_attempt(request.attempt_id, open_only=True)
+            if attempt.lesson_id != request.lesson_id:
+                raise HTTPException(status_code=409, detail="This attempt is for another graph.")
+            if not attempt.coaching:
+                raise HTTPException(status_code=409, detail="Coaching is off for this attempt.")
+        reply = coach.turn(lesson, request)
+        if attempt:
+            pilot.add_tutor_turn(attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply)
+        return reply
+
+    # ----- Pilot study -----
+
+    @app.post("/attempts", status_code=201)
+    def start_attempt(request: AttemptStart) -> Attempt:
+        """Start timing one learner on one graph. The learner is a code like
+        "L3", never a name. The spoken-table condition always has coaching off."""
+        lesson = find_lesson(request.lesson_id)
+        return pilot.start(uuid.uuid4().hex, request, lesson.title.en)
+
+    @app.post("/attempts/{attempt_id}/events")
+    def log_events(batch: EventBatch, attempt_id: str = ATTEMPT_ID) -> dict:
+        """Controls the learner pressed (play, step, replay ...), sent in batches."""
+        find_attempt(attempt_id, open_only=True)
+        pilot.add_controls(attempt_id, batch.events)
+        return {"logged": len(batch.events)}
+
+    @app.post("/attempts/{attempt_id}/finish")
+    def finish_attempt(request: FinishRequest, attempt_id: str = ATTEMPT_ID) -> Attempt:
+        """Stop the clock and keep the final answer."""
+        attempt = find_attempt(attempt_id, open_only=True)
+        return pilot.finish(attempt, request.final_answer.strip())
+
+    @app.get("/attempts")
+    def list_attempts() -> list[Attempt]:
+        """Teacher: every attempt, newest first."""
+        return pilot.list()
+
+    @app.get("/attempts/summary")
+    def attempts_summary() -> Summary:
+        """Teacher: the pilot measures, from the teacher's marks."""
+        return summarize(pilot.list())
+
+    @app.get("/attempts/export.csv")
+    def export_attempts() -> Response:
+        """Teacher: every attempt as a spreadsheet."""
+        return Response(
+            to_csv(pilot.list()),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="drishti-pilot.csv"'},
+        )
+
+    @app.get("/attempts/{attempt_id}/events")
+    def attempt_events(attempt_id: str = ATTEMPT_ID) -> list[LoggedEvent]:
+        """Teacher: everything that happened in one attempt, in order."""
+        find_attempt(attempt_id)
+        return pilot.events(attempt_id)
+
+    @app.put("/attempts/{attempt_id}/mark")
+    def mark_attempt(mark: Mark, attempt_id: str = ATTEMPT_ID) -> Attempt:
+        """Teacher: mark the final answer. This, not the AI's verdict, is the accuracy measure."""
+        attempt = find_attempt(attempt_id)
+        if not attempt.ended_at:
+            raise HTTPException(status_code=409, detail="The learner has not finished this attempt yet.")
+        return pilot.mark(attempt_id, mark)
+
+    @app.delete("/attempts/{attempt_id}", status_code=204)
+    def delete_attempt(attempt_id: str = ATTEMPT_ID) -> Response:
+        find_attempt(attempt_id)
+        pilot.delete(attempt_id)
+        return Response(status_code=204)
+
+    @app.post("/attempts/delete-all")
+    def delete_all_attempts(request: DeleteAll) -> dict:
+        """Teacher: delete all pilot data, for example when the study ends."""
+        if not request.confirmed:
+            raise HTTPException(status_code=400, detail="Confirm that you want to delete all pilot data.")
+        return {"deleted": pilot.delete_all()}
 
     return app
 

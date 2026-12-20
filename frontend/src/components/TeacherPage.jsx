@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import { STATUS_TEXT } from '../lib/review.js'
+import ResultsPage from './ResultsPage.jsx'
 import ReviewScreen from './ReviewScreen.jsx'
 
-// The teacher's pages: upload a photo, see every graph, open one to review.
+// The teacher's pages: upload a photo, see every graph, open one to review,
+// and see the pilot results (#/teacher/results).
 export default function TeacherPage({ id }) {
   return (
     <div className="app teacher">
@@ -11,7 +13,7 @@ export default function TeacherPage({ id }) {
         <h1>Drishti AI: teacher</h1>
         <p className="tagline">Upload a graph, check what the AI read, and lock it for your students.</p>
       </header>
-      <main>{id ? <ReviewScreen id={id} /> : <GraphList />}</main>
+      <main>{id === 'results' ? <ResultsPage /> : id ? <ReviewScreen id={id} /> : <GraphList />}</main>
     </div>
   )
 }
@@ -45,6 +47,9 @@ function GraphList() {
   return (
     <>
       <Upload health={health} />
+      <p>
+        <a href="#/teacher/results">Pilot results: times, hints and marking →</a>
+      </p>
       <section aria-labelledby="graphs-title">
         <h2 id="graphs-title">Your graphs</h2>
         {graphs === null && <p>Loading…</p>}

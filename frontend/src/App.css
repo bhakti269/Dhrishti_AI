@@ -332,3 +332,100 @@ kbd {
   border-color: #a3271f;
   color: #ffffff;
 }
+
+/* ----- Pilot session and table mode ----- */
+
+.pilot-setup {
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin: 0 0 16px;
+}
+
+.pilot-setup summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.pilot-setup form {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  justify-items: start;
+}
+
+.pilot-setup input:not([type]) {
+  font: inherit;
+  padding: 10px 12px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.pilot-setup fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.pilot-setup legend {
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.choice input {
+  width: 1.2em;
+  height: 1.2em;
+}
+
+.pilot-bar {
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin: 0 0 16px;
+}
+
+.readings {
+  border-collapse: collapse;
+  margin: 0 auto 8px;
+  font-size: 1.2rem;
+  min-width: 60%;
+}
+
+.readings caption {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.readings th,
+.readings td {
+  border: 1px solid var(--border);
+  padding: 8px 16px;
+  text-align: right;
+}
+
+.readings th {
+  background: var(--bg);
+}
+
+.readings tr.current td {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.tutor .finish {
+  border-color: var(--accent);
+  font-weight: 700;
+  margin-left: auto;
+}
