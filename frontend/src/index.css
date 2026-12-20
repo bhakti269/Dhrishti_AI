@@ -1,0 +1,46 @@
+:root {
+  --bg: #f4f2ec;
+  --surface: #fdfcf8;
+  --text: #13201f;
+  --muted: #3f5552;
+  --border: #6b7f7b;
+  --grid: #cfd8d5;
+  --brand: #0b6159;
+  --on-brand: #ffffff;
+  --accent: #b86e00;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1716;
+    --surface: #17221f;
+    --text: #eef3f1;
+    --muted: #b7c9c5;
+    --border: #8aa29d;
+    --grid: #2f403d;
+    --brand: #4fd1c1;
+    --on-brand: #0f1716;
+    --accent: #ffb547;
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Segoe UI', 'Nirmala UI', system-ui, -apple-system, Roboto, 'Noto Sans Devanagari', sans-serif;
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+/* A thick, clear focus ring for keyboard users. */
+:focus-visible {
+  outline: 4px solid var(--accent);
+  outline-offset: 3px;
+}

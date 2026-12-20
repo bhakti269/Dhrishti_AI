@@ -1,0 +1,28 @@
+# Dependencies and builds
+node_modules/
+dist/
+.vite/
+
+# Secrets - API keys never go into git
+.env
+.env.*
+!.env.example
+
+# Python (backend, Phase 2)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Local data
+*.db
+*.sqlite
+uploads/
+
+# Editors, tools and OS
+.claude/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
