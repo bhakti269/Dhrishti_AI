@@ -11,7 +11,7 @@ This page explains where our data comes from and what we do with it, step by ste
 | # | Source | What it is | Used for | Status |
 |---|---|---|---|---|
 | 1 | **Teacher uploads** (main source) | A photo or scan of a graph from the class textbook, plus the question the teacher wants to ask | The graphs students actually hear | Built (Phase 2) |
-| 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 2 images |
+| 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 7 images |
 | 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
 | 4 | **Pilot logs** | Whether each answer was right, time taken, hints used (no names) | Showing if students learn | Planned (Phase 5) |
 
@@ -27,8 +27,11 @@ These are in [`backend/samples/`](../backend/samples/). The script that draws ea
 |---|---|---|
 | `bus-a.png` | A clean, straight distance-time graph of a bus | Easy case |
 | `photo.jpg` | A cyclist graph printed on a page, then made to look like a phone photo: tilted, uneven light, grain, JPEG blur | Hard, real-life case |
+| 5 photos from `make_test_photos.py` | Straight, tilted 6 degrees, taken at an angle, curving into the spine, dim and blurry | One real-life problem each |
 
 Because we know the true values, we can compare them with what Gemini returns and count the errors.
+The 5 photos go into `backend/my-photos` (kept out of git) with their true values in `answers.json`,
+and [`scripts/try_folder.py`](../backend/scripts/try_folder.py) scores every reading.
 
 ### Source 3: Hand-checked tables
 [`frontend/src/data/graphs.js`](../frontend/src/data/graphs.js) holds two bus graphs typed in by hand,
@@ -96,6 +99,7 @@ No AI here. These are fixed rules that give the same result every time.
 
 **Warnings** (the teacher should look, but they don't block):
 - A value lies between grid lines. We suggest the nearest grid value, but **the code never changes a value by itself**.
+  A value exactly halfway (1.5 between 1 and 2) gets no suggestion, because it is often the true value.
 - The model said it was unsure about something.
 - The photo was tilted and had to be straightened.
 
@@ -129,17 +133,24 @@ This is ordinary code, not AI, so it is exact and the same every time.
 
 ## 3. How we check accuracy
 
-| Test image | Result (2026-12-20) |
+Results from 2026-12-20:
+
+| Test | Result |
 |---|---|
-| `bus-a.png` (clean) | Gemini read every value exactly. |
-| `photo.jpg` (simulated phone photo) | Gemini was off by a few metres per point and read the flat part as slightly sloping, because it measured against the photo's edges instead of the tilted grid. **Validation flagged every wrong value** for the teacher. |
+| `bus-a.png` (clean) | Every value exact. |
+| `photo.jpg` (tilted 2.5 degrees), **before** the tilt fix | 6 of 7 values wrong by a few metres: Gemini measured against the photo's edges, not the grid, and the flat "stopped" part came out sloping. **Validation flagged every wrong value.** |
+| `photo.jpg`, **after** the tilt fix | 7 of 7 exact. |
+| 5 more simulated phone photos | **23 of 23 readings correct** (one photo was read by the fallback model because the main one was busy). |
 
-What we did about it: we added tilt straightening (step 1), told the model to follow the printed grid
-(step 2), and added grid warnings with a suggested value (step 3).
+The tilt fix has three layers: straighten the photo in plain code (step 1), tell the model to follow
+the printed grid (step 2), and warn with a suggested grid value without changing anything (step 3).
 
-Next step: build a test set of **20 to 50 real textbook graph photos**, taken on different phones and
-in different light, with the true values written down by hand. We will report how many values Gemini
-reads exactly and how many the checks catch.
+All test photos so far are made by code. Real textbook photos are still the real test, and very steep
+angles or strong page curls may still fail.
+
+Next step: put **20 to 50 real textbook graph photos**, taken on different phones and in different
+light, into `backend/my-photos` with their true values written down by hand, and score them with the
+same script. We will report how many values Gemini reads exactly and how many wrong ones the checks catch.
 
 ## 4. Privacy and safety
 
