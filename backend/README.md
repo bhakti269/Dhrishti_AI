@@ -46,10 +46,26 @@ Each run uses one request of your free Gemini quota.
 Two test images are included (their true values are listed in the scripts that draw them):
 
 - `samples\bus-a.png`: a clean, straight graph. Gemini read it exactly.
-- `samples\photo.jpg`: a simulated phone photo of a printed page (tilted, uneven light, grain). On
-  2026-12-20 Gemini misread it by a few metres per point, because it measured against the image
-  edges instead of the tilted grid, and the flat part came out sloping slightly. Validation flagged
-  every wrong value for the teacher. This is why the teacher check exists.
+- `samples\photo.jpg`: a simulated phone photo of a printed page (tilted 2.5 degrees, uneven light,
+  grain). Before the tilt fix, Gemini misread 6 of 7 values by a few metres (it measured against the
+  image edges, not the tilted grid) and the flat "stopped" part came out sloping. Validation flagged
+  every wrong value. After the fix (2026-12-20) it read all 7 values exactly.
+
+## Tilted photos
+
+Three layers, each a safety net for the one before:
+
+1. **Straighten** (`images.py`, plain code, no AI). Grid lines and text lines are horizontal on a
+   straight page. The code tries angles from -10 to +10 degrees and keeps the one where the rows of
+   the image are sharpest, then turns the photo back. Tilts under 0.5 degrees are left alone.
+2. **Prompt** (`extractors.py`). Gemini is told to read every value against the printed grid lines,
+   never the image edges, and to report a value on a grid line exactly.
+3. **Suggest, never change** (`validation.py`). A value between grid lines gets a warning with the
+   nearest grid value as a `suggestion`. The teacher decides on the review screen (Phase 3); the
+   backend never changes a value by itself. A straightened photo also gets a warning that says so.
+
+Not handled yet: photos taken at a steep angle (the page looks like a trapezium) and curved pages.
+These would need perspective correction.
 
 ## Test
 

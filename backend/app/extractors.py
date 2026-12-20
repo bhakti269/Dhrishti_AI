@@ -58,6 +58,16 @@ Read the ONE main line graph in the image and return:
 - points: every plotted point and every corner where the line changes
   direction, from left to right, in axis units read from the scale (never
   pixels). For a straight piece of the line give only its two ends.
+
+How to read values from a photo:
+- The page may be tilted, curved or photographed at an angle. Read every
+  value against the printed grid lines and axis ticks, following the grid
+  as it is drawn, never against the edges of the image.
+- If a point lies on a grid line, or where two grid lines cross, report
+  that grid value exactly (for example 150, not 147).
+- If a point lies between grid lines, estimate it from the two nearest
+  grid lines and mention it in confidence_notes.
+- Points that look level along the grid have the same value.
 - confidence_notes: name any value you could not read clearly and what you
   assumed. Write "" if everything was clear.
 

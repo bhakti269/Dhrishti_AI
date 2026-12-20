@@ -1,6 +1,6 @@
 from app.extractors import MockExtractor
 from app.schemas import Axis, GraphTable, Point
-from app.validation import normalize_table, normalize_unit, validate_table
+from app.validation import normalize_table, normalize_unit, tilt_flag, validate_table
 
 
 def bus_a() -> GraphTable:
@@ -68,3 +68,26 @@ def test_units_are_normalized_for_the_sound_player():
 def test_points_are_sorted_left_to_right():
     table = with_points([(4, 2), (0, 0), (2, 1)])
     assert [p.x for p in normalize_table(table).points] == [0, 2, 4]
+
+
+def test_off_grid_value_gets_a_grid_suggestion():
+    # What Gemini read from the tilted sample photo: 236 instead of 250, step 50.
+    table = bus_a()
+    table.y_axis = Axis(label="Distance", unit="m", min=0, max=300, tick_step=50)
+    table.points = [Point(x=0, y=0), Point(x=2, y=142), Point(x=4, y=236)]
+    _, warnings = validate_table(table)
+    assert [(w.point, w.axis, w.suggestion) for w in warnings] == [(2, "y", 150), (3, "y", 250)]
+    assert "nearest: 150" in warnings[0].message
+
+
+def test_suggestions_never_change_the_table():
+    table = with_points([(0, 0), (4, 2.4)])
+    validate_table(table)
+    assert table.points[1].y == 2.4
+
+
+def test_tilt_warning_only_when_the_photo_was_turned():
+    assert tilt_flag(0.0) is None
+    flag = tilt_flag(-2.5)
+    assert flag.point is None
+    assert "tilted by 2.5 degrees" in flag.message

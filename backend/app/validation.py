@@ -57,6 +57,31 @@ def _on_grid(value: float, start: float, step: float) -> bool:
     return abs(ratio - round(ratio)) <= 0.02
 
 
+def _nearest_grid(value: float, start: float, step: float) -> float:
+    return round(start + round((value - start) / step) * step, 6)
+
+
+def _off_grid_flag(i: int, axis_name: str, value: float, start: float, step: float) -> Flag:
+    nearest = _nearest_grid(value, start, step)
+    return Flag(
+        point=i,
+        axis=axis_name,
+        suggestion=nearest,
+        message=f"{axis_name} = {value:g} is not on a grid line (nearest: {nearest:g}). Please check it.",
+    )
+
+
+def tilt_flag(rotated_by: float) -> Flag | None:
+    """Tell the teacher when the photo had to be straightened."""
+    if not rotated_by:
+        return None
+    return Flag(
+        point=None,
+        message=f"The photo was tilted by {abs(rotated_by):.1f} degrees and was straightened before reading. "
+        "Please check the values carefully.",
+    )
+
+
 def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
     problems: list[str] = []
     warnings: list[Flag] = []
@@ -83,9 +108,9 @@ def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
         if not ya.min <= p.y <= ya.max:
             problems.append(f"Reading {i}: y = {p.y:g} is outside the y axis ({ya.min:g} to {ya.max:g}).")
         if not _on_grid(p.x, xa.min, xa.tick_step):
-            warnings.append(Flag(point=i, message=f"x = {p.x:g} is not on a grid line. Please check it."))
+            warnings.append(_off_grid_flag(i, "x", p.x, xa.min, xa.tick_step))
         if not _on_grid(p.y, ya.min, ya.tick_step):
-            warnings.append(Flag(point=i, message=f"y = {p.y:g} is not on a grid line. Please check it."))
+            warnings.append(_off_grid_flag(i, "y", p.y, ya.min, ya.tick_step))
 
     if table.confidence_notes.strip():
         warnings.append(Flag(point=None, message=f"The model was unsure: {table.confidence_notes.strip()}"))

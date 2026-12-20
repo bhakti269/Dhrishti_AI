@@ -18,7 +18,7 @@ from .db import GraphStore
 from .extractors import ExtractionError, Extractor, make_extractor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import GraphRecord
-from .validation import normalize_table, validate_table
+from .validation import normalize_table, tilt_flag, validate_table
 
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 
@@ -64,19 +64,21 @@ def create_app(settings: Settings, extractor: Extractor | None = None) -> FastAP
         """
         data = file.file.read(MAX_BYTES + 1)
         try:
-            png = prepare_image(data)
+            prepared = prepare_image(data)
         except ImageError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         graph_id = uuid.uuid4().hex
         image_file = f"{graph_id}.png"
-        (settings.upload_dir / image_file).write_bytes(png)
+        (settings.upload_dir / image_file).write_bytes(prepared.png)
 
         table, problems, warnings, error = None, [], [], None
         try:
-            raw, source = reader.extract(png)
+            raw, source = reader.extract(prepared.png)
             table = normalize_table(raw)
             problems, warnings = validate_table(table)
+            if flag := tilt_flag(prepared.rotated_by):
+                warnings.insert(0, flag)
             status = "NEEDS_REVIEW"
         except ExtractionError as exc:
             source = settings.gemini_model if settings.extractor == "gemini" else settings.extractor

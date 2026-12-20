@@ -31,6 +31,10 @@ class GraphTable(BaseModel):
 class Flag(BaseModel):
     point: int | None  # 1-based reading number, or None for the whole graph
     message: str
+    axis: str | None = None  # "x" or "y" when the flag is about one value
+    # The nearest grid value. Only a suggestion: the teacher decides (Phase 3);
+    # the backend never changes a value by itself.
+    suggestion: float | None = None
 
 
 class GraphRecord(BaseModel):

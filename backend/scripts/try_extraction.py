@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.config import get_settings  # noqa: E402
 from app.extractors import ExtractionError, GeminiExtractor  # noqa: E402
 from app.images import ImageError, prepare_image  # noqa: E402
-from app.validation import normalize_table, validate_table  # noqa: E402
+from app.validation import normalize_table, tilt_flag, validate_table  # noqa: E402
 
 
 def main() -> int:
@@ -26,15 +26,17 @@ def main() -> int:
         print("No GEMINI_API_KEY in backend/.env")
         return 1
     try:
-        png = prepare_image(Path(sys.argv[1]).read_bytes())
+        prepared = prepare_image(Path(sys.argv[1]).read_bytes())
         reader = GeminiExtractor(settings.gemini_api_key, settings.gemini_model, settings.gemini_fallback_model)
-        raw, model = reader.extract(png)
+        raw, model = reader.extract(prepared.png)
     except (OSError, ImageError, ExtractionError) as exc:
         print(f"Failed: {exc}")
         return 1
 
     table = normalize_table(raw)
     problems, warnings = validate_table(table)
+    if flag := tilt_flag(prepared.rotated_by):
+        warnings.insert(0, flag)
     print(f"Model:  {model}")
     print(f"Title:  {table.title}")
     for name, axis in (("x", table.x_axis), ("y", table.y_axis)):
