@@ -1,0 +1,152 @@
+# Data source and processing approach
+
+Drishti AI does **not train its own AI model**, so it does not need a large training dataset.
+It uses Google's Gemini, an already-trained vision-language model, only to **read** a graph
+image into a table. Everything after that is plain code and a teacher's check.
+
+This page explains where our data comes from and what we do with it, step by step.
+
+## 1. Data sources
+
+| # | Source | What it is | Used for | Status |
+|---|---|---|---|---|
+| 1 | **Teacher uploads** (main source) | A photo or scan of a graph from the class textbook, plus the question the teacher wants to ask | The graphs students actually hear | Built (Phase 2) |
+| 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 2 images |
+| 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
+| 4 | **Pilot logs** | Whether each answer was right, time taken, hints used (no names) | Showing if students learn | Planned (Phase 5) |
+
+### Source 1: Teacher uploads
+- Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
+- The teacher takes a phone photo of the page or uploads a scan (JPEG, PNG or WEBP, up to 10 MB).
+- The teacher also types the question for the class, for example *"When did bus A stop, and how do you know?"*
+
+### Source 2: Test images with known answers
+These are in [`backend/samples/`](../backend/samples/). The script that draws each image lists its true values.
+
+| Image | What it shows | Why |
+|---|---|---|
+| `bus-a.png` | A clean, straight distance-time graph of a bus | Easy case |
+| `photo.jpg` | A cyclist graph printed on a page, then made to look like a phone photo: tilted, uneven light, grain, JPEG blur | Hard, real-life case |
+
+Because we know the true values, we can compare them with what Gemini returns and count the errors.
+
+### Source 3: Hand-checked tables
+[`frontend/src/data/graphs.js`](../frontend/src/data/graphs.js) holds two bus graphs typed in by hand,
+in the same table format a teacher will lock. Later, these will come from the backend.
+
+## 2. Processing pipeline
+
+```mermaid
+flowchart LR
+    A[Teacher uploads<br/>graph photo + question] --> B[1. Clean the image<br/>images.py]
+    B --> C[2. Read the graph<br/>Gemini, extractors.py]
+    C --> D[3. Check the table<br/>validation.py]
+    D --> E[4. Save for review<br/>SQLite, db.py]
+    E --> F[5. Teacher checks,<br/>fixes and locks<br/>Phase 3]
+    F --> G[6. Turn into sound<br/>sonify.js]
+    G --> H[Student hears<br/>the graph]
+```
+
+### Step 1: Clean the image ([`images.py`](../backend/app/images.py))
+- **Check the file:** it must be a real JPEG, PNG or WEBP image, no bigger than 10 MB. We refuse "image bombs" (small files that unpack into huge images).
+- **Turn it upright** using the phone's rotation information.
+- **Shrink** it to at most 1600 pixels on the longest side. That is enough to read a textbook graph.
+- **Straighten a tilted page:** we try angles up to 10 degrees and pick the one that makes the grid lines most level. Tilts under 0.5 degrees are left alone. If we straighten a photo, the teacher is told.
+- **Improve contrast** so faint grid lines show up better.
+- **Save as a new PNG.** This also removes hidden photo details such as camera, place and time.
+
+### Step 2: Read the graph with Gemini ([`extractors.py`](../backend/app/extractors.py))
+- The cleaned image goes to the Gemini model with a fixed prompt.
+- **Temperature 0**, so the same image gives the same answer.
+- **Strict JSON schema:** the model must answer in exactly our table format (title, x axis, y axis, points, notes).
+- The prompt says to:
+  - read values from the axis scale, not pixels,
+  - follow the printed grid, not the edges of the photo,
+  - report a point on a grid line exactly (150, not 147),
+  - say which values it was unsure about.
+- The model is **not allowed to explain** what the graph means. That reasoning is the student's job.
+- If the main model is busy or the free limit is used up, we try a fallback model once.
+- With no API key, a mock extractor returns a fixed table, so tests and demos work offline.
+
+Example output:
+
+```json
+{
+  "title": "Distance-time graph of a bus",
+  "x_axis": { "label": "Time", "unit": "minutes", "min": 0, "max": 10, "tick_step": 1 },
+  "y_axis": { "label": "Distance", "unit": "km", "min": 0, "max": 4, "tick_step": 1 },
+  "points": [ {"x": 0, "y": 0}, {"x": 2, "y": 1}, {"x": 4, "y": 2}, {"x": 7, "y": 2}, {"x": 9, "y": 3} ],
+  "confidence_notes": ""
+}
+```
+
+### Step 3: Check the table with plain rules ([`validation.py`](../backend/app/validation.py))
+No AI here. These are fixed rules that give the same result every time.
+
+**Tidy up:**
+- Write units one way: `min`, `mins` and `minute` all become `minutes`; `metre` and `meters` become `m`.
+- Sort the readings from left to right.
+
+**Problems** (block the table until the teacher fixes them):
+- An axis has no label or no unit.
+- An axis's minimum is not smaller than its maximum, or the tick step is not positive.
+- There are fewer than 2 readings.
+- Time goes backwards (x does not increase).
+- A value lies outside the axis range.
+
+**Warnings** (the teacher should look, but they don't block):
+- A value lies between grid lines. We suggest the nearest grid value, but **the code never changes a value by itself**.
+- The model said it was unsure about something.
+- The photo was tilted and had to be straightened.
+
+### Step 4: Save for review ([`db.py`](../backend/app/db.py))
+Each upload becomes one record in a SQLite database with status `NEEDS_REVIEW`:
+
+| Field | Meaning |
+|---|---|
+| `id` | A unique ID for the graph |
+| `status` | `NEEDS_REVIEW` or `EXTRACTION_FAILED` (`LOCKED` comes in Phase 3) |
+| `question` | The teacher's question |
+| `image_file` | The cleaned PNG, saved in `data/uploads/` |
+| `table_json` | The table Gemini read |
+| `problems_json`, `warnings_json` | The results of step 3 |
+| `extractor` | Which model read it (or `mock`) |
+| `created_at` | When it was uploaded |
+
+All of this stays on the school's computer and is never committed to git.
+
+### Step 5: Teacher review (Phase 3, planned)
+The teacher sees the cleaned image next to the table, fixes any wrong values, adds Hindi labels and
+**locks** the table. Only locked tables reach students. This is our main safety check: AI can misread
+a graph, so a person always confirms it.
+
+### Step 6: Turn the table into sound ([`sonify.js`](../frontend/src/lib/sonify.js))
+This is ordinary code, not AI, so it is exact and the same every time.
+- Time runs left to right: at normal speed, 1 minute on the graph lasts 1 second.
+- A higher value gives a higher note, from 220 Hz to 880 Hz (two octaves) in equal musical steps.
+- A soft click marks each unit on the time axis.
+- A flat part of the graph gives a steady tone.
+
+## 3. How we check accuracy
+
+| Test image | Result (2026-12-20) |
+|---|---|
+| `bus-a.png` (clean) | Gemini read every value exactly. |
+| `photo.jpg` (simulated phone photo) | Gemini was off by a few metres per point and read the flat part as slightly sloping, because it measured against the photo's edges instead of the tilted grid. **Validation flagged every wrong value** for the teacher. |
+
+What we did about it: we added tilt straightening (step 1), told the model to follow the printed grid
+(step 2), and added grid warnings with a suggested value (step 3).
+
+Next step: build a test set of **20 to 50 real textbook graph photos**, taken on different phones and
+in different light, with the true values written down by hand. We will report how many values Gemini
+reads exactly and how many the checks catch.
+
+## 4. Privacy and safety
+
+- **No student personal data** goes to the AI. Only textbook graph images are uploaded.
+- Photo details (location, camera, time) are removed before anything is saved or sent.
+- The API key is kept only in `backend/.env`, which git ignores.
+- On Gemini's free tier, Google may use the requests to improve its products. That is why we send only textbook graphs.
+- Planned pilot logs (Phase 5) will store results without names.
+- The AI only reads the graph and never gives the student the answer. Everything the student hears
+  comes from a table a teacher has checked.

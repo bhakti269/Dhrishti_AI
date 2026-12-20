@@ -4,6 +4,8 @@ Problems are errors that must be fixed before the table can be locked.
 Warnings are things the teacher should look at; they do not block.
 """
 
+import math
+
 from .schemas import Flag, GraphTable
 
 # Units written in different ways on graphs, mapped to the names the
@@ -57,12 +59,19 @@ def _on_grid(value: float, start: float, step: float) -> bool:
     return abs(ratio - round(ratio)) <= 0.02
 
 
-def _nearest_grid(value: float, start: float, step: float) -> float:
-    return round(start + round((value - start) / step) * step, 6)
-
-
 def _off_grid_flag(i: int, axis_name: str, value: float, start: float, step: float) -> Flag:
-    nearest = _nearest_grid(value, start, step)
+    ratio = (value - start) / step
+    below = math.floor(ratio)
+    if abs(ratio - below - 0.5) <= 0.02:
+        # Exactly halfway is a real textbook value (1.5 km), not a misreading:
+        # suggesting either side would push the teacher towards a wrong value.
+        lo, hi = round(start + below * step, 6), round(start + (below + 1) * step, 6)
+        return Flag(
+            point=i,
+            axis=axis_name,
+            message=f"{axis_name} = {value:g} is halfway between grid lines {lo:g} and {hi:g}. Please check it.",
+        )
+    nearest = round(start + math.floor(ratio + 0.5) * step, 6)
     return Flag(
         point=i,
         axis=axis_name,

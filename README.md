@@ -23,6 +23,7 @@ An AI tutor asks guiding questions, and never gives away the answer.
 Phases 0 to 2 exist in code. Everything after that is a plan.
 The backend (Phase 2) is not connected to the sound player yet; Phase 3 connects them through the teacher review screen.
 See [backend/README.md](backend/README.md) to run the backend.
+For where our data comes from and how it is processed, see [docs/data-source-and-processing.md](docs/data-source-and-processing.md).
 
 ## Run the sound player
 

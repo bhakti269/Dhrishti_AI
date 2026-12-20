@@ -9,6 +9,7 @@ Each photo uses one request of your Gemini free quota, so at most
 MAX_PHOTOS are read per run. It never prints the key.
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -26,6 +27,15 @@ PAUSE_SECONDS = 5  # be gentle with the free tier between requests
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
+def score(points, truth) -> str:
+    """How many true readings were read correctly (within 1% of the largest value)."""
+    tol_x = 0.01 * max(abs(x) for x, _ in truth) or 0.01
+    tol_y = 0.01 * max(abs(y) for _, y in truth) or 0.01
+    hits = sum(any(abs(p.x - tx) <= tol_x and abs(p.y - ty) <= tol_y for p in points) for tx, ty in truth)
+    extra = len(points) - hits
+    return f"{hits} of {len(truth)} correct" + (f", {extra} extra or wrong" if extra > 0 else "")
+
+
 def main() -> int:
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else BACKEND / "my-photos"
     settings = get_settings()
@@ -39,6 +49,9 @@ def main() -> int:
     if len(photos) > MAX_PHOTOS:
         print(f"{len(photos)} photos found; reading the first {MAX_PHOTOS} to save your free quota.")
         photos = photos[:MAX_PHOTOS]
+
+    answers_file = folder / "answers.json"
+    answers = json.loads(answers_file.read_text(encoding="utf-8")) if answers_file.exists() else {}
 
     reader = GeminiExtractor(settings.gemini_api_key, settings.gemini_model, settings.gemini_fallback_model)
     summary = []
@@ -68,9 +81,14 @@ def main() -> int:
         for w in warnings:
             print(f"  warning: {w.message}")
         state = "PROBLEMS" if problems else ("CHECK" if warnings else "CLEAN")
-        summary.append((path.name, state, f"{len(table.points)} readings, {len(problems)} problems, {len(warnings)} warnings"))
+        detail = f"{len(table.points)} readings, {len(problems)} problems, {len(warnings)} warnings"
+        if path.name in answers:
+            truth = [tuple(p) for p in answers[path.name]]
+            print("True:     " + "  ".join(f"({x:g}, {y:g})" for x, y in truth))
+            detail = f"{score(table.points, truth)}; " + detail
+        summary.append((path.name, state, detail))
 
-    print("\n===== Summary (compare each table with the photo yourself)")
+    print("\n===== Summary" + ("" if answers else " (compare each table with the photo yourself)"))
     for name, state, detail in summary:
         print(f"  {state:8} {name}: {detail}")
     return 0

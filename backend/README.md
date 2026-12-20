@@ -51,6 +51,28 @@ Two test images are included (their true values are listed in the scripts that d
   image edges, not the tilted grid) and the flat "stopped" part came out sloping. Validation flagged
   every wrong value. After the fix (2026-12-20) it read all 7 values exactly.
 
+### Test a whole folder
+
+Put photos in `backend\my-photos` (kept out of git) and run:
+
+```powershell
+.venv\Scripts\python scripts\try_folder.py
+```
+
+`samples\make_test_photos.py` fills that folder with 5 simulated phone photos, each with a
+different problem, plus `answers.json` with their true values, so the script can score them.
+Result on 2026-12-20: **23 of 23 readings correct**.
+
+| Photo | Problem it copies | Result |
+|---|---|---|
+| `1-straight.jpg` | speed-time graph, steps of 2.5 | 4 of 4 (read by the fallback model; the main one was busy) |
+| `2-tilted.jpg` | tilted 6 degrees, shadow | 5 of 5, straightened by 6.0 degrees |
+| `3-angle.jpg` | photo taken at an angle (trapezium) | 4 of 4 |
+| `4-spine.jpg` | page curves into the spine | 5 of 5 |
+| `5-dim-half.jpg` | dim and blurry, values halfway between grid lines | 5 of 5, halfway values flagged with no suggestion |
+
+These are made by code. Real textbook photos are still the real test.
+
 ## Tilted photos
 
 Three layers, each a safety net for the one before:
@@ -61,11 +83,12 @@ Three layers, each a safety net for the one before:
 2. **Prompt** (`extractors.py`). Gemini is told to read every value against the printed grid lines,
    never the image edges, and to report a value on a grid line exactly.
 3. **Suggest, never change** (`validation.py`). A value between grid lines gets a warning with the
-   nearest grid value as a `suggestion`. The teacher decides on the review screen (Phase 3); the
+   nearest grid value as a `suggestion` (none when it is exactly halfway, like 1.5 between 1 and 2,
+   because that is often the true value). The teacher decides on the review screen (Phase 3); the
    backend never changes a value by itself. A straightened photo also gets a warning that says so.
 
-Not handled yet: photos taken at a steep angle (the page looks like a trapezium) and curved pages.
-These would need perspective correction.
+Gemini read the simulated angled and curved-page photos correctly without extra code, so there is
+no perspective correction yet. Very steep angles or strong curls may still fail.
 
 ## Test
 

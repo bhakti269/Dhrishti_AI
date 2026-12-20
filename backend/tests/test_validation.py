@@ -91,3 +91,19 @@ def test_tilt_warning_only_when_the_photo_was_turned():
     flag = tilt_flag(-2.5)
     assert flag.point is None
     assert "tilted by 2.5 degrees" in flag.message
+
+
+def test_halfway_value_gets_no_suggestion():
+    # 1.5 km between the 1 and 2 km lines is a real value; don't push it either way.
+    _, warnings = validate_table(with_points([(0, 0), (2, 1.5), (4, 3)]))
+    assert len(warnings) == 1
+    assert warnings[0].suggestion is None
+    assert "halfway between grid lines 1 and 2" in warnings[0].message
+
+
+def test_nearest_rounds_the_same_way_everywhere():
+    table = bus_a()
+    table.y_axis = Axis(label="Distance", unit="km", min=0, max=12, tick_step=2)
+    table.points = [Point(x=0, y=0.6), Point(x=2, y=3.4), Point(x=4, y=4.7)]
+    _, warnings = validate_table(table)
+    assert [w.suggestion for w in warnings] == [0, 4, 4]
