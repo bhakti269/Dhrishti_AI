@@ -16,6 +16,7 @@ venv/
 
 # Local data (uploaded photos and the database stay on this computer)
 backend/data/
+backend/my-photos/
 *.db
 *.sqlite
 uploads/
