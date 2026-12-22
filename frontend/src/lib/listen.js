@@ -14,11 +14,21 @@ export function canListen() {
 }
 
 // Turn the browser's error codes into our message keys (see words.js).
+// 'network' means the speech service could not be reached: no internet, or a
+// browser without one (for example a browser built into another app).
 const ERRORS = {
   'not-allowed': 'micBlocked',
   'service-not-allowed': 'micBlocked',
-  'audio-capture': 'micBlocked',
+  'audio-capture': 'noMic',
   'no-speech': 'noSpeech',
+  network: 'listenNetwork',
+  'language-not-supported': 'listenLanguage',
+}
+
+// The message key for a browser error code. 'aborted' means we stopped it ourselves.
+export function errorKeyFor(code) {
+  if (code === 'aborted') return null
+  return ERRORS[code] ?? 'listenFailed'
 }
 
 // Start listening. Calls onText(text) as words come in, then onEnd(errorKey),
@@ -43,7 +53,9 @@ export function listen(lang, { onText, onEnd }) {
     onText(text)
   }
   recognition.onerror = (event) => {
-    if (event.error !== 'aborted') error = ERRORS[event.error] ?? 'listenFailed'
+    error = errorKeyFor(event.error)
+    // The raw code helps when someone reports a problem.
+    if (error) console.warn('Voice typing error:', event.error)
   }
   recognition.onend = () => onEnd(error)
   try {
