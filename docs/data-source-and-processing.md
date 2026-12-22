@@ -189,7 +189,7 @@ Results from 2026-12-20:
 | `photo.jpg` (tilted 2.5 degrees), **before** the tilt fix | 6 of 7 values wrong by a few metres: Gemini measured against the photo's edges, not the grid, and the flat "stopped" part came out sloping. **Validation flagged every wrong value.** |
 | `photo.jpg`, **after** the tilt fix | 7 of 7 exact. |
 | 5 more simulated phone photos | **23 of 23 readings correct** (one photo was read by the fallback model because the main one was busy). |
-| 20 PlotQA line plots (public data, see source 6), 2026-12-22 | 15 read, 5 failed because the free tier was busy (HTTP 503 or no answer in 40 s); all 15 were read by the fallback model. Of the 14 fair plots: **80 of 84 readings correct, the other 4 close** (within 3%), none wrong. Plot 12 is left out: its picture cuts off the negative values, so they cannot be read. |
+| 20 PlotQA line plots (public data, see source 6), 2026-12-22 | All 20 read in the end: 5 failed at first and 1 again on retry because the free tier was busy (HTTP 503 or no answer in 40 s), so we retried them. Every plot was read by the fallback model. Of the 19 fair plots: **109 of 114 readings correct, the other 5 close** (within 3%), none wrong. Plot 12 is left out: its picture cuts off the negative values, so they cannot be read. |
 
 What PlotQA taught us:
 - Gemini reads clean line graphs well, even when values sit between grid lines (like 43.44).
@@ -198,7 +198,7 @@ What PlotQA taught us:
   so the readings look "outside the axis". Both stop the table being locked until the teacher fixes
   them, which is safe, but for year graphs the "no unit" rule may be too strict. Textbook motion graphs
   always have units, so we keep the rule for now.
-- The free tier was busy for a quarter of the requests. Before a pilot, a paid tier is needed.
+- The free tier was busy for about 1 request in 4, and the main model never answered. Before a pilot, a paid tier is needed.
 
 The tilt fix has three layers: straighten the photo in plain code (step 1), tell the model to follow
 the printed grid (step 2), and warn with a suggested grid value without changing anything (step 3).
