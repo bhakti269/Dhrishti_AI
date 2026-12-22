@@ -4,6 +4,7 @@ Put your textbook photos in backend\\my-photos (that folder is kept out of
 git), then run from the backend folder:
     .venv\\Scripts\\python scripts\\try_folder.py
     .venv\\Scripts\\python scripts\\try_folder.py path\\to\\folder
+    .venv\\Scripts\\python scripts\\try_folder.py path\\to\\folder 7   (start at the 7th photo)
 
 Each photo uses one request of your Gemini free quota, so at most
 MAX_PHOTOS are read per run. It never prints the key.
@@ -28,16 +29,29 @@ IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".webp"}
 
 
 def score(points, truth) -> str:
-    """How many true readings were read correctly (within 1% of the largest value)."""
-    tol_x = 0.01 * max(abs(x) for x, _ in truth) or 0.01
-    tol_y = 0.01 * max(abs(y) for _, y in truth) or 0.01
-    hits = sum(any(abs(p.x - tx) <= tol_x and abs(p.y - ty) <= tol_y for p in points) for tx, ty in truth)
-    extra = len(points) - hits
-    return f"{hits} of {len(truth)} correct" + (f", {extra} extra or wrong" if extra > 0 else "")
+    """How many true readings were read correctly. x must be within 1% of the
+    x range (so years like 1992 must be exact); y within 1% of the largest
+    value counts as correct, and within 3% as close."""
+    xs = [x for x, _ in truth]
+    tol_x = 0.01 * (max(xs) - min(xs)) or 0.01
+    top = max(abs(y) for _, y in truth) or 1
+
+    def count(share):
+        return sum(
+            any(abs(p.x - tx) <= tol_x and abs(p.y - ty) <= share * top for p in points) for tx, ty in truth
+        )
+
+    hits, close = count(0.01), count(0.03)
+    extra = len(points) - close
+    text = f"{hits} of {len(truth)} correct"
+    if close > hits:
+        text += f", {close - hits} more close"
+    return text + (f", {extra} extra or wrong" if extra > 0 else "")
 
 
 def main() -> int:
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else BACKEND / "my-photos"
+    start = int(sys.argv[2]) if len(sys.argv) > 2 else 1
     settings = get_settings()
     if not settings.gemini_api_key:
         print("No GEMINI_API_KEY in backend/.env")
@@ -46,9 +60,13 @@ def main() -> int:
     if not photos:
         print(f"No JPEG, PNG or WEBP photos in {folder}")
         return 1
-    if len(photos) > MAX_PHOTOS:
-        print(f"{len(photos)} photos found; reading the first {MAX_PHOTOS} to save your free quota.")
-        photos = photos[:MAX_PHOTOS]
+    total = len(photos)
+    photos = photos[start - 1 : start - 1 + MAX_PHOTOS]
+    if total > len(photos):
+        end = start - 1 + len(photos)
+        print(f"{total} photos found; reading numbers {start} to {end} to save your free quota.")
+        if end < total:
+            print(f"Next time add {end + 1} after the folder to read the next ones.")
 
     answers_file = folder / "answers.json"
     answers = json.loads(answers_file.read_text(encoding="utf-8")) if answers_file.exists() else {}

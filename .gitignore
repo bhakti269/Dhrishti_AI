@@ -28,3 +28,6 @@ uploads/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Downloaded test datasets (not ours to commit)
+backend/test-data/

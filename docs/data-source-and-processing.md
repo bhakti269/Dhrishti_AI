@@ -16,6 +16,7 @@ This page explains where our data comes from and what we do with it, step by ste
 | 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
 | 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4); stored only in a pilot attempt |
 | 5 | **Pilot logs** | Learner code (never a name), time taken, controls pressed, answers, hints, the teacher's marks | Showing if students learn | Built (Phase 5), deleted after 90 days |
+| 6 | **PlotQA line plots** (public dataset) | 20 line plots drawn from real World Bank data, each with its true values | Scoring how well Gemini reads line graphs, on more graphs than we can draw | Built: `make_plotqa_set.py` (data kept out of git) |
 
 ### Source 1: Teacher uploads
 - Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
@@ -39,6 +40,20 @@ and [`scripts/try_folder.py`](../backend/scripts/try_folder.py) scores every rea
 [`frontend/src/data/graphs.js`](../frontend/src/data/graphs.js) holds two bus graphs typed in by hand,
 in the same table format a teacher locks. The backend has the same two (`app/samples.py`, a test
 checks they match) so the tutor works with them too.
+
+### Source 6: PlotQA line plots (a public test set)
+[PlotQA](https://github.com/NiteshMethani/PlotQA) (Methani et al., WACV 2020) is a public dataset of
+plots made from real data such as World Bank indicators, released under **CC-BY-4.0**. Each plot
+comes with its true values, so it can be scored like our own test images.
+
+- We downloaded a small copy of its test split from Hugging Face (`martinsinnona/plotqa_2k`, 5.5 MB).
+  It is an unofficial copy, so we checked plots against their values by eye.
+- [`scripts/make_plotqa_set.py`](../backend/scripts/make_plotqa_set.py) keeps only single-line plots
+  with 4 to 9 readings and values up to 10,000 (no `1e9` labels), and writes 20 of them with an
+  `answers.json` into `backend/test-data/plotqa/` (kept out of git; we only commit the script).
+- Limits: these are clean computer images, not phone photos of a page; the x axis is years spaced
+  evenly like categories; and the values (like 99.39) usually sit between grid lines, unlike a
+  textbook graph. So PlotQA tests **reading accuracy**, and real textbook photos are still the main test.
 
 ## 2. Processing pipeline
 
@@ -174,6 +189,16 @@ Results from 2026-12-20:
 | `photo.jpg` (tilted 2.5 degrees), **before** the tilt fix | 6 of 7 values wrong by a few metres: Gemini measured against the photo's edges, not the grid, and the flat "stopped" part came out sloping. **Validation flagged every wrong value.** |
 | `photo.jpg`, **after** the tilt fix | 7 of 7 exact. |
 | 5 more simulated phone photos | **23 of 23 readings correct** (one photo was read by the fallback model because the main one was busy). |
+| 20 PlotQA line plots (public data, see source 6), 2026-12-22 | 15 read, 5 failed because the free tier was busy (HTTP 503 or no answer in 40 s); all 15 were read by the fallback model. Of the 14 fair plots: **80 of 84 readings correct, the other 4 close** (within 3%), none wrong. Plot 12 is left out: its picture cuts off the negative values, so they cannot be read. |
+
+What PlotQA taught us:
+- Gemini reads clean line graphs well, even when values sit between grid lines (like 43.44).
+- **Our checks raised problems on every PlotQA plot**, for two reasons. A year axis has no unit, and our
+  rule wants one; and when the line goes above the top label (40), Gemini gives 40 as the axis maximum,
+  so the readings look "outside the axis". Both stop the table being locked until the teacher fixes
+  them, which is safe, but for year graphs the "no unit" rule may be too strict. Textbook motion graphs
+  always have units, so we keep the rule for now.
+- The free tier was busy for a quarter of the requests. Before a pilot, a paid tier is needed.
 
 The tilt fix has three layers: straighten the photo in plain code (step 1), tell the model to follow
 the printed grid (step 2), and warn with a suggested grid value without changing anything (step 3).
