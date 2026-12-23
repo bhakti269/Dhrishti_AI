@@ -71,7 +71,7 @@ Two test images are included (their true values are listed in the scripts that d
 
 ### Test a whole folder
 
-Put photos in `backend\my-photos` (kept out of git) and run:
+Put photos in `backend\my-photos` (new photos are kept out of git) and run:
 
 ```powershell
 .venv\Scripts\python scripts\try_folder.py
@@ -128,7 +128,8 @@ The tests use the mock extractor, so they run offline and use no quota.
    locking (a value outside the axis, time going backwards, a missing unit). **Warnings** ask the
    teacher to look (a value between grid lines, or something the model said it was unsure about).
 4. `db.py` stores the record with status `NEEDS_REVIEW` in `data/drishti.db`; the image goes to
-   `data/uploads/`. Both stay on this computer and are ignored by git.
+   `data/uploads/`. Two demo graphs are included in git; new uploads stay
+   on this computer. Never commit `drishti.db` after a pilot: it would hold the learners' answers.
 
 ## Settings (`backend/.env`)
 

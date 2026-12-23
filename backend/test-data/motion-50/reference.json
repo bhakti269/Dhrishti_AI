@@ -1,0 +1,433 @@
+[
+  {
+    "id": "G01",
+    "label": "Uniform speed",
+    "source": "NCERT Science IX, p. 78, Fig. 7.3",
+    "origin": "original_figure",
+    "kind": "uniform_print",
+    "expected_action": "review",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": null,
+    "note": "One rising straight line. Dotted construction guides are not extra series. Time is in minutes and distance in km. Check the printed scale manually. No exact vertex labels asserted."
+  },
+  {
+    "id": "G02",
+    "label": "Non-uniform speed",
+    "source": "NCERT Science IX, p. 79, Fig. 7.4",
+    "origin": "original_figure",
+    "kind": "curve",
+    "expected_action": "reject",
+    "x_unit": "s",
+    "y_unit": "m",
+    "series": {
+      "car": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          1
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          6,
+          9
+        ],
+        [
+          8,
+          16
+        ],
+        [
+          10,
+          25
+        ],
+        [
+          12,
+          36
+        ]
+      ]
+    },
+    "note": "Curve outside the straight-segment MVP. Samples come from Table 7.2, p. 78. They are not the endpoints of a set of straight segments."
+  },
+  {
+    "id": "G03",
+    "label": "Objects A, B and C",
+    "source": "NCERT Science IX, p. 85, Fig. 7.10",
+    "origin": "original_figure",
+    "kind": "multiple_lines",
+    "expected_action": "reject",
+    "x_unit": "h",
+    "y_unit": "km",
+    "series": {
+      "A": null,
+      "B": null,
+      "C": null
+    },
+    "note": "Three lines. Classification only. Do not infer precise vertices or merge paths."
+  },
+  {
+    "id": "G04",
+    "label": "Train journey",
+    "source": "NCERT Science IX, p. 80, Activity 7.9, Table 7.4",
+    "origin": "activity_replot",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "train": [
+        [
+          0,
+          0
+        ],
+        [
+          15,
+          0
+        ],
+        [
+          195,
+          120
+        ],
+        [
+          210,
+          120
+        ],
+        [
+          300,
+          180
+        ],
+        [
+          315,
+          180
+        ]
+      ]
+    },
+    "note": "Minutes since 08:00. The three flat intervals include station dwell at the departure and destination stations.",
+    "axes": {
+      "x_max": 330,
+      "x_major_tick": 30,
+      "x_minor_tick": 15,
+      "y_max": 200,
+      "y_major_tick": 20,
+      "y_minor_tick": 10
+    },
+    "stops": [
+      [
+        0,
+        15
+      ],
+      [
+        195,
+        210
+      ],
+      [
+        300,
+        315
+      ]
+    ]
+  },
+  {
+    "id": "G05",
+    "label": "Feroz cycling",
+    "source": "NCERT Science IX, p. 81, Activity 7.10, Table 7.5",
+    "origin": "activity_replot",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "Feroz": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          1.9
+        ],
+        [
+          15,
+          2.8
+        ],
+        [
+          20,
+          3.6
+        ]
+      ]
+    },
+    "note": "Minutes since 08:00. Feroz finishes at minute 20. His 08:25 cell is blank. The combined chart reuses the two individual paths.",
+    "axes": {
+      "x_max": 25,
+      "x_major_tick": 5,
+      "x_minor_tick": 1,
+      "y_max": 4,
+      "y_major_tick": 0.5,
+      "y_minor_tick": 0.1
+    },
+    "stops": []
+  },
+  {
+    "id": "G06",
+    "label": "Sania cycling",
+    "source": "NCERT Science IX, p. 81, Activity 7.10, Table 7.5",
+    "origin": "activity_replot",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "Sania": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0.8
+        ],
+        [
+          10,
+          1.6
+        ],
+        [
+          15,
+          2.3
+        ],
+        [
+          20,
+          3
+        ],
+        [
+          25,
+          3.6
+        ]
+      ]
+    },
+    "note": "Minutes since 08:00. Feroz finishes at minute 20. His 08:25 cell is blank. The combined chart reuses the two individual paths.",
+    "axes": {
+      "x_max": 25,
+      "x_major_tick": 5,
+      "x_minor_tick": 1,
+      "y_max": 4,
+      "y_major_tick": 0.5,
+      "y_minor_tick": 0.1
+    },
+    "stops": []
+  },
+  {
+    "id": "G07",
+    "label": "Feroz and Sania cycling",
+    "source": "NCERT Science IX, p. 81, Activity 7.10, Table 7.5",
+    "origin": "activity_replot",
+    "kind": "multiple_lines",
+    "expected_action": "reject",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "Feroz": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          10,
+          1.9
+        ],
+        [
+          15,
+          2.8
+        ],
+        [
+          20,
+          3.6
+        ]
+      ],
+      "Sania": [
+        [
+          0,
+          0
+        ],
+        [
+          5,
+          0.8
+        ],
+        [
+          10,
+          1.6
+        ],
+        [
+          15,
+          2.3
+        ],
+        [
+          20,
+          3
+        ],
+        [
+          25,
+          3.6
+        ]
+      ]
+    },
+    "note": "Minutes since 08:00. Feroz finishes at minute 20. His 08:25 cell is blank. The combined chart reuses the two individual paths.",
+    "axes": {
+      "x_max": 25,
+      "x_major_tick": 5,
+      "x_minor_tick": 1,
+      "y_max": 4,
+      "y_major_tick": 0.5,
+      "y_minor_tick": 0.1
+    }
+  },
+  {
+    "id": "G08",
+    "label": "Two stops",
+    "source": "Original Drishti example",
+    "origin": "custom",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "bus": [
+        [
+          0,
+          0
+        ],
+        [
+          3,
+          1.5
+        ],
+        [
+          5,
+          1.5
+        ],
+        [
+          8,
+          3
+        ],
+        [
+          10,
+          3
+        ],
+        [
+          12,
+          5
+        ]
+      ]
+    },
+    "note": "",
+    "axes": {
+      "x_max": 12,
+      "x_major_tick": 1,
+      "x_minor_tick": 0.5,
+      "y_max": 5.5,
+      "y_major_tick": 0.5,
+      "y_minor_tick": 0.25
+    },
+    "stops": [
+      [
+        3,
+        5
+      ],
+      [
+        8,
+        10
+      ]
+    ]
+  },
+  {
+    "id": "G09",
+    "label": "Changing speed",
+    "source": "Original Drishti example",
+    "origin": "custom",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "s",
+    "y_unit": "m",
+    "series": {
+      "runner": [
+        [
+          0,
+          0
+        ],
+        [
+          10,
+          20
+        ],
+        [
+          15,
+          50
+        ],
+        [
+          25,
+          60
+        ],
+        [
+          30,
+          90
+        ]
+      ]
+    },
+    "note": "",
+    "axes": {
+      "x_max": 30,
+      "x_major_tick": 5,
+      "x_minor_tick": 1,
+      "y_max": 100,
+      "y_major_tick": 10,
+      "y_minor_tick": 5
+    },
+    "stops": []
+  },
+  {
+    "id": "G10",
+    "label": "Stationary throughout",
+    "source": "Original Drishti example",
+    "origin": "custom",
+    "kind": "piecewise_linear",
+    "expected_action": "extract",
+    "x_unit": "min",
+    "y_unit": "km",
+    "series": {
+      "object": [
+        [
+          0,
+          3
+        ],
+        [
+          10,
+          3
+        ]
+      ]
+    },
+    "note": "The observation window begins after 3 km of earlier travel. The reading stays at 3 km throughout. Preserve axis bounds when normalizing.",
+    "axes": {
+      "x_max": 10,
+      "x_major_tick": 1,
+      "x_minor_tick": 0.5,
+      "y_max": 5,
+      "y_major_tick": 1,
+      "y_minor_tick": 0.2
+    },
+    "stops": [
+      [
+        0,
+        10
+      ]
+    ]
+  }
+]

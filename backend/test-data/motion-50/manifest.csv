@@ -1,0 +1,51 @@
+file,graph,origin,source,label,lighting,rotation_degrees,width,height,expected_action,sha256
+images/G01/G01_01_diffuse.jpg,G01,original_figure,"NCERT Science IX, p. 78, Fig. 7.3",Uniform speed,diffuse,0,1800,1350,review,849c3a2751ab95a496d53c7091649c9fbef4c2079e44990d8e155564e251b3e7
+images/G01/G01_02_warm_left.jpg,G01,original_figure,"NCERT Science IX, p. 78, Fig. 7.3",Uniform speed,warm_left,-3.8,1800,1350,review,d132edf676dd7a22f5ff1c42647e68e3d893f2f8369a606999726936b88f2c30
+images/G01/G01_03_cool_right.jpg,G01,original_figure,"NCERT Science IX, p. 78, Fig. 7.3",Uniform speed,cool_right,3.25,1800,1350,review,b1adab35713ec404b4f87669008b44dcf03822f71870fa587c5a3432fc624320
+images/G01/G01_04_window.jpg,G01,original_figure,"NCERT Science IX, p. 78, Fig. 7.3",Uniform speed,window,-1.6,1800,1350,review,7116a5d7d6295787a529557f249d87238d26dfbafcd24a49229749e57d3d58ff
+images/G01/G01_05_overhead.jpg,G01,original_figure,"NCERT Science IX, p. 78, Fig. 7.3",Uniform speed,overhead,2.15,1800,1350,review,27068c82864eb4108624d4b6e87869158903e70bc9d79a56a9e3c5732234e35d
+images/G02/G02_01_diffuse.jpg,G02,original_figure,"NCERT Science IX, p. 79, Fig. 7.4",Non-uniform speed,diffuse,0,1350,1800,reject,64f3ccc087de0b0b64819e5dfd75f7be87635d8332e6097dbba3b13d3fb20894
+images/G02/G02_02_warm_left.jpg,G02,original_figure,"NCERT Science IX, p. 79, Fig. 7.4",Non-uniform speed,warm_left,-3.8,1350,1800,reject,ad23e69ca58575610cb1f9f4d27dc3118c517de286e66754ecb20637a4a160bc
+images/G02/G02_03_cool_right.jpg,G02,original_figure,"NCERT Science IX, p. 79, Fig. 7.4",Non-uniform speed,cool_right,3.25,1350,1800,reject,6aa28da0ca9af9de901fb23e518d2ce9e4237a3160fa09fc7f725cd36c611109
+images/G02/G02_04_window.jpg,G02,original_figure,"NCERT Science IX, p. 79, Fig. 7.4",Non-uniform speed,window,-1.6,1350,1800,reject,dd27f9926d4e45453108d0a550a85fcbcfdc6b764f5f0fa69b3fe55ba01f2724
+images/G02/G02_05_overhead.jpg,G02,original_figure,"NCERT Science IX, p. 79, Fig. 7.4",Non-uniform speed,overhead,2.15,1350,1800,reject,3c907e8c92143b93c3208bb6865c8e303769377b77821cfc7c61d8b972f355bd
+images/G03/G03_01_diffuse.jpg,G03,original_figure,"NCERT Science IX, p. 85, Fig. 7.10","Objects A, B and C",diffuse,0,1800,1350,reject,3590f7e1973c6578d8ce74fdf034b74ce61e8eef1c08104befc6e2f5bab76651
+images/G03/G03_02_warm_left.jpg,G03,original_figure,"NCERT Science IX, p. 85, Fig. 7.10","Objects A, B and C",warm_left,-3.8,1800,1350,reject,3f00a05d5cba1fd1b7cb63b6677a23c04a121e9e0a2f7b1ffb3ba8a66e2f6ba9
+images/G03/G03_03_cool_right.jpg,G03,original_figure,"NCERT Science IX, p. 85, Fig. 7.10","Objects A, B and C",cool_right,3.25,1800,1350,reject,5492e20756f2b69fa6e52fbfa596ef989648910fef470e924292389aa02d7102
+images/G03/G03_04_window.jpg,G03,original_figure,"NCERT Science IX, p. 85, Fig. 7.10","Objects A, B and C",window,-1.6,1800,1350,reject,4daa352a1a0c55a7dd2cb39c822dc541b695c724a08b609f9cb16f0ddcb043ca
+images/G03/G03_05_overhead.jpg,G03,original_figure,"NCERT Science IX, p. 85, Fig. 7.10","Objects A, B and C",overhead,2.15,1800,1350,reject,a8d5147308e1d74e55c6393bccf2071fbfb56ad410dfc1d0e5c967483affde57
+images/G04/G04_01_diffuse.jpg,G04,activity_replot,"NCERT Science IX, p. 80, Activity 7.9, Table 7.4",Train journey,diffuse,0,1800,1350,extract,8aed4be01ee7e4b4f77dc09b0df2d8e855e5503798bdef20757aa88179abaf69
+images/G04/G04_02_warm_left.jpg,G04,activity_replot,"NCERT Science IX, p. 80, Activity 7.9, Table 7.4",Train journey,warm_left,-3.8,1800,1350,extract,175436f14b68361c71143f1940b2ef2294e6fd2dfe0fe5de4da4f5b46cfab5df
+images/G04/G04_03_cool_right.jpg,G04,activity_replot,"NCERT Science IX, p. 80, Activity 7.9, Table 7.4",Train journey,cool_right,3.25,1800,1350,extract,dec4f359269ef10aa02ff187e1b648bf7921bbea8d4c6fad152a129d7c31181f
+images/G04/G04_04_window.jpg,G04,activity_replot,"NCERT Science IX, p. 80, Activity 7.9, Table 7.4",Train journey,window,-1.6,1800,1350,extract,847edb5bcaa8d6b010f99ea60f3a453b2d1c4529773935b5d4d714438e6a5004
+images/G04/G04_05_overhead.jpg,G04,activity_replot,"NCERT Science IX, p. 80, Activity 7.9, Table 7.4",Train journey,overhead,2.15,1800,1350,extract,38f59ca4cc527389f028f3dbf23292967a0d69f80f5e591cac86f972a09f68d8
+images/G05/G05_01_diffuse.jpg,G05,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz cycling,diffuse,0,1800,1350,extract,93f50a4983cf30202d6016fa81afe4b230c12ef329c510074b79434f28926a42
+images/G05/G05_02_warm_left.jpg,G05,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz cycling,warm_left,-3.8,1800,1350,extract,7eb61d3c7b6db969cff4d06cc905162afbfe54b4d18f12ef49c68e280350939c
+images/G05/G05_03_cool_right.jpg,G05,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz cycling,cool_right,3.25,1800,1350,extract,9b751eb517b1fe776e5f78b03caed03d0736625c48c2eb6b9ef0b38c911eda66
+images/G05/G05_04_window.jpg,G05,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz cycling,window,-1.6,1800,1350,extract,d8a038b2e873a538491c7330c96a7e96eab277716c55948bedb740e571a57c3d
+images/G05/G05_05_overhead.jpg,G05,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz cycling,overhead,2.15,1800,1350,extract,b1b5becb63cf029f952b9072e7302c1ddb9332f8daef31f77deff1dae3221b8e
+images/G06/G06_01_diffuse.jpg,G06,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Sania cycling,diffuse,0,1800,1350,extract,8549c1fcb9a64e98ab79aab076b2b73c051c54c067edcf39c03370e10b5734c9
+images/G06/G06_02_warm_left.jpg,G06,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Sania cycling,warm_left,-3.8,1800,1350,extract,baade9c0f00140b0bec305eabaedd03eb76a2f477c09949e5834db4bcd1b83cf
+images/G06/G06_03_cool_right.jpg,G06,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Sania cycling,cool_right,3.25,1800,1350,extract,d0a05c1d7a3ee8e892b51a1ab1dcaf00ed96198f4ca17dcb50090bf3e50dc6be
+images/G06/G06_04_window.jpg,G06,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Sania cycling,window,-1.6,1800,1350,extract,e33503e0f94deaf10faad05f4c6451c012915970e8ea4ff6d1cabac767d53020
+images/G06/G06_05_overhead.jpg,G06,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Sania cycling,overhead,2.15,1800,1350,extract,b81fe8a02643b3e3d09cf62b7bdfe65542cc31f86d9ecb470040f11822836a70
+images/G07/G07_01_diffuse.jpg,G07,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz and Sania cycling,diffuse,0,1800,1350,reject,329391fc5ac8a8f7b05749065becb5ca0dfce656c24f0255e56de8856aac9e95
+images/G07/G07_02_warm_left.jpg,G07,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz and Sania cycling,warm_left,-3.8,1800,1350,reject,7b530f6718a2f9cc82a40650d22e2b7aaa1e978b88c3b11f6df1db8a216330fa
+images/G07/G07_03_cool_right.jpg,G07,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz and Sania cycling,cool_right,3.25,1800,1350,reject,0adf9dca2848f72cfe015a582114e90b9722fc7809cb9e3dc6e2f53b8cb1e870
+images/G07/G07_04_window.jpg,G07,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz and Sania cycling,window,-1.6,1800,1350,reject,9f4365cc19d3af57d61e294520159e087b35b46f04105b0e7b2e9ce6562280c5
+images/G07/G07_05_overhead.jpg,G07,activity_replot,"NCERT Science IX, p. 81, Activity 7.10, Table 7.5",Feroz and Sania cycling,overhead,2.15,1800,1350,reject,172ec8ad0e1aff5a1e12b112dab2ebbe51f7d4af2b28aac089adb89b0604cfb9
+images/G08/G08_01_diffuse.jpg,G08,custom,Original Drishti example,Two stops,diffuse,0,1800,1350,extract,f6b716d40b8a06b1f89b98b1efe4e33a84b4392e4f7975d5b769e0e5f26ef745
+images/G08/G08_02_warm_left.jpg,G08,custom,Original Drishti example,Two stops,warm_left,-3.8,1800,1350,extract,16e9455fbcf91328c3e440be82f96bc531b5ec6f7bd47b0197fd02427a9370af
+images/G08/G08_03_cool_right.jpg,G08,custom,Original Drishti example,Two stops,cool_right,3.25,1800,1350,extract,db159df26c104bacd93d6017f750f19234b146a7ef0db77b4d2541bc11a87244
+images/G08/G08_04_window.jpg,G08,custom,Original Drishti example,Two stops,window,-1.6,1800,1350,extract,110f0dc2106c094b5d47410365fdd142c54847cf5b617895e1102682c809407e
+images/G08/G08_05_overhead.jpg,G08,custom,Original Drishti example,Two stops,overhead,2.15,1800,1350,extract,640c9f58f7f1cbdefd748546f264c9f3907421ece75f0261d077720db5e1e6c8
+images/G09/G09_01_diffuse.jpg,G09,custom,Original Drishti example,Changing speed,diffuse,0,1800,1350,extract,ecf2090a7377e775bdd87779897bd2f197c7673d2cb2cb31ff58a7b65df6d6d5
+images/G09/G09_02_warm_left.jpg,G09,custom,Original Drishti example,Changing speed,warm_left,-3.8,1800,1350,extract,bfa14939e9ead5fc768f4d9de5d7ae39e54a547ed1c49590e19e9bb5b75a4467
+images/G09/G09_03_cool_right.jpg,G09,custom,Original Drishti example,Changing speed,cool_right,3.25,1800,1350,extract,3d63c1216ac60ebf83cc245e3a166609450befe9b40df67eba32a80048e24c58
+images/G09/G09_04_window.jpg,G09,custom,Original Drishti example,Changing speed,window,-1.6,1800,1350,extract,972ab41de5e79164adfdec199a8a86abcb6a27ad1aab54f53f2c1cff895cf895
+images/G09/G09_05_overhead.jpg,G09,custom,Original Drishti example,Changing speed,overhead,2.15,1800,1350,extract,ef923bd721e18603dd299ff72094ec5402ca4efa1401f424270b5e567207588a
+images/G10/G10_01_diffuse.jpg,G10,custom,Original Drishti example,Stationary throughout,diffuse,0,1800,1350,extract,7d6b718664a807ad17d351b4a3461eabe8ccd0af7291d97cc8fd719e58e50c1f
+images/G10/G10_02_warm_left.jpg,G10,custom,Original Drishti example,Stationary throughout,warm_left,-3.8,1800,1350,extract,66db226b803f9797a767f435c31da183ef5d8fb1f2a2e05fbd27027b769c770b
+images/G10/G10_03_cool_right.jpg,G10,custom,Original Drishti example,Stationary throughout,cool_right,3.25,1800,1350,extract,c938f6f390c090ecace84f75ea4c9bcdea028a2dc177cf61d8a6c132168222c9
+images/G10/G10_04_window.jpg,G10,custom,Original Drishti example,Stationary throughout,window,-1.6,1800,1350,extract,01c92f9edde8664557810d6240afc75b5790a7e6832554a3233e3032021238c6
+images/G10/G10_05_overhead.jpg,G10,custom,Original Drishti example,Stationary throughout,overhead,2.15,1800,1350,extract,7ebd0e863d77a9d097b81a5ad3c78a6127c9656b5529f833d0cab854748fad91

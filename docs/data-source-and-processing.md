@@ -16,7 +16,8 @@ This page explains where our data comes from and what we do with it, step by ste
 | 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
 | 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4); stored only in a pilot attempt |
 | 5 | **Pilot logs** | Learner code (never a name), time taken, controls pressed, answers, hints, the teacher's marks | Showing if students learn | Built (Phase 5), deleted after 90 days |
-| 6 | **PlotQA line plots** (public dataset) | 20 line plots drawn from real World Bank data, each with its true values | Scoring how well Gemini reads line graphs, on more graphs than we can draw | Built: `make_plotqa_set.py` (data kept out of git) |
+| 6 | **PlotQA line plots** (public dataset) | 20 line plots drawn from real World Bank data, each with its true values | Scoring how well Gemini reads line graphs, on more graphs than we can draw | Built: `make_plotqa_set.py` |
+| 7 | **Motion-50** (test pictures) | 10 distance-time graphs, each in 5 simulated photo views. 3 are NCERT Class 9 figures, 4 are replotted from NCERT tables, 3 are made-up examples | Scoring graph reading on tilted views | In `backend/test-data/motion-50/`; NCERT holds the rights to its figures (see its `README.txt`) |
 
 ### Source 1: Teacher uploads
 - Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
@@ -33,7 +34,7 @@ These are in [`backend/samples/`](../backend/samples/). The script that draws ea
 | 5 photos from `make_test_photos.py` | Straight, tilted 6 degrees, taken at an angle, curving into the spine, dim and blurry | One real-life problem each |
 
 Because we know the true values, we can compare them with what Gemini returns and count the errors.
-The 5 photos go into `backend/my-photos` (kept out of git) with their true values in `answers.json`,
+The 5 photos go into `backend/my-photos` with their true values in `answers.json`,
 and [`scripts/try_folder.py`](../backend/scripts/try_folder.py) scores every reading.
 
 ### Source 3: Hand-checked tables
@@ -50,7 +51,7 @@ comes with its true values, so it can be scored like our own test images.
   It is an unofficial copy, so we checked plots against their values by eye.
 - [`scripts/make_plotqa_set.py`](../backend/scripts/make_plotqa_set.py) keeps only single-line plots
   with 4 to 9 readings and values up to 10,000 (no `1e9` labels), and writes 20 of them with an
-  `answers.json` into `backend/test-data/plotqa/` (kept out of git; we only commit the script).
+  `answers.json` into `backend/test-data/plotqa/` (its `SOURCE.txt` gives the credit).
 - Limits: these are clean computer images, not phone photos of a page; the x axis is years spaced
   evenly like categories; and the values (like 99.39) usually sit between grid lines, unlike a
   textbook graph. So PlotQA tests **reading accuracy**, and real textbook photos are still the main test.

@@ -14,7 +14,8 @@ __pycache__/
 .venv/
 venv/
 
-# Local data (uploaded photos and the database stay on this computer)
+# Local data. A first demo copy is in git (added with `git add -f`); these
+# rules keep any NEW uploads and photos on this computer.
 backend/data/
 backend/my-photos/
 *.db
@@ -29,5 +30,6 @@ uploads/
 Thumbs.db
 desktop.ini
 
-# Downloaded test datasets (not ours to commit)
+# Test datasets. plotqa and motion-50 are in git (added with `git add -f`),
+# each with a note on its source; new ones stay out until added on purpose.
 backend/test-data/
