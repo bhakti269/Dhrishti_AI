@@ -26,6 +26,17 @@ describe('review form', () => {
     expect(edit.hindi).toEqual(RECORD.hindi)
   })
 
+  it('starts empty when the AI could not read the photo, so nothing made up can be saved', () => {
+    const form = recordToForm({ question: 'Q', table: null, error: 'busy' })
+    expect(form.points).toEqual([
+      { x: '', y: '' },
+      { x: '', y: '' },
+    ])
+    const { errors } = formToEdit(form)
+    expect(errors).toContain('The x axis maximum is not a number.')
+    expect(errors).toContain('Reading 1: y is not a number.')
+  })
+
   it('refuses half-typed numbers instead of sending them', () => {
     const form = recordToForm(RECORD)
     form.points[1].y = ''

@@ -2,15 +2,11 @@
 // It shows the playhead, the current reading and the marked section,
 // and never labels what the line means: that is the student's job.
 
+import { labelEvery, ticks } from '../lib/ticks.js'
+
 const W = 640
 const H = 360
 const PAD = { left: 72, right: 24, top: 24, bottom: 64 }
-
-function ticks(min, max, step) {
-  const out = []
-  for (let v = min; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
-  return out
-}
 
 export default function GraphPicture({ graph, lang, label, index, playheadX, mark }) {
   const xa = graph.x_axis
@@ -20,6 +16,8 @@ export default function GraphPicture({ graph, lang, label, index, playheadX, mar
   const pts = graph.points
   const line = pts.map((p) => `${sx(p.x)},${sy(p.y)}`).join(' ')
   const yStep = ya.tick_step || 1
+  const xTicks = ticks(xa.min, xa.max, xa.tick_step)
+  const xEvery = labelEvery(xTicks, W - PAD.left - PAD.right)
   const current = pts[index]
   const hasSection = mark.start !== null && mark.end !== null && mark.end > mark.start
 
@@ -35,10 +33,12 @@ export default function GraphPicture({ graph, lang, label, index, playheadX, mar
         />
       )}
 
-      {ticks(xa.min, xa.max, xa.tick_step).map((x) => (
+      {xTicks.map((x, i) => (
         <g key={`x${x}`}>
           <line className="grid" x1={sx(x)} y1={PAD.top} x2={sx(x)} y2={H - PAD.bottom} />
-          <text className="tick" x={sx(x)} y={H - PAD.bottom + 26} textAnchor="middle">{x}</text>
+          {i % xEvery === 0 && (
+            <text className="tick" x={sx(x)} y={H - PAD.bottom + 26} textAnchor="middle">{x}</text>
+          )}
         </g>
       ))}
       {ticks(ya.min, ya.max, yStep).map((y) => (

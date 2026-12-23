@@ -45,6 +45,13 @@ def test_missing_unit_and_bad_axis_are_problems():
     assert "The y axis minimum must be smaller than its maximum." in problems
 
 
+def test_missing_title_is_a_problem():
+    # students pick a graph by its title, so an untitled one cannot be found
+    table = bus_a().model_copy(update={"title": "  "})
+    problems, _ = validate_table(table)
+    assert "The graph has no title." in problems
+
+
 def test_one_reading_is_not_enough():
     problems, _ = validate_table(with_points([(0, 0)]))
     assert "The table needs at least two readings." in problems

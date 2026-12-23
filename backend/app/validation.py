@@ -96,6 +96,10 @@ def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
     warnings: list[Flag] = []
     xa, ya, points = table.x_axis, table.y_axis, table.points
 
+    # Students choose a graph by its title, so an untitled graph cannot be found.
+    if not table.title.strip():
+        problems.append("The graph has no title.")
+
     for name, axis in (("x", xa), ("y", ya)):
         if not axis.unit.strip():
             problems.append(f"The {name} axis has no unit.")

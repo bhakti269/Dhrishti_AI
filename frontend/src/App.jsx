@@ -631,7 +631,7 @@ export default function App() {
             <select value={graphId} onChange={(e) => changeGraph(e.target.value)} disabled={Boolean(pilot)}>
               {graphs.map((g) => (
                 <option key={g.id} value={g.id}>
-                  {g.title[lang]}
+                  {g.title[lang] || g.title.en || g.question[lang] || g.question.en}
                 </option>
               ))}
             </select>

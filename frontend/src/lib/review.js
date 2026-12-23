@@ -1,7 +1,11 @@
 // Helpers for the teacher's review form. Plain functions, so they are easy to test.
 // The form keeps numbers as typed text; they are only turned into numbers on save.
 
-const EMPTY_AXIS = { label: '', unit: '', min: 0, max: 10, tick_step: 1 }
+// When the AI could not read the photo there is no table. The form then starts
+// empty, never with made-up numbers, so nothing can be saved or locked until the
+// teacher has typed every value from the photo (or the AI reads it again).
+const EMPTY_AXIS = { label: '', unit: '', min: '', max: '', tick_step: '' }
+const EMPTY_POINTS = [{ x: '', y: '' }, { x: '', y: '' }]
 
 function axisForm(axis, labelHi) {
   const a = axis ?? EMPTY_AXIS
@@ -26,7 +30,7 @@ export function recordToForm(record) {
     question_hi: hi.question ?? '',
     x: axisForm(table?.x_axis, hi.x_label),
     y: axisForm(table?.y_axis, hi.y_label),
-    points: (table?.points ?? [{ x: 0, y: 0 }, { x: 1, y: 0 }]).map((p) => ({
+    points: (table?.points ?? EMPTY_POINTS).map((p) => ({
       x: String(p.x),
       y: String(p.y),
     })),
