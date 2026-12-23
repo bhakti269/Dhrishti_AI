@@ -619,10 +619,10 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
-        <h1>Drishti AI</h1>
+      <div className="page-head">
+        <h1 className="sr-only">Drishti AI</h1>
         <p className="tagline">{t.tagline}</p>
-      </header>
+      </div>
 
       <main>
         <div className="row">
@@ -729,32 +729,47 @@ export default function App() {
           </p>
         </div>
 
-        <div className="controls" role="toolbar" aria-label={t.keysTitle}>
-          <button onClick={info}>{t.info} <kbd>I</kbd></button>
-          <button className="primary" onClick={togglePlay}>
-            {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
-          </button>
-          <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
-          <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
-          {!inTable && (
-            <>
-              <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
-              <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
-              <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
-              <button onClick={toggleSpeed} aria-pressed={slow}>
-                {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+        <div className="controls player-controls" role="toolbar" aria-label={t.keysTitle}>
+          <div className="group" role="group" aria-labelledby="group-listen">
+            <p className="group-title" id="group-listen">{t.groupListen}</p>
+            <div className="group-buttons">
+              <button className="primary play" onClick={togglePlay}>
+                {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
               </button>
-            </>
+              <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
+              <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
+              <button onClick={info}>{t.info} <kbd>I</kbd></button>
+            </div>
+          </div>
+          {!inTable && (
+            <div className="group" role="group" aria-labelledby="group-section">
+              <p className="group-title" id="group-section">{t.groupSection}</p>
+              <div className="group-buttons">
+                <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
+                <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
+                <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
+              </div>
+            </div>
           )}
-          <button onClick={toggleLang}>{t.language} <kbd>L</kbd></button>
-          <button onClick={toggleVoice} aria-pressed={!appVoice}>
-            {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
-          </button>
-          {!pilot && (
-            <button onClick={toggleTable} aria-pressed={tableMode}>
-              {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
-            </button>
-          )}
+          <div className="group" role="group" aria-labelledby="group-settings">
+            <p className="group-title" id="group-settings">{t.groupSettings}</p>
+            <div className="group-buttons">
+              {!inTable && (
+                <button onClick={toggleSpeed} aria-pressed={slow}>
+                  {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+                </button>
+              )}
+              <button onClick={toggleLang}>{t.language} <kbd>L</kbd></button>
+              <button onClick={toggleVoice} aria-pressed={!appVoice}>
+                {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
+              </button>
+              {!pilot && (
+                <button onClick={toggleTable} aria-pressed={tableMode}>
+                  {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <section className="tutor" aria-labelledby="tutor-title">
@@ -822,7 +837,16 @@ export default function App() {
                 {t.contrast} <kbd>C</kbd>
               </button>
             )}
-            {coachingOn && tutor.level > 0 && <span className="hint-count">{t.hintLevel(tutor.level)}</span>}
+            {coachingOn && tutor.level > 0 && (
+              <span className="hint-count">
+                {t.hintLevel(tutor.level)}
+                <span className="hint-dots" aria-hidden="true">
+                  {[1, 2, 3, 4].map((n) => (
+                    <span key={n} className={n <= tutor.level ? 'on' : undefined} />
+                  ))}
+                </span>
+              </span>
+            )}
             {pilot && coachingOn && (
               <button className="finish" onClick={finishPilot} disabled={tutor.busy || pilotBusy}>
                 {t.finish}

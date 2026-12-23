@@ -1,33 +1,10 @@
-/* Pages switcher, shown on every page */
-.modes {
-  display: flex;
-  gap: 8px;
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 12px 16px 0;
-}
-
-.modes a {
-  padding: 6px 14px;
-  border: 2px solid var(--border);
-  border-radius: 999px;
-  color: var(--text);
-  text-decoration: none;
-  font-weight: 700;
-}
-
-.modes a[aria-current='page'] {
-  background: var(--brand);
-  border-color: var(--brand);
-  color: var(--on-brand);
-}
-
 .teacher {
   max-width: 1200px;
 }
 
 .teacher h2 {
   margin-top: 0;
+  color: var(--heading);
 }
 
 .sr-only {
@@ -41,9 +18,9 @@
 
 .card {
   background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  padding: 16px 20px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 24px;
   margin-bottom: 24px;
 }
 
@@ -71,8 +48,31 @@ textarea {
   min-width: 0;
 }
 
+/* The file picker, shown as a wide drop area (files can be dropped on it) */
 input[type='file'] {
+  width: 100%;
+  padding: 24px 20px;
   border-style: dashed;
+  border-radius: 12px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+input[type='file']:hover {
+  border-color: var(--brand);
+  background: var(--tint);
+}
+
+input[type='file']::file-selector-button {
+  font: inherit;
+  font-weight: 700;
+  margin-right: 16px;
+  padding: 10px 16px;
+  border: 2px solid var(--brand);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--brand);
+  cursor: pointer;
 }
 
 input[type='checkbox'] {
@@ -97,7 +97,7 @@ button.small {
 }
 
 .form-error {
-  color: #b00020;
+  color: var(--danger);
   font-weight: 700;
   min-height: 1em;
 }
@@ -116,8 +116,8 @@ button.small {
 }
 
 .notice.error {
-  border-color: #b00020;
-  background: rgba(176, 0, 32, 0.08);
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 
 .notice.warn {
@@ -137,39 +137,68 @@ button.small {
 
 .badge {
   display: inline-block;
-  font-size: 0.85rem;
+  font-size: 0.95rem;
   font-weight: 700;
-  padding: 2px 10px;
+  padding: 3px 12px;
   border-radius: 999px;
   border: 2px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
   vertical-align: middle;
 }
 
+/* The words carry the meaning; the colours only help */
 .badge.LOCKED {
+  background: var(--brand);
   border-color: var(--brand);
-  color: var(--brand);
+  color: var(--on-brand);
 }
 
 .badge.NEEDS_REVIEW {
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #10302e;
 }
 
 .badge.EXTRACTION_FAILED {
-  border-color: #b00020;
-  color: #b00020;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .graph-list {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
 }
 
 .graph-list th,
 .graph-list td {
   text-align: left;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--grid);
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.graph-list thead th {
+  background: var(--tint);
+  color: var(--heading);
+}
+
+.graph-list tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+.graph-list tbody tr:hover {
+  background: var(--tint);
+}
+
+.teacher a:not(.button-link) {
+  color: var(--brand);
+  font-weight: 700;
+  text-underline-offset: 3px;
 }
 
 /* Review screen: photo on the left, table on the right on wide screens */
@@ -360,13 +389,13 @@ textarea {
 }
 
 button.danger {
-  border-color: #b00020;
-  color: #b00020;
+  border-color: var(--danger);
+  color: var(--danger);
   font-weight: 700;
 }
 
 .danger-zone {
-  border-color: #b00020;
+  border-color: var(--danger);
 }
 
 .events {

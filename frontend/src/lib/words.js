@@ -96,6 +96,9 @@ export const UI = {
     readings: 'readings',
     samplesOnly: 'Showing the two built-in sample graphs. Graphs from your teacher appear when the school server is running.',
     keysTitle: 'Keyboard controls',
+    groupListen: 'Listen',
+    groupSection: 'Section',
+    groupSettings: 'Settings',
     playerLabel:
       'Graph player. Space plays or pauses. Left and right arrows step through readings. I gives graph information. A goes to the answer box.',
     graphPicture: 'Picture of the graph for low-vision users',
@@ -212,6 +215,9 @@ export const UI = {
     readings: 'रीडिंग',
     samplesOnly: 'दो नमूना ग्राफ़ दिखाए जा रहे हैं। स्कूल का सर्वर चलने पर आपके शिक्षक के ग्राफ़ भी दिखेंगे।',
     keysTitle: 'कीबोर्ड नियंत्रण',
+    groupListen: 'सुनें',
+    groupSection: 'हिस्सा',
+    groupSettings: 'सेटिंग',
     playerLabel:
       'ग्राफ़ प्लेयर। Space से चलाएँ या रोकें। बाएँ और दाएँ तीर से रीडिंग बदलें। I से ग्राफ़ की जानकारी। A से उत्तर वाला बॉक्स।',
     graphPicture: 'कम दृष्टि वाले उपयोगकर्ताओं के लिए ग्राफ़ का चित्र',

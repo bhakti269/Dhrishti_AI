@@ -24,14 +24,24 @@ export default function Root() {
 
   return (
     <>
-      <nav className="modes" aria-label="Pages">
-        <a href="#/" aria-current={route.page === 'student' ? 'page' : undefined}>
-          Student
-        </a>
-        <a href="#/teacher" aria-current={route.page === 'teacher' ? 'page' : undefined}>
-          Teacher
-        </a>
-      </nav>
+      <header className="topbar">
+        <div className={route.page === 'teacher' ? 'topbar-inner teacher-width' : 'topbar-inner'}>
+          <a className="brand" href="#/">
+            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+              <path d="M3 16h4l3-7 4 14 4-18 4 15 3-4h4" />
+            </svg>
+            <span>Drishti AI</span>
+          </a>
+          <nav className="modes" aria-label="Pages">
+            <a href="#/" aria-current={route.page === 'student' ? 'page' : undefined}>
+              Student
+            </a>
+            <a href="#/teacher" aria-current={route.page === 'teacher' ? 'page' : undefined}>
+              Teacher
+            </a>
+          </nav>
+        </div>
+      </header>
       {route.page === 'teacher' ? <TeacherPage key={route.id ?? 'list'} id={route.id} /> : <App />}
     </>
   )

@@ -1,18 +1,102 @@
+/* ----- Top bar, on every page ----- */
+
+.topbar {
+  background: var(--topbar);
+  color: var(--on-topbar);
+}
+
+.topbar-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 24px;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 12px 16px;
+}
+
+.topbar-inner.teacher-width {
+  max-width: 1200px;
+}
+
+.topbar :focus-visible {
+  outline-color: var(--gold);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.modes {
+  display: flex;
+  gap: 8px;
+}
+
+.modes a {
+  padding: 8px 18px;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  color: var(--on-topbar);
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.modes a:hover {
+  border-color: var(--gold);
+}
+
+.modes a[aria-current='page'] {
+  background: var(--gold);
+  color: #10302e;
+}
+
+/* ----- Page ----- */
+
 .app {
   max-width: 1000px;
   margin: 0 auto;
-  padding: 24px 16px 64px;
+  padding: 20px 16px 64px;
 }
 
-header h1 {
+.page-head {
+  margin-bottom: 20px;
+}
+
+.page-head h1 {
   margin: 0;
-  font-size: 2.4rem;
-  color: var(--brand);
+  font-size: 2rem;
+  line-height: 1.2;
+  color: var(--heading);
 }
 
 .tagline {
-  margin: 4px 0 24px;
-  font-size: 1.25rem;
+  margin: 4px 0 0;
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--heading);
+}
+
+.page-head h1:not(.sr-only) + .tagline {
+  font-size: 1.15rem;
+  font-weight: 400;
   color: var(--muted);
 }
 
@@ -47,31 +131,33 @@ select {
 
 .question {
   background: var(--surface);
-  border-left: 8px solid var(--accent);
-  border-radius: 8px;
-  padding: 12px 20px;
-  margin-bottom: 20px;
+  border: 2px solid var(--line);
+  border-left: 8px solid var(--gold);
+  border-radius: 4px 14px 14px 4px;
+  padding: 14px 20px;
+  margin-bottom: 16px;
 }
 
 .question h2 {
-  margin: 0 0 4px;
+  margin: 0 0 2px;
   font-size: 1rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
   color: var(--muted);
 }
 
 .question p {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: 1.5rem;
+  line-height: 1.35;
   font-weight: 700;
+  color: var(--heading);
 }
 
 .player {
   background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 12px;
-  padding: 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 16px 0;
+  overflow: hidden;
 }
 
 .graph {
@@ -80,19 +166,66 @@ select {
   height: auto;
 }
 
+/* What the app just said: a large read-out for low-vision students. */
 .status {
-  margin: 8px 4px 4px;
-  min-height: 2.6em;
-  font-size: 1.35rem;
+  margin: 12px -16px 0;
+  padding: 12px 20px;
+  min-height: 3.2em;
+  font-size: 1.5rem;
+  line-height: 1.35;
   font-weight: 700;
-  color: var(--text);
+  color: var(--heading);
+  background: var(--tint);
+  border-top: 2px solid var(--line);
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-  margin: 20px 0;
+  margin: 16px 0;
+}
+
+/* The player's buttons, in three labelled groups */
+.player-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+/* Listen gets a full row; so does Settings in table mode, when it is alone */
+.player-controls .group:first-child,
+.player-controls .group:nth-child(2):last-child {
+  grid-column: 1 / -1;
+}
+
+.group {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 14px 14px;
+}
+
+.group-title {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.group-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.group-buttons button {
+  flex: 1 1 auto;
+}
+
+button.play {
+  font-size: 1.2rem;
+  padding: 12px 22px;
 }
 
 button {
@@ -106,8 +239,15 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:hover:not(:disabled) {
   border-color: var(--brand);
+  background: var(--tint);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--heading);
+  border-color: var(--heading);
+  color: var(--surface);
 }
 
 button.primary {
@@ -127,12 +267,21 @@ kbd {
   font-size: 0.85em;
   padding: 1px 6px;
   border: 1px solid currentColor;
-  border-radius: 4px;
-  opacity: 0.8;
+  border-bottom-width: 3px;
+  border-radius: 5px;
+}
+
+.help {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px 20px;
 }
 
 .help h2 {
+  margin: 0 0 12px;
   font-size: 1.25rem;
+  color: var(--heading);
 }
 
 .help dl {
@@ -209,14 +358,16 @@ kbd {
 
 .tutor {
   background: var(--surface);
-  border: 2px solid var(--border);
-  border-radius: 12px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
   padding: 16px 20px;
-  margin: 24px 0;
+  margin: 16px 0;
 }
 
 .tutor h2 {
-  margin: 0 0 6px;
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  color: var(--heading);
 }
 
 .hint-text {
@@ -233,31 +384,40 @@ kbd {
 }
 
 .turns li {
-  padding: 10px 14px;
-  border-radius: 10px;
-  font-size: 1.1rem;
+  width: fit-content;
+  max-width: 85%;
+  padding: 10px 16px;
+  border: 2px solid transparent;
+  border-radius: 18px;
+  font-size: 1.15rem;
   line-height: 1.5;
 }
 
+/* Student on the right, tutor on the left, like a chat */
 .turns .from-student {
-  background: var(--bg);
-  margin-left: 15%;
+  justify-self: end;
+  background: var(--brand);
+  color: var(--on-brand);
+  border-bottom-right-radius: 4px;
 }
 
 .turns .from-tutor {
-  border: 2px solid var(--brand);
-  margin-right: 15%;
-  padding: 10px 14px;
+  justify-self: start;
+  background: var(--tint);
+  border-color: var(--line);
+  border-bottom-left-radius: 4px;
 }
 
 .turns .busy {
+  border-color: var(--border);
   border-style: dashed;
   color: var(--muted);
 }
 
 .turns .error {
-  border-color: #a3271f;
-  color: #a3271f;
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .turns .correct {
@@ -299,7 +459,28 @@ kbd {
 }
 
 .hint-count {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
   color: var(--muted);
+}
+
+/* The 4 hint steps as dots; the text beside them says the same */
+.hint-dots {
+  display: inline-flex;
+  gap: 5px;
+}
+
+.hint-dots span {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+}
+
+.hint-dots .on {
+  background: var(--accent);
 }
 
 .privacy {
@@ -308,15 +489,24 @@ kbd {
   margin: 0;
 }
 
+@media (max-width: 700px) {
+  .player-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 480px) {
   .answer-row {
     flex-direction: column;
   }
 
-  .turns .from-student,
-  .turns .from-tutor {
-    margin-left: 0;
-    margin-right: 0;
+  .turns li {
+    max-width: 100%;
+  }
+
+  .question p,
+  .status {
+    font-size: 1.25rem;
   }
 }
 
@@ -328,18 +518,19 @@ kbd {
 }
 
 .answer .mic.listening {
-  background: #a3271f;
-  border-color: #a3271f;
+  background: var(--danger);
+  border-color: var(--danger);
   color: #ffffff;
 }
 
 /* ----- Pilot session and table mode ----- */
 
 .pilot-setup {
+  background: var(--surface);
   border: 2px dashed var(--border);
-  border-radius: 12px;
+  border-radius: 14px;
   padding: 10px 16px;
-  margin: 0 0 16px;
+  margin: 0 0 24px;
 }
 
 .pilot-setup summary {
@@ -419,8 +610,8 @@ kbd {
 }
 
 .readings tr.current td {
-  background: var(--accent);
-  color: #ffffff;
+  background: var(--gold);
+  color: #10302e;
   font-weight: 700;
 }
 

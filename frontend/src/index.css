@@ -1,13 +1,21 @@
 :root {
-  --bg: #f4f2ec;
+  /* Colours match the Round 2 deck: dark teal, teal and amber on warm paper. */
+  --bg: #f2efe6;
   --surface: #fdfcf8;
   --text: #13201f;
-  --muted: #3f5552;
-  --border: #6b7f7b;
+  --heading: #10302e;
+  --muted: #364b4a;
+  --border: #6b7f7b; /* controls: at least 3:1 against the page */
+  --line: #c4d6d3; /* card edges */
   --grid: #cfd8d5;
-  --brand: #0b6159;
+  --brand: #0b5f58;
   --on-brand: #ffffff;
-  --accent: #b86e00;
+  --tint: #e3eeeb; /* tutor messages */
+  --accent: #b86e00; /* focus ring, current reading */
+  --topbar: #10302e;
+  --on-topbar: #ffffff;
+  --gold: #e8a13d; /* amber on the dark top bar */
+  --danger: #a3271f;
   color-scheme: light;
 }
 
@@ -16,12 +24,19 @@
     --bg: #0f1716;
     --surface: #17221f;
     --text: #eef3f1;
+    --heading: #eef3f1;
     --muted: #b7c9c5;
     --border: #8aa29d;
+    --line: #34504b;
     --grid: #2f403d;
     --brand: #4fd1c1;
     --on-brand: #0f1716;
+    --tint: #1e302d;
     --accent: #ffb547;
+    --topbar: #0a1211;
+    --on-topbar: #eef3f1;
+    --gold: #ffb547;
+    --danger: #ff8a80;
     color-scheme: dark;
   }
 }

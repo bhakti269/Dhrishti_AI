@@ -9,10 +9,10 @@ import ReviewScreen from './ReviewScreen.jsx'
 export default function TeacherPage({ id }) {
   return (
     <div className="app teacher">
-      <header>
+      <div className="page-head">
         <h1>Drishti AI: teacher</h1>
         <p className="tagline">Upload a graph, check what the AI read, and lock it for your students.</p>
-      </header>
+      </div>
       <main>{id === 'results' ? <ResultsPage /> : id ? <ReviewScreen id={id} /> : <GraphList />}</main>
     </div>
   )
