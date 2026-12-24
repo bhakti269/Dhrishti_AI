@@ -30,11 +30,10 @@ See [backend/README.md](backend/README.md) to run the backend.
    value as a one-click suggestion), adds Hindi and Kannada text, and saves; the backend checks the table again.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
    with the photo". A locked graph cannot be changed; the teacher must unlock it, which takes it away from students.
-4. **Student page** (`#/`): lists the locked graphs, plus two built-in samples that work with no backend at all.
+4. **Student page** (`#/`): lists the locked teacher graphs and ten built-in Class 9 Motion practice lessons whose graph and table players work without a backend.
 5. **AI Voice Assistant**: the student speaks or types; the assistant replies aloud with one guiding question or hint.
 
-Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
-an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
+Students only ever get teacher-locked graphs through the backend's `/lessons` endpoint, plus the built-in reference-checked library: never the photo, the warnings or an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
 The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
 Choose the language once in the top bar; it applies to both pages.
 
@@ -86,8 +85,8 @@ frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
 
 ### Judge walkthrough
 
-1. Open the student page and select **Bus A**. Play the graph, step through the
-   readings, and ask the assistant a question. Try both languages and table mode.
+1. Open the student page and select **Bus A** from the ten-lesson Class 9 Motion library. Play the graph, step through the
+   readings, and ask the assistant a question. Try all three languages and table mode.
 2. Open the teacher page. Two previously locked examples (cyclist distance-time
    and enrollment rate) are ready on the first launch.
 3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock
@@ -150,6 +149,17 @@ npm run build
 
 For separate frontend/backend processes and API details, see the
 [backend README](backend/README.md) and [frontend README](frontend/README.md).
+
+## Class 9 Motion practice library
+
+Ten reference-checked lessons ship with the application in English, Hindi and Kannada.
+Three are based on NCERT tables already recorded in our local evaluation dataset;
+seven are original Drishti examples aligned with Class 9 Motion. Curved,
+multi-line and unresolved figures remain extraction-test inputs, not lessons.
+
+The same catalog (`shared/motion-lessons.json`) drives the offline graph and table
+players and the backend tutor/pilot. See [the teacher guide and reference evidence](docs/motion-lesson-library.md).
+Teacher-published graphs remain separate from the immutable practice library.
 
 ## Keyboard controls
 
@@ -238,5 +248,6 @@ with two readings.
 ```
 frontend/   React + Vite web app: the student's sound player and the teacher's review screen
 backend/    Python FastAPI service: upload, Gemini extraction, validation, review, locking, tutor, SQLite
+shared/     Shared reference-checked Motion lesson catalog
 docs/       Notes and design documents
 ```

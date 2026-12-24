@@ -328,9 +328,13 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     @app.get("/lessons")
     def list_lessons() -> list[Lesson]:
-        """Locked graphs only, in the sound player's format. This is the only
-        way a table reaches a student: no photo, no warnings, nothing unchecked."""
+        """Teacher-locked graphs in the sound player's format, without photos or warnings."""
         return [to_lesson(r) for r in store.list(status="LOCKED")]
+
+    @app.get("/lessons/library")
+    def list_library() -> list[Lesson]:
+        """The ten reference-checked Class 9 Motion lessons shipped with the app."""
+        return list(SAMPLE_LESSONS.values())
 
     @app.post("/tutor/turn")
     def tutor_turn(request: TutorRequest) -> TutorReply:

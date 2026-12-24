@@ -1,0 +1,582 @@
+[
+  {
+    "id": "bus-a",
+    "title": {
+      "en": "Distance-time graph of bus A",
+      "hi": "बस A का दूरी-समय ग्राफ़",
+      "kn": "ಬಸ್ A ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್"
+    },
+    "question": {
+      "en": "When did bus A stop, and how do you know?",
+      "hi": "बस A कब रुकी, और आपको कैसे पता चला?",
+      "kn": "ಬಸ್ A ಯಾವಾಗ ನಿಂತಿತು, ಮತ್ತು ಅದು ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?"
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0.0,
+      "max": 10.0,
+      "tick_step": 1.0
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0.0,
+      "max": 4.0,
+      "tick_step": 1.0
+    },
+    "points": [
+      {
+        "x": 0.0,
+        "y": 0.0
+      },
+      {
+        "x": 2.0,
+        "y": 1.0
+      },
+      {
+        "x": 4.0,
+        "y": 2.0
+      },
+      {
+        "x": 7.0,
+        "y": 2.0
+      },
+      {
+        "x": 9.0,
+        "y": 3.0
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "bus-b",
+    "title": {
+      "en": "Distance-time graph of bus B",
+      "hi": "बस B का दूरी-समय ग्राफ़",
+      "kn": "ಬಸ್ B ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್"
+    },
+    "question": {
+      "en": "How did bus B move? Explain using two readings.",
+      "hi": "बस B कैसे चली? दो रीडिंग से समझाइए।",
+      "kn": "ಬಸ್ B ಹೇಗೆ ಚಲಿಸಿತು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0.0,
+      "max": 10.0,
+      "tick_step": 1.0
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0.0,
+      "max": 4.0,
+      "tick_step": 1.0
+    },
+    "points": [
+      {
+        "x": 0.0,
+        "y": 0.0
+      },
+      {
+        "x": 2.0,
+        "y": 1.0
+      },
+      {
+        "x": 4.0,
+        "y": 2.0
+      },
+      {
+        "x": 6.0,
+        "y": 3.0
+      },
+      {
+        "x": 8.0,
+        "y": 4.0
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-train",
+    "title": {
+      "en": "Train journey",
+      "hi": "रेलगाड़ी की यात्रा",
+      "kn": "ರೈಲಿನ ಪ್ರಯಾಣ"
+    },
+    "question": {
+      "en": "Was the train moving at the beginning of the observation? Explain using two readings.",
+      "hi": "अवलोकन की शुरुआत में क्या रेलगाड़ी चल रही थी? दो रीडिंग से समझाइए।",
+      "kn": "ವೀಕ್ಷಣೆಯ ಆರಂಭದಲ್ಲಿ ರೈಲು ಚಲಿಸುತ್ತಿತ್ತೇ? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 330,
+      "tick_step": 30
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 200,
+      "tick_step": 20
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 15,
+        "y": 0
+      },
+      {
+        "x": 195,
+        "y": 120
+      },
+      {
+        "x": 210,
+        "y": 120
+      },
+      {
+        "x": 300,
+        "y": 180
+      },
+      {
+        "x": 315,
+        "y": 180
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-feroz",
+    "title": {
+      "en": "Feroz cycling",
+      "hi": "फ़िरोज़ की साइकिल यात्रा",
+      "kn": "ಫಿರೋಜ್‌ನ ಸೈಕಲ್ ಪ್ರಯಾಣ"
+    },
+    "question": {
+      "en": "How did Feroz move during the first five minutes? Explain using two readings.",
+      "hi": "पहले पाँच मिनट में फ़िरोज़ कैसे चला? दो रीडिंग से समझाइए।",
+      "kn": "ಮೊದಲ ಐದು ನಿಮಿಷಗಳಲ್ಲಿ ಫಿರೋಜ್ ಹೇಗೆ ಚಲಿಸಿದನು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 25,
+      "tick_step": 5
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 4,
+      "tick_step": 0.5
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 5,
+        "y": 1
+      },
+      {
+        "x": 10,
+        "y": 1.9
+      },
+      {
+        "x": 15,
+        "y": 2.8
+      },
+      {
+        "x": 20,
+        "y": 3.6
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-sania",
+    "title": {
+      "en": "Sania cycling",
+      "hi": "सानिया की साइकिल यात्रा",
+      "kn": "ಸಾನಿಯಾ ಸೈಕಲ್ ಪ್ರಯಾಣ"
+    },
+    "question": {
+      "en": "Was Sania moving or at rest in the first part of her ride? Explain using two readings.",
+      "hi": "अपनी यात्रा के शुरुआती भाग में सानिया चल रही थी या रुकी हुई थी? दो रीडिंग से समझाइए।",
+      "kn": "ಪ್ರಯಾಣದ ಮೊದಲ ಭಾಗದಲ್ಲಿ ಸಾನಿಯಾ ಚಲಿಸುತ್ತಿದ್ದಳೇ ಅಥವಾ ನಿಂತಿದ್ದಳೇ? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 25,
+      "tick_step": 5
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 4,
+      "tick_step": 0.5
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 5,
+        "y": 0.8
+      },
+      {
+        "x": 10,
+        "y": 1.6
+      },
+      {
+        "x": 15,
+        "y": 2.3
+      },
+      {
+        "x": 20,
+        "y": 3
+      },
+      {
+        "x": 25,
+        "y": 3.6
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-town-bus",
+    "title": {
+      "en": "Bus journey through town",
+      "hi": "शहर में बस की यात्रा",
+      "kn": "ಪಟ್ಟಣದ ಮೂಲಕ ಬಸ್ ಪ್ರಯಾಣ"
+    },
+    "question": {
+      "en": "Find one interval when the bus stopped. Explain using two readings.",
+      "hi": "वह एक समयांतराल बताइए जब बस रुकी हुई थी। दो रीडिंग से समझाइए।",
+      "kn": "ಬಸ್ ನಿಂತಿದ್ದ ಒಂದು ಸಮಯದ ಅವಧಿಯನ್ನು ಗುರುತಿಸಿ. ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 12,
+      "tick_step": 1
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 5.5,
+      "tick_step": 0.5
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 3,
+        "y": 1.5
+      },
+      {
+        "x": 5,
+        "y": 1.5
+      },
+      {
+        "x": 8,
+        "y": 3
+      },
+      {
+        "x": 10,
+        "y": 3
+      },
+      {
+        "x": 12,
+        "y": 5
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-runner",
+    "title": {
+      "en": "Runner on a track",
+      "hi": "मैदान में दौड़ता धावक",
+      "kn": "ಓಟದ ಹಾದಿಯಲ್ಲಿ ಓಟಗಾರ"
+    },
+    "question": {
+      "en": "How did the runner move in the first ten seconds? Explain using two readings.",
+      "hi": "पहले दस सेकंड में धावक कैसे चला? दो रीडिंग से समझाइए।",
+      "kn": "ಮೊದಲ ಹತ್ತು ಸೆಕೆಂಡುಗಳಲ್ಲಿ ಓಟಗಾರ ಹೇಗೆ ಚಲಿಸಿದನು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "seconds",
+      "min": 0,
+      "max": 30,
+      "tick_step": 5
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "m",
+      "min": 0,
+      "max": 100,
+      "tick_step": 10
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 10,
+        "y": 20
+      },
+      {
+        "x": 15,
+        "y": 50
+      },
+      {
+        "x": 25,
+        "y": 60
+      },
+      {
+        "x": 30,
+        "y": 90
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-object",
+    "title": {
+      "en": "An object under observation",
+      "hi": "अवलोकन में एक वस्तु",
+      "kn": "ವೀಕ್ಷಣೆಯಲ್ಲಿರುವ ಒಂದು ವಸ್ತು"
+    },
+    "question": {
+      "en": "Did the distance reading change during the observation? Explain using two readings.",
+      "hi": "अवलोकन के दौरान क्या दूरी की रीडिंग बदली? दो रीडिंग से समझाइए।",
+      "kn": "ವೀಕ್ಷಣೆಯ ಅವಧಿಯಲ್ಲಿ ದೂರದ ರೀಡಿಂಗ್ ಬದಲಾಯಿತೇ? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 10,
+      "tick_step": 1
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 5,
+      "tick_step": 1
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 3
+      },
+      {
+        "x": 10,
+        "y": 3
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-walker",
+    "title": {
+      "en": "Walker on a path",
+      "hi": "रास्ते पर चलता व्यक्ति",
+      "kn": "ದಾರಿಯಲ್ಲಿ ನಡೆಯುವ ವ್ಯಕ್ತಿ"
+    },
+    "question": {
+      "en": "Was the walker moving at a steady speed? Explain using two readings.",
+      "hi": "क्या व्यक्ति समान चाल से चल रहा था? दो रीडिंग से समझाइए।",
+      "kn": "ವ್ಯಕ್ತಿ ಸ್ಥಿರ ವೇಗದಲ್ಲಿ ನಡೆಯುತ್ತಿದ್ದನೇ? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "seconds",
+      "min": 0,
+      "max": 20,
+      "tick_step": 5
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "m",
+      "min": 0,
+      "max": 70,
+      "tick_step": 10
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 20
+      },
+      {
+        "x": 5,
+        "y": 30
+      },
+      {
+        "x": 10,
+        "y": 40
+      },
+      {
+        "x": 15,
+        "y": 50
+      },
+      {
+        "x": 20,
+        "y": 60
+      }
+    ],
+    "status": "LOCKED"
+  },
+  {
+    "id": "motion-delivery-cycle",
+    "title": {
+      "en": "Delivery cyclist",
+      "hi": "सामान पहुँचाने वाला साइकिल चालक",
+      "kn": "ಸಾಮಾನು ತಲುಪಿಸುವ ಸೈಕಲ್ ಸವಾರ"
+    },
+    "question": {
+      "en": "At what interval did the cyclist remain stopped? Explain using two readings.",
+      "hi": "किस समयांतराल में साइकिल चालक रुका रहा? दो रीडिंग से समझाइए।",
+      "kn": "ಸೈಕಲ್ ಸವಾರ ಯಾವ ಸಮಯದ ಅವಧಿಯಲ್ಲಿ ನಿಂತಿದ್ದನು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ."
+    },
+    "x_axis": {
+      "label": {
+        "en": "Time",
+        "hi": "समय",
+        "kn": "ಸಮಯ"
+      },
+      "unit": "minutes",
+      "min": 0,
+      "max": 12,
+      "tick_step": 3
+    },
+    "y_axis": {
+      "label": {
+        "en": "Distance",
+        "hi": "दूरी",
+        "kn": "ದೂರ"
+      },
+      "unit": "km",
+      "min": 0,
+      "max": 5,
+      "tick_step": 1
+    },
+    "points": [
+      {
+        "x": 0,
+        "y": 0
+      },
+      {
+        "x": 3,
+        "y": 1
+      },
+      {
+        "x": 6,
+        "y": 3
+      },
+      {
+        "x": 9,
+        "y": 4
+      },
+      {
+        "x": 12,
+        "y": 4
+      }
+    ],
+    "status": "LOCKED"
+  }
+]
