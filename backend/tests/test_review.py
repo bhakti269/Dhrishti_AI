@@ -10,8 +10,12 @@ from tests.test_api import FailingExtractor, make_client, upload
 HINDI = {"title": "बस A का दूरी-समय ग्राफ़", "question": "बस A कब रुकी?", "x_label": "समय", "y_label": "दूरी"}
 
 
+# Only the title: the rest falls back to English.
+KANNADA = {"title": "ಬಸ್‌ನ ದೂರ-ಸಮಯ ಗ್ರಾಫ್", "question": "", "x_label": "", "y_label": ""}
+
+
 def review_body(record, **changes):
-    body = {"table": record["table"], "question": record["question"], "hindi": HINDI}
+    body = {"table": record["table"], "question": record["question"], "hindi": HINDI, "kannada": KANNADA}
     body.update(changes)
     return body
 
@@ -42,8 +46,8 @@ def test_full_review_flow(tmp_path):
     lessons = client.get("/lessons").json()
     assert len(lessons) == 1
     lesson = lessons[0]
-    assert lesson["title"] == {"en": "Distance-time graph of a bus", "hi": HINDI["title"]}
-    assert lesson["x_axis"]["label"] == {"en": "Time", "hi": "समय"}
+    assert lesson["title"] == {"en": "Distance-time graph of a bus", "hi": HINDI["title"], "kn": KANNADA["title"]}
+    assert lesson["x_axis"]["label"] == {"en": "Time", "hi": "समय", "kn": "Time"}
     assert lesson["x_axis"]["unit"] == "minutes"
     assert [(p["x"], p["y"]) for p in lesson["points"]] == [(0, 0), (2, 1), (4, 2), (7, 2), (9, 3)]
     assert set(lesson) == {"id", "title", "question", "x_axis", "y_axis", "points", "status"}
@@ -147,7 +151,7 @@ def test_phase_2_database_gets_new_columns(tmp_path):
             "INSERT INTO graphs (id, status, image_file, extractor, created_at) VALUES ('a' , 'NEEDS_REVIEW', 'a.png', 'mock', 't')"
         )
     record, _ = GraphStore(db).get("a")
-    assert record.hindi.title == "" and record.rotated_by == 0 and record.locked_at is None
+    assert record.hindi.title == "" and record.kannada.title == "" and record.rotated_by == 0 and record.locked_at is None
 
 
 class FlakyExtractor:

@@ -7,6 +7,13 @@ import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacher
 import GraphPicture from './GraphPicture.jsx'
 
 const NO_MARK = { start: null, end: null }
+// The languages a graph's text can be typed in: the end of the form's field
+// names (title, title_hi, title_kn) and the names of the labels in TEACHER.
+const TEXT_LANGUAGES = [
+  { code: 'en', end: '', title: 'titleEn', question: 'questionEn', label: 'label' },
+  { code: 'hi', end: '_hi', title: 'titleHi', question: 'questionHi', label: 'labelHi' },
+  { code: 'kn', end: '_kn', title: 'titleKn', question: 'questionKn', label: 'labelKn' },
+]
 
 // The photo next to the table the AI read. The teacher corrects it, saves
 // (the backend checks it again), and locks it. Only locked graphs reach students.
@@ -142,50 +149,40 @@ export default function ReviewScreen({ id, lang }) {
           )}
 
           <h3>{t.titleAndQuestion}</h3>
-          <div className="pair">
-            <label className="stack">
-              <span>{t.titleEn}</span>
-              <input lang="en" value={form.title} onChange={(e) => set('title', e.target.value)} />
-            </label>
-            <label className="stack">
-              <span>{t.titleHi}</span>
-              <input lang="hi" value={form.title_hi} onChange={(e) => set('title_hi', e.target.value)} />
-            </label>
-            <label className="stack">
-              <span>{t.questionEn}</span>
-              <textarea
-                lang="en"
-                rows={3}
-                maxLength={500}
-                value={form.question}
-                onChange={(e) => set('question', e.target.value)}
-              />
-            </label>
-            <label className="stack">
-              <span>{t.questionHi}</span>
-              <textarea
-                lang="hi"
-                rows={3}
-                maxLength={500}
-                value={form.question_hi}
-                onChange={(e) => set('question_hi', e.target.value)}
-              />
-            </label>
-          </div>
-          <p className="hint">{t.hindiHelp}</p>
+          {TEXT_LANGUAGES.map(({ code, end, title, question }) => (
+            <div key={code} className="pair">
+              <label className="stack">
+                <span>{t[title]}</span>
+                <input lang={code} value={form[`title${end}`]} onChange={(e) => set(`title${end}`, e.target.value)} />
+              </label>
+              <label className="stack">
+                <span>{t[question]}</span>
+                <textarea
+                  lang={code}
+                  rows={3}
+                  maxLength={500}
+                  value={form[`question${end}`]}
+                  onChange={(e) => set(`question${end}`, e.target.value)}
+                />
+              </label>
+            </div>
+          ))}
+          <p className="hint">{t.otherLanguagesHelp}</p>
 
           <h3>{t.axes}</h3>
           {['x', 'y'].map((name) => (
             <fieldset key={name} className="axis-row">
               <legend>{name === 'x' ? t.xAxis : t.yAxis}</legend>
-              <label className="stack">
-                <span>{t.label}</span>
-                <input value={form[name].label} onChange={(e) => setAxis(name, 'label', e.target.value)} />
-              </label>
-              <label className="stack">
-                <span>{t.labelHi}</span>
-                <input lang="hi" value={form[name].label_hi} onChange={(e) => setAxis(name, 'label_hi', e.target.value)} />
-              </label>
+              {TEXT_LANGUAGES.map(({ code, end, label }) => (
+                <label key={code} className="stack">
+                  <span>{t[label]}</span>
+                  <input
+                    lang={code}
+                    value={form[name][`label${end}`]}
+                    onChange={(e) => setAxis(name, `label${end}`, e.target.value)}
+                  />
+                </label>
+              ))}
               <label className="stack short">
                 <span>{t.unit}</span>
                 <input value={form[name].unit} onChange={(e) => setAxis(name, 'unit', e.target.value)} />

@@ -6,18 +6,13 @@ import ReviewScreen from './ReviewScreen.jsx'
 
 // The teacher's pages: upload a photo, see every graph, open one to review,
 // and see the pilot results (#/teacher/results).
-export default function TeacherPage({ id, lang, setLang }) {
+export default function TeacherPage({ id, lang }) {
   const t = TEACHER[lang]
   return (
     <div className="app teacher">
-      <div className="page-head with-language">
-        <div>
-          <h1>{t.heading}</h1>
-          <p className="tagline">{t.tagline}</p>
-        </div>
-        <button type="button" lang={lang === 'en' ? 'hi' : 'en'} onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
-          {t.language}
-        </button>
+      <div className="page-head">
+        <h1>{t.heading}</h1>
+        <p className="tagline">{t.tagline}</p>
       </div>
       <main>
         {id === 'results' ? (

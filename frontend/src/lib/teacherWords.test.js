@@ -4,7 +4,7 @@ import { describeEvent, formatSeconds } from './pilot.js'
 import { formToEdit, recordToForm } from './review.js'
 import { TEACHER, graphTitle, teacherMessage } from './teacherWords.js'
 
-const DEVANAGARI = /[\u0900-\u097f]/
+const LETTERS = { hi: /[\u0900-\u097f]/, kn: /[\u0c80-\u0cff]/ }
 
 // The keys of an object and of the objects inside it: "status.LOCKED", ...
 function keysOf(object, prefix = '') {
@@ -15,14 +15,25 @@ function keysOf(object, prefix = '') {
   )
 }
 
-describe('the teacher page in two languages', () => {
-  it('has every text in both languages', () => {
+describe('the teacher page in three languages', () => {
+  it.each(['hi', 'kn'])('has every text in %s', (lang) => {
     const skip = (key) => key.startsWith('eventDetails.') // English needs none
-    expect(keysOf(TEACHER.hi).filter((k) => !skip(k))).toEqual(keysOf(TEACHER.en).filter((k) => !skip(k)))
+    expect(keysOf(TEACHER[lang]).filter((k) => !skip(k))).toEqual(keysOf(TEACHER.en).filter((k) => !skip(k)))
   })
 
-  it('shows the Hindi title when there is one', () => {
-    const record = { table: { title: 'A cyclist' }, hindi: { title: 'साइकिल सवार' } }
+  it('has every text the teacher pages use', () => {
+    for (const page of ['TeacherPage', 'ReviewScreen', 'ResultsPage']) {
+      const source = readFileSync(new URL(`../components/${page}.jsx`, import.meta.url), 'utf8')
+      const used = [...source.matchAll(/\bt\.(\w+)/g)].map((m) => m[1])
+      expect(used.length).toBeGreaterThan(10)
+      expect(used.filter((key) => !(key in TEACHER.en))).toEqual([])
+    }
+  })
+
+  it('shows the title in the chosen language when there is one', () => {
+    const record = { table: { title: 'A cyclist' }, hindi: { title: 'साइकिल सवार' }, kannada: { title: 'ಸೈಕಲ್ ಸವಾರ' } }
+    expect(graphTitle(record, 'kn')).toBe('ಸೈಕಲ್ ಸವಾರ')
+    expect(graphTitle({ ...record, kannada: { title: '' } }, 'kn')).toBe('A cyclist')
     expect(graphTitle(record, 'hi')).toBe('साइकिल सवार')
     expect(graphTitle(record, 'en')).toBe('A cyclist')
     expect(graphTitle({ ...record, hindi: { title: '' } }, 'hi')).toBe('A cyclist')
@@ -42,6 +53,9 @@ describe('messages from the backend', () => {
   })
 
   it('translates each message when several are joined', () => {
+    expect(teacherMessage('The graph has no title. Reading 2: x is not a number.', 'kn')).toBe(
+      'ಗ್ರಾಫ್‌ಗೆ ಶೀರ್ಷಿಕೆ ಇಲ್ಲ. ರೀಡಿಂಗ್ 2: x ಸಂಖ್ಯೆಯಲ್ಲ.',
+    )
     expect(teacherMessage('The graph has no title. Reading 2: x is not a number.', 'hi')).toBe(
       'ग्राफ़ का शीर्षक नहीं है। रीडिंग 2: x संख्या नहीं है।',
     )
@@ -56,12 +70,13 @@ describe('messages from the backend', () => {
   it('knows every form error', () => {
     const { errors } = formToEdit(recordToForm({ question: '', table: null }))
     expect(errors.length).toBeGreaterThan(8)
-    for (const error of errors) expect(teacherMessage(error, 'hi')).not.toMatch(/not a number/)
+    for (const lang of ['hi', 'kn'])
+      for (const error of errors) expect(teacherMessage(error, lang)).not.toMatch(/not a number/)
   })
 
   // Reads the backend's own source, so a new or reworded message there fails
-  // this test until its Hindi is added.
-  it('knows every message written in the backend', () => {
+  // this test until its Hindi and Kannada are added.
+  it.each(['hi', 'kn'])('knows every message written in the backend, in %s', (lang) => {
     const read = (file) => readFileSync(new URL(`../../../backend/app/${file}`, import.meta.url), 'utf8')
     const strings = (text, pattern) => [...text.matchAll(pattern)].map((m) => m[1])
     const messages = [
@@ -77,12 +92,18 @@ describe('messages from the backend', () => {
     expect(messages.length).toBeGreaterThan(35)
     const missing = messages
       .map((m) => m.replace(/\{(name|axis_name)\}/g, 'x').replace(/\{[^}]*\}/g, '1'))
-      .filter((m) => !DEVANAGARI.test(teacherMessage(m, 'hi')))
+      .filter((m) => !LETTERS[lang].test(teacherMessage(m, lang)))
     expect(missing).toEqual([])
   })
 })
 
-describe('the pilot log in Hindi', () => {
+describe('the pilot log in Hindi and Kannada', () => {
+  it('works in Kannada', () => {
+    expect(describeEvent({ kind: 'speed', detail: 'slow' }, 'kn')).toBe('ವೇಗ: ನಿಧಾನ')
+    expect(describeEvent({ kind: 'answer', detail: 'slow' }, 'kn')).toBe('ಉತ್ತರ: slow')
+    expect(formatSeconds(83.4, 'kn')).toBe('1 ನಿಮಿಷ 23 ಸೆಕೆಂಡ್')
+  })
+
   it('translates controls but never what the learner said', () => {
     expect(describeEvent({ kind: 'speed', detail: 'slow' }, 'hi')).toBe('गति: धीमी')
     expect(describeEvent({ kind: 'step', detail: '2' }, 'hi')).toBe('इस रीडिंग पर गए: 3')

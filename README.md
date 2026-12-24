@@ -27,7 +27,7 @@ See [backend/README.md](backend/README.md) to run the backend.
 
 1. **Teacher page** (`#/teacher`): the teacher uploads a photo and types the question. Gemini reads it into a table.
 2. **Review screen**: the photo sits next to the table. The teacher fixes any value (warnings show the nearest grid
-   value as a one-click suggestion), adds Hindi text, and saves; the backend checks the table again.
+   value as a one-click suggestion), adds Hindi and Kannada text, and saves; the backend checks the table again.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
    with the photo". A locked graph cannot be changed; the teacher must unlock it, which takes it away from students.
 4. **Student page** (`#/`): lists the locked graphs, plus two built-in samples that work with no backend at all.
@@ -35,7 +35,24 @@ See [backend/README.md](backend/README.md) to run the backend.
 
 Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
 an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
-Both pages work in English and Hindi, warnings and errors included; the language stays the same when you switch page.
+The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
+Choose the language once in the top bar; it applies to both pages.
+
+**Kannada voice for Chrome (optional):** Chrome has no Kannada voice, so the backend can speak instead. Set it up once in the
+`backend` folder (about 107 MB in all), then restart the backend. After that it works without internet and sends nothing out:
+
+```powershell
+.venv\Scripts\python -m pip install -r requirements-voice.txt
+.venv\Scripts\python scripts\get_kannada_voice.py
+```
+
+On a Mac, use `.venv/bin/python` instead. The voice is `kn_IN-google-medium` from
+[Piper voices](https://huggingface.co/rhasspy/piper-voices), made from Google's Kannada recordings (CC BY-SA 4.0);
+[eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) turns the text into sounds.
+
+**Voices:** Chrome or Edge must have a voice for the language, or the backend must have one. On Windows, Microsoft Edge has Hindi and Kannada voices; they
+need the internet and the right time on the computer's clock. When a voice does not work, the app says so and speaks English.
+The Kannada text still needs a check by a Kannada reader.
 For where our data comes from and how it is processed, see [docs/data-source-and-processing.md](docs/data-source-and-processing.md).
 
 ## Run it
@@ -77,7 +94,7 @@ npm test
 | [ and ] | Mark the start and end of a section at the current reading |
 | R | Replay the marked section |
 | S | Switch between normal and slow speed |
-| L | Switch between English and Hindi |
+| L | Next language: English, Hindi, Kannada |
 | V | App voice on or off (off when you use a screen reader) |
 | T | Table mode: the readings as a table, without the sound graph (Space reads the whole table) |
 | A | Go to the answer box (Escape comes back to the graph) |
@@ -97,7 +114,7 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 ## How the AI Voice Assistant works
 
 The student speaks (M key) or types, checks the words, and presses Enter. The assistant replies in the
-chat and aloud, in English or Hindi. It does two jobs:
+chat and aloud, in English, Hindi or Kannada. It does two jobs:
 
 - **Tutoring:** for an answer, or anything that needs reasoning, it gives one hint (below).
 - **Direct questions:** one reading ("What is the distance at 4 minutes?"), how a key works ("How do I

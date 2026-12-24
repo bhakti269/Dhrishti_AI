@@ -19,9 +19,9 @@ In Phase 2 the vision-language model will produce this format, and the teacher c
 
 How the backend's table becomes the sound player's format:
 
-- The backend stores `label` and `title` as the text printed on the graph, plus the Hindi text the
-  teacher types on the review screen. `GET /lessons` joins them into `{ "en": ..., "hi": ... }`;
-  empty Hindi falls back to English.
+- The backend stores `label` and `title` as the text printed on the graph, plus the Hindi and Kannada
+  text the teacher types on the review screen. `GET /lessons` joins them into `{ "en": ..., "hi": ..., "kn": ... }`;
+  empty Hindi or Kannada falls back to English.
 - `GET /lessons` returns locked graphs only, without `confidence_notes`, warnings or the photo.
 
 Rules the code checks:

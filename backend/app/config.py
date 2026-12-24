@@ -29,6 +29,7 @@ class Settings:
     extractor: str = "mock"  # "gemini" or "mock"
     tutor: str = "offline"  # "gemini" or "offline" (fixed hints, nothing leaves the computer)
     data_dir: Path = BACKEND_DIR / "data"
+    voice_dir: Path = BACKEND_DIR / "voices" / "kannada"  # optional, see voice.py
     keep_days: int = 90  # pilot logs older than this are deleted automatically
     allowed_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]

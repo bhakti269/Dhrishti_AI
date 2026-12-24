@@ -13,7 +13,7 @@ This page explains where our data comes from and what we do with it, step by ste
 |---|---|---|---|---|
 | 1 | **Teacher uploads** (main source) | A photo or scan of a graph from the class textbook, plus the question the teacher wants to ask | The graphs students actually hear | Built (Phase 2) |
 | 2 | **Test images drawn by code** | Graphs we draw with Python, so we know every true value | Measuring how accurately Gemini reads graphs | Built: 7 images |
-| 3 | **Hand-checked tables** | Graph tables typed in by hand, in English and Hindi | Running the sound player offline, with no key | Built: 2 graphs |
+| 3 | **Hand-checked tables** | Graph tables typed in by hand, in English, Hindi and Kannada | Running the sound player offline, with no key | Built: 2 graphs |
 | 4 | **Student answers** | What the student types or says to the tutor (no name, no id) | Choosing the next hint | Built (Phase 4); stored only in a pilot attempt |
 | 5 | **Pilot logs** | Learner code (never a name), time taken, controls pressed, answers, hints, the teacher's marks | Showing if students learn | Built (Phase 5), deleted after 90 days |
 | 6 | **PlotQA line plots** (public dataset) | 20 line plots drawn from real World Bank data, each with its true values | Scoring how well Gemini reads line graphs, on more graphs than we can draw | Built: `make_plotqa_set.py` |
@@ -136,7 +136,7 @@ Each upload becomes one record in a SQLite database with status `NEEDS_REVIEW`:
 | `problems_json`, `warnings_json` | The results of step 3 |
 | `extractor` | Which model read it (or `mock`) |
 | `created_at` | When it was uploaded |
-| `hindi_json` | Hindi title, question and axis labels typed by the teacher |
+| `hindi_json`, `kannada_json` | Hindi and Kannada title, question and axis labels typed by the teacher |
 | `rotated_by` | How many degrees the photo was straightened |
 | `locked_at` | When the teacher locked it (empty while not locked) |
 
@@ -144,7 +144,7 @@ All of this stays on the school's computer and is never committed to git.
 
 ### Step 5: Teacher review ([`ReviewScreen.jsx`](../frontend/src/components/ReviewScreen.jsx), Phase 3)
 The teacher sees the cleaned image next to the table, fixes any wrong values (a warning offers the
-nearest grid value as a one-click suggestion), adds Hindi labels, saves (the backend checks the table
+nearest grid value as a one-click suggestion), adds Hindi and Kannada labels, saves (the backend checks the table
 again) and **locks** it after ticking "I compared every reading, both axes and the units with the
 photo". Only locked tables reach students, through `GET /lessons`. This is our main safety check: AI
 can misread a graph, so a person always confirms it.

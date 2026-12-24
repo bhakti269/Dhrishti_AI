@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
 import { describeEvent, formatSeconds } from '../lib/pilot.js'
 import { TEACHER, teacherDate, teacherMessage } from '../lib/teacherWords.js'
+import { UI } from '../lib/words.js'
 
 // The teacher's pilot results: the measures from the research plan, and one
 // card per attempt to mark. Accuracy comes from the teacher's marks; the AI's
@@ -253,7 +254,7 @@ function EventList({ events, lang }) {
     <ol className="events">
       {events.map((e, i) => (
         <li key={i}>
-          <span className="time">{t.seconds((e.t / 1000).toFixed(1))}</span> {describeEvent(e, lang)}
+          <span className="time">{UI[lang].seconds((e.t / 1000).toFixed(1))}</span> {describeEvent(e, lang)}
         </li>
       ))}
     </ol>

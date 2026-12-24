@@ -4,7 +4,11 @@ The same model is given to Gemini as the response schema, so the model
 must answer in exactly this shape.
 """
 
-from pydantic import BaseModel, Field
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+Lang = Literal["en", "hi", "kn"]  # English, Hindi, Kannada
 
 
 class Axis(BaseModel):
@@ -37,8 +41,8 @@ class Flag(BaseModel):
     suggestion: float | None = None
 
 
-class HindiText(BaseModel):
-    """Hindi versions the teacher types on the review screen. Empty means "use English"."""
+class TeacherText(BaseModel):
+    """Hindi or Kannada text the teacher types on the review screen. Empty means "use English"."""
 
     title: str = Field("", max_length=200)
     question: str = Field("", max_length=500)
@@ -58,7 +62,8 @@ class GraphRecord(BaseModel):
     extractor: str  # "mock" or the Gemini model that read the image
     error: str | None
     created_at: str
-    hindi: HindiText = HindiText()
+    hindi: TeacherText = TeacherText()
+    kannada: TeacherText = TeacherText()
     rotated_by: float = 0.0  # degrees the photo was turned to straighten it
     locked_at: str | None = None
 
@@ -68,7 +73,8 @@ class ReviewEdit(BaseModel):
 
     table: GraphTable
     question: str = Field(max_length=500)
-    hindi: HindiText = HindiText()
+    hindi: TeacherText = TeacherText()
+    kannada: TeacherText = TeacherText()
 
 
 class LockRequest(BaseModel):
@@ -78,13 +84,25 @@ class LockRequest(BaseModel):
 # What students receive: locked graphs only, in the sound player's format.
 
 
-class Bilingual(BaseModel):
+class Words(BaseModel):
+    """One text in every language of the student page."""
+
     en: str
     hi: str
+    kn: str = ""
+
+    @model_validator(mode="after")
+    def _fall_back_to_english(self):
+        self.hi = self.hi or self.en
+        self.kn = self.kn or self.en
+        return self
+
+    def say(self, lang: Lang) -> str:
+        return getattr(self, lang)
 
 
 class LessonAxis(BaseModel):
-    label: Bilingual
+    label: Words
     unit: str
     min: float
     max: float
@@ -93,8 +111,8 @@ class LessonAxis(BaseModel):
 
 class Lesson(BaseModel):
     id: str
-    title: Bilingual
-    question: Bilingual
+    title: Words
+    question: Words
     x_axis: LessonAxis
     y_axis: LessonAxis
     points: list[Point]

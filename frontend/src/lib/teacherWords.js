@@ -1,12 +1,8 @@
-// Everything the teacher's pages say, in English and Hindi.
+// Everything the teacher's pages say, in English, Hindi and Kannada.
 // (The student page's words are in words.js.)
 
 export const TEACHER = {
   en: {
-    language: 'भाषा: हिन्दी',
-    navLabel: 'Pages',
-    navStudent: 'Student',
-    navTeacher: 'Teacher',
     heading: 'Drishti AI: teacher',
     tagline: 'Upload a graph, check what the AI read, and lock it for your students.',
     loading: 'Loading…',
@@ -51,14 +47,17 @@ export const TEACHER = {
     titleAndQuestion: 'Title and question',
     titleEn: 'Title (English)',
     titleHi: 'Title (Hindi)',
+    titleKn: 'Title (Kannada)',
     questionEn: 'Question (English)',
     questionHi: 'Question (Hindi)',
-    hindiHelp: 'Leave Hindi empty to use English for now.',
+    questionKn: 'Question (Kannada)',
+    otherLanguagesHelp: 'Leave Hindi or Kannada empty to use English for now.',
     axes: 'Axes',
     xAxis: 'Across (x axis)',
     yAxis: 'Up (y axis)',
     label: 'Label',
     labelHi: 'Label (Hindi)',
+    labelKn: 'Label (Kannada)',
     unit: 'Unit',
     from: 'From',
     to: 'To',
@@ -120,7 +119,7 @@ export const TEACHER = {
     condition: { drishti: 'Drishti AI', table: 'Spoken table' },
     coachingOn: 'coaching on',
     coachingOff: 'coaching off (final task)',
-    langName: { en: 'English', hi: 'Hindi' },
+    langName: { en: 'English', hi: 'Hindi', kn: 'Kannada' },
     started: (when) => `started ${when}`,
     time: 'Time',
     notFinished: 'Not finished',
@@ -152,8 +151,6 @@ export const TEACHER = {
     deletedAll: (n) => `Deleted ${n} attempts.`,
 
     // What a learner did, in the pilot log
-    minutesSeconds: (m, s) => `${m} min ${s} s`,
-    seconds: (s) => `${s} s`,
     events: {
       info: 'Graph information',
       play: 'Play',
@@ -180,10 +177,6 @@ export const TEACHER = {
   },
 
   hi: {
-    language: 'Language: English',
-    navLabel: 'पेज',
-    navStudent: 'विद्यार्थी',
-    navTeacher: 'शिक्षक',
     heading: 'दृष्टि AI: शिक्षक',
     tagline: 'ग्राफ़ अपलोड करें, AI ने जो पढ़ा उसे जाँचें, और अपने विद्यार्थियों के लिए लॉक करें।',
     loading: 'लोड हो रहा है…',
@@ -227,14 +220,17 @@ export const TEACHER = {
     titleAndQuestion: 'शीर्षक और प्रश्न',
     titleEn: 'शीर्षक (अंग्रेज़ी)',
     titleHi: 'शीर्षक (हिन्दी)',
+    titleKn: 'शीर्षक (कन्नड़)',
     questionEn: 'प्रश्न (अंग्रेज़ी)',
     questionHi: 'प्रश्न (हिन्दी)',
-    hindiHelp: 'हिन्दी खाली छोड़ने पर अभी अंग्रेज़ी दिखेगी।',
+    questionKn: 'प्रश्न (कन्नड़)',
+    otherLanguagesHelp: 'हिन्दी या कन्नड़ खाली छोड़ने पर अभी अंग्रेज़ी दिखेगी।',
     axes: 'अक्ष',
     xAxis: 'आड़ी अक्ष (x)',
     yAxis: 'खड़ी अक्ष (y)',
     label: 'नाम (अंग्रेज़ी)',
     labelHi: 'नाम (हिन्दी)',
+    labelKn: 'नाम (कन्नड़)',
     unit: 'इकाई',
     from: 'से',
     to: 'तक',
@@ -295,7 +291,7 @@ export const TEACHER = {
     condition: { drishti: 'दृष्टि AI', table: 'बोली गई तालिका' },
     coachingOn: 'कोचिंग चालू',
     coachingOff: 'कोचिंग बंद (अंतिम कार्य)',
-    langName: { en: 'अंग्रेज़ी', hi: 'हिन्दी' },
+    langName: { en: 'अंग्रेज़ी', hi: 'हिन्दी', kn: 'कन्नड़' },
     started: (when) => `शुरू: ${when}`,
     time: 'समय',
     notFinished: 'पूरा नहीं हुआ',
@@ -326,8 +322,6 @@ export const TEACHER = {
     deleteAll: 'पायलट का सारा डेटा हटाएँ',
     deletedAll: (n) => `${n} प्रयास हटाए गए।`,
 
-    minutesSeconds: (m, s) => `${m} मिनट ${s} सेकंड`,
-    seconds: (s) => `${s} सेकंड`,
     events: {
       info: 'ग्राफ़ की जानकारी',
       play: 'चलाया',
@@ -351,138 +345,456 @@ export const TEACHER = {
     eventDetails: {
       play: { table: 'तालिका' },
       speed: { slow: 'धीमी', normal: 'सामान्य' },
-      lang: { en: 'अंग्रेज़ी', hi: 'हिन्दी' },
+      lang: { en: 'अंग्रेज़ी', hi: 'हिन्दी', kn: 'कन्नड़' },
       voice: { on: 'चालू', off: 'बंद' },
     },
     assistantSaid: (level, verdict, reply) =>
       `असिस्टेंट (इस्तेमाल किए संकेत ${level}${verdict ? `, AI: ${verdict}` : ''}): ${reply}`,
     assistantReply: 'असिस्टेंट का जवाब',
   },
+
+  // Written by Claude; a Kannada reader should check it before teachers use it.
+  kn: {
+    heading: 'ದೃಷ್ಟಿ AI: ಶಿಕ್ಷಕರು',
+    tagline: 'ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, AI ಓದಿದ್ದನ್ನು ಪರಿಶೀಲಿಸಿ, ಮತ್ತು ನಿಮ್ಮ ವಿದ್ಯಾರ್ಥಿಗಳಿಗಾಗಿ ಲಾಕ್ ಮಾಡಿ.',
+    loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
+    status: {
+      NEEDS_REVIEW: 'ಪರಿಶೀಲನೆ ಬಾಕಿ ಇದೆ',
+      LOCKED: 'ಲಾಕ್ ಆಗಿದೆ: ವಿದ್ಯಾರ್ಥಿಗಳು ಕೇಳಬಹುದು',
+      EXTRACTION_FAILED: 'ಓದಲು ಆಗಲಿಲ್ಲ',
+    },
+    untitled: 'ಶೀರ್ಷಿಕೆ ಇಲ್ಲದ ಗ್ರಾಫ್',
+
+    startBackend: ['ಇದನ್ನು', 'ಫೋಲ್ಡರ್‌ನಿಂದ ಈ ಕಮಾಂಡ್ ಬಳಸಿ ಆರಂಭಿಸಿ:', '. ನಂತರ ಈ ಪುಟವನ್ನು ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ.'],
+    toResults: 'ಪೈಲಟ್ ಫಲಿತಾಂಶಗಳು: ಸಮಯ, ಸುಳಿವುಗಳು ಮತ್ತು ಮೌಲ್ಯಮಾಪನ →',
+    yourGraphs: 'ನಿಮ್ಮ ಗ್ರಾಫ್‌ಗಳು',
+    noGraphs: 'ಇನ್ನೂ ಯಾವುದೇ ಗ್ರಾಫ್ ಇಲ್ಲ. ಮೇಲೆ ಒಂದು ಫೋಟೋ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+    colGraph: 'ಗ್ರಾಫ್',
+    colStatus: 'ಸ್ಥಿತಿ',
+    colUploaded: 'ಅಪ್‌ಲೋಡ್ ಸಮಯ',
+    uploadTitle: 'ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
+    photoLabel: 'ಗ್ರಾಫ್‌ನ ಫೋಟೋ ಅಥವಾ ಸ್ಕ್ಯಾನ್ (JPEG, PNG ಅಥವಾ WEBP, 10 MB ವರೆಗೆ)',
+    questionLabel: 'ನಿಮ್ಮ ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಪ್ರಶ್ನೆ',
+    questionExample: 'ಬಸ್ ಯಾವಾಗ ನಿಂತಿತು, ಮತ್ತು ಅದು ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?',
+    offlineReader: 'ಆಫ್‌ಲೈನ್ ಮಾದರಿ ರೀಡರ್ (API key ಇಲ್ಲ)',
+    readBy: (reader) =>
+      `ಓದುವುದು: ${reader}. ಪಠ್ಯಪುಸ್ತಕದ ಗ್ರಾಫ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, ವಿದ್ಯಾರ್ಥಿಗಳ ಬಗ್ಗೆ ಯಾವ ಮಾಹಿತಿಯನ್ನೂ ಎಂದಿಗೂ ಬೇಡ.`,
+    uploadButton: 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಓದಿ',
+    uploadBusy: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ… (30 ಸೆಕೆಂಡ್ ವರೆಗೆ)',
+    chooseFirst: 'ಮೊದಲು ಗ್ರಾಫ್‌ನ ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಿ.',
+
+    allGraphs: '← ಎಲ್ಲಾ ಗ್ರಾಫ್‌ಗಳು',
+    review: 'ಪರಿಶೀಲನೆ:',
+    readByOn: (reader, when) => `ಓದಿದ್ದು: ${reader}. ಅಪ್‌ಲೋಡ್: ${when}.`,
+    couldNotRead: 'AI ಈ ಚಿತ್ರವನ್ನು ಓದಲು ಆಗಲಿಲ್ಲ:',
+    tryAgainHelp:
+      'Gemini ಮೇಲೆ ಹೆಚ್ಚು ಒತ್ತಡ ಇದ್ದಾಗ ಹೀಗೆ ಆಗುತ್ತದೆ. ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಬರೆಯಿರಿ.',
+    readAgain: 'ಮತ್ತೆ ಓದಲು ಪ್ರಯತ್ನಿಸಿ',
+    readingGraph: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ…',
+    readAgainDone: 'ಮತ್ತೆ ಓದಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೋಷ್ಟಕ ಪರಿಶೀಲಿಸಿ.',
+    photoAlt: 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಗ್ರಾಫ್, ನೇರ ಮತ್ತು ಸ್ಪಷ್ಟ ಮಾಡಿದ ನಂತರ',
+    photoCaption: 'ಪ್ರತಿ ರೀಡಿಂಗ್ ಅನ್ನು ಈ ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿ.',
+    tableLegend: 'ಗ್ರಾಫ್‌ನ ಕೋಷ್ಟಕ',
+    pleaseCheck: 'ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ',
+    titleAndQuestion: 'ಶೀರ್ಷಿಕೆ ಮತ್ತು ಪ್ರಶ್ನೆ',
+    titleEn: 'ಶೀರ್ಷಿಕೆ (ಇಂಗ್ಲಿಷ್)',
+    titleHi: 'ಶೀರ್ಷಿಕೆ (ಹಿಂದಿ)',
+    titleKn: 'ಶೀರ್ಷಿಕೆ (ಕನ್ನಡ)',
+    questionEn: 'ಪ್ರಶ್ನೆ (ಇಂಗ್ಲಿಷ್)',
+    questionHi: 'ಪ್ರಶ್ನೆ (ಹಿಂದಿ)',
+    questionKn: 'ಪ್ರಶ್ನೆ (ಕನ್ನಡ)',
+    otherLanguagesHelp: 'ಹಿಂದಿ ಅಥವಾ ಕನ್ನಡ ಖಾಲಿ ಬಿಟ್ಟರೆ ಸದ್ಯಕ್ಕೆ ಇಂಗ್ಲಿಷ್ ಕಾಣುತ್ತದೆ.',
+    axes: 'ಅಕ್ಷಗಳು',
+    xAxis: 'ಅಡ್ಡ ಅಕ್ಷ (x)',
+    yAxis: 'ಲಂಬ ಅಕ್ಷ (y)',
+    label: 'ಹೆಸರು (ಇಂಗ್ಲಿಷ್)',
+    labelHi: 'ಹೆಸರು (ಹಿಂದಿ)',
+    labelKn: 'ಹೆಸರು (ಕನ್ನಡ)',
+    unit: 'ಏಕಮಾನ',
+    from: 'ಆರಂಭ',
+    to: 'ಅಂತ್ಯ',
+    step: 'ಅಂತರ',
+    readings: 'ರೀಡಿಂಗ್‌ಗಳು',
+    noUnit: 'ಏಕಮಾನ ಇಲ್ಲ',
+    check: 'ಪರಿಶೀಲನೆ',
+    remove: 'ತೆಗೆಯಿರಿ',
+    readingInput: (n, axis) => `ರೀಡಿಂಗ್ ${n}, ${axis}`,
+    removeReading: (n) => `ರೀಡಿಂಗ್ ${n} ತೆಗೆಯಿರಿ`,
+    use: (value) => `${value} ಬಳಸಿ`,
+    addReading: 'ರೀಡಿಂಗ್ ಸೇರಿಸಿ',
+    checksOld: 'ಮೇಲಿನ ಪರಿಶೀಲನೆ ಕಳೆದ ಬಾರಿ ಉಳಿಸಿದಾಗಿನದು. ಮತ್ತೆ ಪರಿಶೀಲಿಸಲು ಉಳಿಸಿ.',
+    previewTitle: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಏನು ಸಿಗುತ್ತದೆ',
+    previewLabel: 'ವಿದ್ಯಾರ್ಥಿಗಳು ಕೇಳುವ ಗ್ರಾಫ್‌ನ ಮುನ್ನೋಟ',
+    previewMissing: 'ಪ್ರತಿ ಮೌಲ್ಯವೂ ಸಂಖ್ಯೆಯಾಗಿದ್ದು, ಸಮಯ ಯಾವಾಗಲೂ ಮುಂದೆ ಹೋಗುತ್ತಿದ್ದರೆ ಮುನ್ನೋಟ ಕಾಣುತ್ತದೆ.',
+    listen: 'ಕೇಳಿ',
+    stop: 'ನಿಲ್ಲಿಸಿ',
+    locked: 'ಲಾಕ್ ಆಗಿದೆ',
+    saveAndLock: 'ಉಳಿಸಿ ಮತ್ತು ಲಾಕ್ ಮಾಡಿ',
+    lockedHelp: (when) =>
+      `ಲಾಕ್ ಮಾಡಿದ್ದು: ${when}. ವಿದ್ಯಾರ್ಥಿಗಳು ಈ ಗ್ರಾಫ್ ಕೇಳಬಹುದು. ಬದಲಿಸಲು ಮೊದಲು ಅನ್‌ಲಾಕ್ ಮಾಡಿ: ಮತ್ತೆ ಲಾಕ್ ಮಾಡುವವರೆಗೆ ಇದು ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಸಿಗುವುದಿಲ್ಲ.`,
+    unlock: 'ಬದಲಾವಣೆಗಾಗಿ ಅನ್‌ಲಾಕ್ ಮಾಡಿ',
+    unlockDone: 'ಅನ್‌ಲಾಕ್ ಆಗಿದೆ. ಈಗ ಈ ಗ್ರಾಫ್ ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಸಿಗುವುದಿಲ್ಲ.',
+    save: 'ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿ',
+    saveDone: 'ಉಳಿಸಲಾಗಿದೆ ಮತ್ತು ಮತ್ತೆ ಪರಿಶೀಲಿಸಲಾಗಿದೆ.',
+    beforeLock: 'ಲಾಕ್ ಮಾಡುವ ಮೊದಲು',
+    noTable: 'ಇನ್ನೂ ಕೋಷ್ಟಕ ಇಲ್ಲ. ರೀಡಿಂಗ್‌ಗಳನ್ನು ಬರೆದು ಉಳಿಸಿ.',
+    noQuestion: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಪ್ರಶ್ನೆ ಬರೆದು ಉಳಿಸಿ.',
+    unsaved: 'ಕೆಲವು ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿಲ್ಲ. ಮೊದಲು ಅವುಗಳನ್ನು ಉಳಿಸಿ.',
+    confirm: 'ಪ್ರತಿ ರೀಡಿಂಗ್, ಎರಡೂ ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೇನೆ.',
+    lock: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗಾಗಿ ಲಾಕ್ ಮಾಡಿ',
+    lockDone: 'ಲಾಕ್ ಆಗಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳು ಈ ಗ್ರಾಫ್ ಕೇಳಬಹುದು.',
+
+    backToGraphs: '← ನಿಮ್ಮ ಗ್ರಾಫ್‌ಗಳಿಗೆ ಹಿಂತಿರುಗಿ',
+    resultsTitle: 'ಪೈಲಟ್ ಫಲಿತಾಂಶಗಳು',
+    attemptsTitle: (n) => `ಪ್ರಯತ್ನಗಳು (${n})`,
+    attemptsHelp:
+      'ಪ್ರತಿ ಅಂತಿಮ ಉತ್ತರವನ್ನು ನೀವೇ ಮೌಲ್ಯಮಾಪನ ಮಾಡಿ. AI ನಿರ್ಣಯ ಕೇವಲ ಒಂದು ಸಲಹೆ. ಕಲಿಯುವವರು ಕೋಡ್‌ನಿಂದ ಕಾಣುತ್ತಾರೆ, ಹೆಸರಿನಿಂದ ಎಂದಿಗೂ ಇಲ್ಲ. ಪ್ರಯತ್ನಗಳು 90 ದಿನಗಳ ನಂತರ ತಾನಾಗಿಯೇ ಅಳಿಸಿಹೋಗುತ್ತವೆ.',
+    download: 'ಎಲ್ಲವನ್ನೂ ಸ್ಪ್ರೆಡ್‌ಶೀಟ್ (CSV) ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
+    noAttempts: 'ಇನ್ನೂ ಯಾವುದೇ ಪ್ರಯತ್ನ ಇಲ್ಲ. ವಿದ್ಯಾರ್ಥಿ ಪುಟದಲ್ಲಿ ಪೈಲಟ್ ಅವಧಿ ಆರಂಭಿಸಿ (“ಪೈಲಟ್ ಅವಧಿ” ತೆರೆಯಿರಿ).',
+    measures: 'ಅಳತೆಗಳು',
+    finalTask: 'ಅಂತಿಮ ಕಾರ್ಯ (ಮಾರ್ಗದರ್ಶನ ಆಫ್):',
+    finalTaskMet: (met, all) =>
+      `ಮೌಲ್ಯಮಾಪನ ಮಾಡಿದ ${all} ಕಲಿಯುವವರಲ್ಲಿ ${met} ಮಂದಿ ನಿಂತ ಸಮಯವನ್ನು ಹೇಳಿ, ಎರಡು ರೀಡಿಂಗ್‌ಗಳಿಂದ ಅದನ್ನು ಸಮರ್ಥಿಸಿದರು.`,
+    target: 'ಗುರಿ:',
+    comparison: 'ಎರಡು ವಿಧಾನಗಳ ಹೋಲಿಕೆ (ನಿಮ್ಮ ಮೌಲ್ಯಮಾಪನದಿಂದ)',
+    rowTable: 'ಓದಿ ಹೇಳುವ ಕೋಷ್ಟಕ (ಆಧಾರ)',
+    rowDrishti: 'ದೃಷ್ಟಿ AI, ಮಾರ್ಗದರ್ಶನ ಆನ್',
+    colCondition: 'ವಿಧಾನ',
+    colAttempts: 'ಪ್ರಯತ್ನಗಳು',
+    colFinished: 'ಮುಗಿದವು',
+    colCorrect: 'ಮೌಲ್ಯಮಾಪನ ಮಾಡಿದವುಗಳಲ್ಲಿ ಸರಿ',
+    colTime: 'ಮಧ್ಯಾಂಕ ಸಮಯ',
+    colHints: 'ಸುಳಿವುಗಳು (ಸರಾಸರಿ)',
+    ofMarked: (correct, marked) => `${marked} ರಲ್ಲಿ ${correct}`,
+    correctMeans:
+      '“ಸರಿ” ಎಂದರೆ ಎರಡೂ ಮೌಲ್ಯಮಾಪನ “ಹೌದು” ಆಗಿದೆ: ಗ್ರಾಫ್‌ನ ಸರಿಯಾದ ಭಾಗ, ಮತ್ತು ಪುರಾವೆಯಾಗಿ ಎರಡು ರೀಡಿಂಗ್‌ಗಳು.',
+    condition: { drishti: 'ದೃಷ್ಟಿ AI', table: 'ಓದಿ ಹೇಳುವ ಕೋಷ್ಟಕ' },
+    coachingOn: 'ಮಾರ್ಗದರ್ಶನ ಆನ್',
+    coachingOff: 'ಮಾರ್ಗದರ್ಶನ ಆಫ್ (ಅಂತಿಮ ಕಾರ್ಯ)',
+    langName: { en: 'ಇಂಗ್ಲಿಷ್', hi: 'ಹಿಂದಿ', kn: 'ಕನ್ನಡ' },
+    started: (when) => `ಆರಂಭ: ${when}`,
+    time: 'ಸಮಯ',
+    notFinished: 'ಮುಗಿದಿಲ್ಲ',
+    hints: 'ಸುಳಿವುಗಳು',
+    answersSent: 'ಕಳುಹಿಸಿದ ಉತ್ತರಗಳು',
+    controlsUsed: 'ಬಳಸಿದ ಕೀಗಳು',
+    aiSuggests: 'AI ಸಲಹೆ',
+    aiVerdict: { correct: 'ಸರಿ', partly: 'ಭಾಗಶಃ ಸರಿ', not_yet: 'ಇನ್ನೂ ಇಲ್ಲ' },
+    finalAnswer: 'ಅಂತಿಮ ಉತ್ತರ:',
+    empty: '(ಖಾಲಿ)',
+    markRight: 'ಗ್ರಾಫ್‌ನ ಸರಿಯಾದ ಭಾಗವನ್ನು ಹೇಳಿದರೇ?',
+    markTwo: 'ಎರಡು ರೀಡಿಂಗ್‌ಗಳಿಂದ ಸಮರ್ಥಿಸಿದರೇ?',
+    notMarked: 'ಮೌಲ್ಯಮಾಪನ ಆಗಿಲ್ಲ',
+    yes: 'ಹೌದು',
+    no: 'ಇಲ್ಲ',
+    note: 'ಟಿಪ್ಪಣಿ (ಉದಾಹರಣೆಗೆ, ಯಾವ ಧ್ವನಿ ಅಥವಾ ಸೂಚನೆ ಕಲಿಯುವವರಿಗೆ ಗೊಂದಲ ಮಾಡಿತು)',
+    saveMarks: 'ಮೌಲ್ಯಮಾಪನ ಉಳಿಸಿ',
+    saving: 'ಉಳಿಸಲಾಗುತ್ತಿದೆ…',
+    savedMarks: 'ಉಳಿಸಲಾಗಿದೆ.',
+    showEvents: 'ಏನೇನಾಯಿತು ಎಂದು ತೋರಿಸಿ',
+    hideEvents: 'ಏನೇನಾಯಿತು ಎಂಬುದನ್ನು ಮರೆಮಾಡಿ',
+    deleteAttempt: 'ಪ್ರಯತ್ನ ಅಳಿಸಿ',
+    deleteSure: 'ಈ ಪ್ರಯತ್ನವನ್ನು ನಿಜವಾಗಿಯೂ ಅಳಿಸಬೇಕೇ?',
+    nothingLogged: 'ಇನ್ನೂ ಏನೂ ದಾಖಲಾಗಿಲ್ಲ.',
+    studyEnds: 'ಅಧ್ಯಯನ ಮುಗಿದಾಗ',
+    deleteAllHelp: 'ಪ್ರತಿ ಪ್ರಯತ್ನ ಮತ್ತು ಅದರ ಜೊತೆ ದಾಖಲಾದ ಎಲ್ಲವನ್ನೂ ಅಳಿಸಿ. ಇದನ್ನು ಮರಳಿ ಪಡೆಯಲು ಆಗುವುದಿಲ್ಲ.',
+    deleteAllConfirm: 'ನನಗೆ ಬೇಕಾದ್ದನ್ನು ಡೌನ್‌ಲೋಡ್ ಮಾಡಿದ್ದೇನೆ. ಪೈಲಟ್‌ನ ಎಲ್ಲಾ ಮಾಹಿತಿಯನ್ನು ಅಳಿಸಿ.',
+    deleteAll: 'ಪೈಲಟ್‌ನ ಎಲ್ಲಾ ಮಾಹಿತಿ ಅಳಿಸಿ',
+    deletedAll: (n) => `${n} ಪ್ರಯತ್ನಗಳನ್ನು ಅಳಿಸಲಾಗಿದೆ.`,
+
+    events: {
+      info: 'ಗ್ರಾಫ್ ಮಾಹಿತಿ',
+      play: 'ಪ್ಲೇ ಮಾಡಿದರು',
+      pause: 'ನಿಲ್ಲಿಸಿದರು',
+      step: 'ಈ ರೀಡಿಂಗ್‌ಗೆ ಹೋದರು:',
+      mark_start: 'ಭಾಗದ ಆರಂಭ ಗುರುತಿಸಿದರು',
+      mark_end: 'ಭಾಗದ ಅಂತ್ಯ ಗುರುತಿಸಿದರು',
+      replay: 'ಭಾಗವನ್ನು ಮತ್ತೆ ಕೇಳಿದರು',
+      speed: 'ವೇಗ',
+      lang: 'ಭಾಷೆ',
+      voice: 'ಆ್ಯಪ್ ಧ್ವನಿ',
+      contrast: 'ಒಂದೇ ದರದ ರೂಪ',
+      listen: 'ಮಾತಿನಿಂದ ಬರೆಯುವುದು',
+      answer: 'ಉತ್ತರ',
+      question: 'ಸಹಾಯಕನನ್ನು ಕೇಳಿದರು',
+      hint: 'ಸುಳಿವು ಕೇಳಿದರು',
+      tutor: 'ಸಹಾಯಕ',
+      final: 'ಅಂತಿಮ ಉತ್ತರ',
+    },
+    eventDetails: {
+      play: { table: 'ಕೋಷ್ಟಕ' },
+      speed: { slow: 'ನಿಧಾನ', normal: 'ಸಾಮಾನ್ಯ' },
+      lang: { en: 'ಇಂಗ್ಲಿಷ್', hi: 'ಹಿಂದಿ', kn: 'ಕನ್ನಡ' },
+      voice: { on: 'ಆನ್', off: 'ಆಫ್' },
+    },
+    assistantSaid: (level, verdict, reply) =>
+      `ಸಹಾಯಕ (ಬಳಸಿದ ಸುಳಿವುಗಳು ${level}${verdict ? `, AI: ${verdict}` : ''}): ${reply}`,
+    assistantReply: 'ಸಹಾಯಕನ ಉತ್ತರ',
+  },
 }
 
 // ----- Messages that come from the backend or from lib/ in English -----
 
-const AXIS = { x: 'आड़ी अक्ष (x)', y: 'खड़ी अक्ष (y)' }
-const PART = { minimum: 'शुरुआती मान', maximum: 'अंतिम मान', step: 'अंतराल' }
+const AXIS = {
+  hi: { x: 'आड़ी अक्ष (x)', y: 'खड़ी अक्ष (y)' },
+  kn: { x: 'ಅಡ್ಡ ಅಕ್ಷದ (x)', y: 'ಲಂಬ ಅಕ್ಷದ (y)' }, // "of the axis": every message needs that form
+}
+const PART = {
+  hi: { minimum: 'शुरुआती मान', maximum: 'अंतिम मान', step: 'अंतराल' },
+  kn: { minimum: 'ಆರಂಭದ ಮೌಲ್ಯ', maximum: 'ಅಂತ್ಯದ ಮೌಲ್ಯ', step: 'ಅಂತರ' },
+}
 const N = '(-?[\\d.e+-]+)'
 
-// [the English message, its Hindi]. Warnings are stored with the graph in
+// [the English message, its Hindi, its Kannada]. Warnings are stored with the graph in
 // English, so they are translated when shown. teacherWords.test.js reads the
-// backend's source and fails when a message there has no Hindi here.
+// backend's source and fails when a message there is missing here.
 const MESSAGES = [
+  [
+    /^The Kannada voice is not set up\.$/,
+    () => 'कन्नड़ आवाज़ अभी तैयार नहीं की गई है।',
+    () => 'ಕನ್ನಡ ಧ್ವನಿಯನ್ನು ಇನ್ನೂ ಸಿದ್ಧಪಡಿಸಿಲ್ಲ.',
+  ],
   // validation.py
-  [/^The graph has no title\.$/, () => 'ग्राफ़ का शीर्षक नहीं है।'],
-  [/^The (x|y) axis has no unit\.$/, (m) => `${AXIS[m[1]]} की इकाई नहीं है।`],
-  [/^The (x|y) axis has no label\.$/, (m) => `${AXIS[m[1]]} का नाम नहीं है।`],
-  [/^The (x|y) axis tick step must be positive\.$/, (m) => `${AXIS[m[1]]} का अंतराल शून्य से बड़ा होना चाहिए।`],
+  [
+    /^The graph has no title\.$/,
+    () => 'ग्राफ़ का शीर्षक नहीं है।',
+    () => 'ಗ್ರಾಫ್‌ಗೆ ಶೀರ್ಷಿಕೆ ಇಲ್ಲ.',
+  ],
+  [
+    /^The (x|y) axis has no unit\.$/,
+    (m) => `${AXIS.hi[m[1]]} की इकाई नहीं है।`,
+    (m) => `${AXIS.kn[m[1]]} ಏಕಮಾನ ಇಲ್ಲ.`,
+  ],
+  [
+    /^The (x|y) axis has no label\.$/,
+    (m) => `${AXIS.hi[m[1]]} का नाम नहीं है।`,
+    (m) => `${AXIS.kn[m[1]]} ಹೆಸರು ಇಲ್ಲ.`,
+  ],
+  [
+    /^The (x|y) axis tick step must be positive\.$/,
+    (m) => `${AXIS.hi[m[1]]} का अंतराल शून्य से बड़ा होना चाहिए।`,
+    (m) => `${AXIS.kn[m[1]]} ಅಂತರ ಸೊನ್ನೆಗಿಂತ ದೊಡ್ಡದಾಗಿರಬೇಕು.`,
+  ],
   [
     /^The (x|y) axis minimum must be smaller than its maximum\.$/,
-    (m) => `${AXIS[m[1]]} का शुरुआती मान अंतिम मान से छोटा होना चाहिए।`,
+    (m) => `${AXIS.hi[m[1]]} का शुरुआती मान अंतिम मान से छोटा होना चाहिए।`,
+    (m) => `${AXIS.kn[m[1]]} ಆರಂಭದ ಮೌಲ್ಯ ಅಂತ್ಯದ ಮೌಲ್ಯಕ್ಕಿಂತ ಚಿಕ್ಕದಾಗಿರಬೇಕು.`,
   ],
-  [/^The table needs at least two readings\.$/, () => 'तालिका में कम से कम दो रीडिंग होनी चाहिए।'],
+  [
+    /^The table needs at least two readings\.$/,
+    () => 'तालिका में कम से कम दो रीडिंग होनी चाहिए।',
+    () => 'ಕೋಷ್ಟಕದಲ್ಲಿ ಕನಿಷ್ಠ ಎರಡು ರೀಡಿಂಗ್‌ಗಳು ಇರಬೇಕು.',
+  ],
   [
     /^Reading (\d+): x must be larger than the reading before it\.$/,
     (m) => `रीडिंग ${m[1]}: x पिछली रीडिंग से बड़ा होना चाहिए।`,
+    (m) => `ರೀಡಿಂಗ್ ${m[1]}: x ಹಿಂದಿನ ರೀಡಿಂಗ್‌ಗಿಂತ ದೊಡ್ಡದಾಗಿರಬೇಕು.`,
   ],
   [
     new RegExp(`^Reading (\\d+): (x|y) = ${N} is outside the (?:x|y) axis \\(${N} to ${N}\\)\\.$`),
-    (m) => `रीडिंग ${m[1]}: ${m[2]} = ${m[3]} ${AXIS[m[2]]} की सीमा (${m[4]} से ${m[5]}) के बाहर है।`,
+    (m) => `रीडिंग ${m[1]}: ${m[2]} = ${m[3]} ${AXIS.hi[m[2]]} की सीमा (${m[4]} से ${m[5]}) के बाहर है।`,
+    (m) => `ರೀಡಿಂಗ್ ${m[1]}: ${m[2]} = ${m[3]} ${AXIS.kn[m[2]]} ಮಿತಿಯ (${m[4]} ರಿಂದ ${m[5]}) ಹೊರಗಿದೆ.`,
   ],
   [
     new RegExp(`^(x|y) = ${N} is halfway between grid lines ${N} and ${N}\\. Please check it\\.$`),
     (m) => `${m[1]} = ${m[2]} ग्रिड रेखाओं ${m[3]} और ${m[4]} के ठीक बीच में है। कृपया इसे जाँचें।`,
+    (m) => `${m[1]} = ${m[2]} ಗ್ರಿಡ್ ರೇಖೆಗಳಾದ ${m[3]} ಮತ್ತು ${m[4]} ರ ಸರಿಯಾಗಿ ಮಧ್ಯದಲ್ಲಿದೆ. ದಯವಿಟ್ಟು ಇದನ್ನು ಪರಿಶೀಲಿಸಿ.`,
   ],
   [
     new RegExp(`^(x|y) = ${N} is not on a grid line \\(nearest: ${N}\\)\\. Please check it\\.$`),
     (m) => `${m[1]} = ${m[2]} किसी ग्रिड रेखा पर नहीं है (सबसे पास: ${m[3]})। कृपया इसे जाँचें।`,
+    (m) => `${m[1]} = ${m[2]} ಯಾವುದೇ ಗ್ರಿಡ್ ರೇಖೆಯ ಮೇಲೆ ಇಲ್ಲ (ಹತ್ತಿರದ್ದು: ${m[3]}). ದಯವಿಟ್ಟು ಇದನ್ನು ಪರಿಶೀಲಿಸಿ.`,
   ],
   [
     new RegExp(
       `^The photo was tilted by ${N} degrees and was straightened before reading\\. Please check the values carefully\\.$`,
     ),
     (m) => `फ़ोटो ${m[1]} डिग्री तिरछी थी और पढ़ने से पहले सीधी की गई। कृपया मान ध्यान से जाँचें।`,
+    (m) => `ಫೋಟೋ ${m[1]} ಡಿಗ್ರಿ ಓರೆಯಾಗಿತ್ತು, ಓದುವ ಮೊದಲು ಅದನ್ನು ನೇರ ಮಾಡಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಮೌಲ್ಯಗಳನ್ನು ಗಮನವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ.`,
   ],
-  [/^The model was unsure: (.*)$/s, (m) => `AI को पक्का नहीं था: ${m[1]}`],
+  [
+    /^The model was unsure: (.*)$/s,
+    (m) => `AI को पक्का नहीं था: ${m[1]}`,
+    (m) => `AI ಗೆ ಖಚಿತವಿರಲಿಲ್ಲ: ${m[1]}`,
+  ],
 
   // main.py
-  [/^There is no table yet\. Type the readings in first\.$/, () => 'अभी कोई तालिका नहीं है। पहले रीडिंग लिखें।'],
-  [/^Add the question students should answer\.$/, () => 'वह प्रश्न लिखें जिसका उत्तर विद्यार्थियों को देना है।'],
-  [/^No graph with this id\.$/, () => 'यह ग्राफ़ नहीं मिला।'],
-  [/^No lesson with this id\.$/, () => 'यह पाठ नहीं मिला।'],
-  [/^No pilot attempt with this id\.$/, () => 'यह प्रयास नहीं मिला।'],
-  [/^This attempt is already finished\.$/, () => 'यह प्रयास पहले ही पूरा हो चुका है।'],
-  [/^This graph is locked\. Unlock it before changing it\.$/, () => 'यह ग्राफ़ लॉक है। बदलने से पहले इसे अनलॉक करें।'],
-  [/^A graph can have at most (\d+) readings\.$/, (m) => `एक ग्राफ़ में ज़्यादा से ज़्यादा ${m[1]} रीडिंग हो सकती हैं।`],
+  [
+    /^There is no table yet\. Type the readings in first\.$/,
+    () => 'अभी कोई तालिका नहीं है। पहले रीडिंग लिखें।',
+    () => 'ಇನ್ನೂ ಕೋಷ್ಟಕ ಇಲ್ಲ. ಮೊದಲು ರೀಡಿಂಗ್‌ಗಳನ್ನು ಬರೆಯಿರಿ.',
+  ],
+  [
+    /^Add the question students should answer\.$/,
+    () => 'वह प्रश्न लिखें जिसका उत्तर विद्यार्थियों को देना है।',
+    () => 'ವಿದ್ಯಾರ್ಥಿಗಳು ಉತ್ತರಿಸಬೇಕಾದ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ.',
+  ],
+  [
+    /^No graph with this id\.$/,
+    () => 'यह ग्राफ़ नहीं मिला।',
+    () => 'ಈ ಗ್ರಾಫ್ ಸಿಗಲಿಲ್ಲ.',
+  ],
+  [
+    /^No lesson with this id\.$/,
+    () => 'यह पाठ नहीं मिला।',
+    () => 'ಈ ಪಾಠ ಸಿಗಲಿಲ್ಲ.',
+  ],
+  [
+    /^No pilot attempt with this id\.$/,
+    () => 'यह प्रयास नहीं मिला।',
+    () => 'ಈ ಪ್ರಯತ್ನ ಸಿಗಲಿಲ್ಲ.',
+  ],
+  [
+    /^This attempt is already finished\.$/,
+    () => 'यह प्रयास पहले ही पूरा हो चुका है।',
+    () => 'ಈ ಪ್ರಯತ್ನ ಈಗಾಗಲೇ ಮುಗಿದಿದೆ.',
+  ],
+  [
+    /^This graph is locked\. Unlock it before changing it\.$/,
+    () => 'यह ग्राफ़ लॉक है। बदलने से पहले इसे अनलॉक करें।',
+    () => 'ಈ ಗ್ರಾಫ್ ಲಾಕ್ ಆಗಿದೆ. ಬದಲಿಸುವ ಮೊದಲು ಇದನ್ನು ಅನ್‌ಲಾಕ್ ಮಾಡಿ.',
+  ],
+  [
+    /^A graph can have at most (\d+) readings\.$/,
+    (m) => `एक ग्राफ़ में ज़्यादा से ज़्यादा ${m[1]} रीडिंग हो सकती हैं।`,
+    (m) => `ಒಂದು ಗ್ರಾಫ್‌ನಲ್ಲಿ ಗರಿಷ್ಠ ${m[1]} ರೀಡಿಂಗ್‌ಗಳು ಇರಬಹುದು.`,
+  ],
   [
     /^Only a graph that could not be read can be read again\.$/,
     () => 'केवल वही ग्राफ़ फिर से पढ़ा जा सकता है जो पढ़ा नहीं जा सका था।',
+    () => 'ಮೊದಲು ಓದಲು ಆಗದ ಗ್ರಾಫ್ ಅನ್ನು ಮಾತ್ರ ಮತ್ತೆ ಓದಬಹುದು.',
   ],
   [
     /^Only a graph waiting for review can be locked \((.+)\)\.$/,
     () => 'केवल वही ग्राफ़ लॉक किया जा सकता है जिसकी जाँच बाकी है।',
+    () => 'ಪರಿಶೀಲನೆ ಬಾಕಿ ಇರುವ ಗ್ರಾಫ್ ಅನ್ನು ಮಾತ್ರ ಲಾಕ್ ಮಾಡಬಹುದು.',
   ],
   [
     /^Confirm that you compared every reading with the photo\.$/,
     () => 'पुष्टि करें कि आपने हर रीडिंग फ़ोटो से मिला ली है।',
+    () => 'ಪ್ರತಿ ರೀಡಿಂಗ್ ಅನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೀರಿ ಎಂದು ಖಚಿತಪಡಿಸಿ.',
   ],
-  [/^This graph is not locked\.$/, () => 'यह ग्राफ़ लॉक नहीं है।'],
-  [/^This attempt is for another graph\.$/, () => 'यह प्रयास किसी दूसरे ग्राफ़ का है।'],
-  [/^Coaching is off for this attempt\.$/, () => 'इस प्रयास के लिए कोचिंग बंद है।'],
+  [
+    /^This graph is not locked\.$/,
+    () => 'यह ग्राफ़ लॉक नहीं है।',
+    () => 'ಈ ಗ್ರಾಫ್ ಲಾಕ್ ಆಗಿಲ್ಲ.',
+  ],
+  [
+    /^This attempt is for another graph\.$/,
+    () => 'यह प्रयास किसी दूसरे ग्राफ़ का है।',
+    () => 'ಈ ಪ್ರಯತ್ನ ಬೇರೆ ಗ್ರಾಫ್‌ಗೆ ಸೇರಿದೆ.',
+  ],
+  [
+    /^Coaching is off for this attempt\.$/,
+    () => 'इस प्रयास के लिए कोचिंग बंद है।',
+    () => 'ಈ ಪ್ರಯತ್ನಕ್ಕೆ ಮಾರ್ಗದರ್ಶನ ಆಫ್ ಆಗಿದೆ.',
+  ],
   [
     /^The learner has not finished this attempt yet\.$/,
     () => 'शिक्षार्थी ने यह प्रयास अभी पूरा नहीं किया है।',
+    () => 'ಕಲಿಯುವವರು ಈ ಪ್ರಯತ್ನವನ್ನು ಇನ್ನೂ ಮುಗಿಸಿಲ್ಲ.',
   ],
   [
     /^Confirm that you want to delete all pilot data\.$/,
     () => 'पुष्टि करें कि आप पायलट का सारा डेटा हटाना चाहते हैं।',
+    () => 'ಪೈಲಟ್‌ನ ಎಲ್ಲಾ ಮಾಹಿತಿಯನ್ನು ಅಳಿಸಲು ಬಯಸುತ್ತೀರಿ ಎಂದು ಖಚಿತಪಡಿಸಿ.',
   ],
   [
     /^Something unexpected went wrong while reading the graph\. Please try again\.$/,
     () => 'ग्राफ़ पढ़ते समय कुछ गड़बड़ हो गई। कृपया फिर कोशिश करें।',
+    () => 'ಗ್ರಾಫ್ ಓದುವಾಗ ಏನೋ ತಪ್ಪಾಗಿದೆ. ದಯವಿಟ್ಟು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   ],
 
   // images.py
-  [/^The file is empty\.$/, () => 'फ़ाइल खाली है।'],
-  [/^The image is larger than 10 MB\.$/, () => 'चित्र 10 MB से बड़ा है।'],
-  [/^The file is not a readable image\.$/, () => 'यह फ़ाइल चित्र के रूप में नहीं खुल सकी।'],
-  [/^Please upload a JPEG, PNG or WEBP image\.$/, () => 'कृपया JPEG, PNG या WEBP चित्र अपलोड करें।'],
+  [
+    /^The file is empty\.$/,
+    () => 'फ़ाइल खाली है।',
+    () => 'ಫೈಲ್ ಖಾಲಿ ಇದೆ.',
+  ],
+  [
+    /^The image is larger than 10 MB\.$/,
+    () => 'चित्र 10 MB से बड़ा है।',
+    () => 'ಚಿತ್ರ 10 MB ಗಿಂತ ದೊಡ್ಡದಾಗಿದೆ.',
+  ],
+  [
+    /^The file is not a readable image\.$/,
+    () => 'यह फ़ाइल चित्र के रूप में नहीं खुल सकी।',
+    () => 'ಈ ಫೈಲ್ ಅನ್ನು ಚಿತ್ರವಾಗಿ ತೆರೆಯಲು ಆಗಲಿಲ್ಲ.',
+  ],
+  [
+    /^Please upload a JPEG, PNG or WEBP image\.$/,
+    () => 'कृपया JPEG, PNG या WEBP चित्र अपलोड करें।',
+    () => 'ದಯವಿಟ್ಟು JPEG, PNG ಅಥವಾ WEBP ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+  ],
 
   // extractors.py
-  [/^unknown error$/, () => 'अज्ञात गड़बड़ी'],
-  [/^(\S+) returned a table we could not read \((.+)\)\.$/, (m) => `${m[1]} की भेजी तालिका समझ में नहीं आई (${m[2]})।`],
-  [/^(\S+) refused the request \(HTTP (\d+)\): (.*)$/s, (m) => `${m[1]} ने अनुरोध पूरा नहीं किया (HTTP ${m[2]}): ${m[3]}`],
-  [/^(\S+) did not answer within (\d+) seconds\.$/, (m) => `${m[1]} ने ${m[2]} सेकंड में जवाब नहीं दिया।`],
+  [
+    /^unknown error$/,
+    () => 'अज्ञात गड़बड़ी',
+    () => 'ಗೊತ್ತಿಲ್ಲದ ದೋಷ',
+  ],
+  [
+    /^(\S+) returned a table we could not read \((.+)\)\.$/,
+    (m) => `${m[1]} की भेजी तालिका समझ में नहीं आई (${m[2]})।`,
+    (m) => `${m[1]} ಕಳುಹಿಸಿದ ಕೋಷ್ಟಕವನ್ನು ಓದಲು ಆಗಲಿಲ್ಲ (${m[2]}).`,
+  ],
+  [
+    /^(\S+) refused the request \(HTTP (\d+)\): (.*)$/s,
+    (m) => `${m[1]} ने अनुरोध पूरा नहीं किया (HTTP ${m[2]}): ${m[3]}`,
+    (m) => `${m[1]} ವಿನಂತಿಯನ್ನು ನಿರಾಕರಿಸಿತು (HTTP ${m[2]}): ${m[3]}`,
+  ],
+  [
+    /^(\S+) did not answer within (\d+) seconds\.$/,
+    (m) => `${m[1]} ने ${m[2]} सेकंड में जवाब नहीं दिया।`,
+    (m) => `${m[1]} ${m[2]} ಸೆಕೆಂಡ್‌ಗಳಲ್ಲಿ ಉತ್ತರಿಸಲಿಲ್ಲ.`,
+  ],
   [
     /^Could not reach Gemini \((.+)\)\. Check the internet connection\.$/,
     (m) => `Gemini से संपर्क नहीं हो सका (${m[1]})। इंटरनेट कनेक्शन जाँचें।`,
+    (m) => `Gemini ಅನ್ನು ತಲುಪಲು ಆಗಲಿಲ್ಲ (${m[1]}). ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕ ಪರಿಶೀಲಿಸಿ.`,
   ],
 
   // pilot.py
   [
     /^At least 4 of 5 learners name the stop and justify it using two readings \(coaching off\)\.$/,
     () => '5 में से कम से कम 4 शिक्षार्थी रुकने का समय बताएँ और दो रीडिंग से उसे सही ठहराएँ (कोचिंग बंद)।',
+    () => '5 ರಲ್ಲಿ ಕನಿಷ್ಠ 4 ಕಲಿಯುವವರು ನಿಂತ ಸಮಯವನ್ನು ಹೇಳಿ, ಎರಡು ರೀಡಿಂಗ್‌ಗಳಿಂದ ಅದನ್ನು ಸಮರ್ಥಿಸಬೇಕು (ಮಾರ್ಗದರ್ಶನ ಆಫ್).',
   ],
 
   // lib/api.js
-  [/^Cannot reach the backend\. Is it running\?$/, () => 'बैकएंड से संपर्क नहीं हो सका। क्या वह चल रहा है?'],
+  [
+    /^Cannot reach the backend\. Is it running\?$/,
+    () => 'बैकएंड से संपर्क नहीं हो सका। क्या वह चल रहा है?',
+    () => 'ಬ್ಯಾಕೆಂಡ್ ಅನ್ನು ತಲುಪಲು ಆಗಲಿಲ್ಲ. ಅದು ಚಾಲನೆಯಲ್ಲಿದೆಯೇ?',
+  ],
   [
     /^The backend is not running, or it had an error \((\d+)\)\.$/,
     (m) => `बैकएंड नहीं चल रहा है, या उसमें कोई गड़बड़ी हुई (${m[1]})।`,
+    (m) => `ಬ್ಯಾಕೆಂಡ್ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ, ಅಥವಾ ಅದರಲ್ಲಿ ದೋಷ ಆಗಿದೆ (${m[1]}).`,
   ],
-  [/^The backend answered (\d+)\.$/, (m) => `बैकएंड का जवाब: ${m[1]}।`],
+  [
+    /^The backend answered (\d+)\.$/,
+    (m) => `बैकएंड का जवाब: ${m[1]}।`,
+    (m) => `ಬ್ಯಾಕೆಂಡ್ ಉತ್ತರ: ${m[1]}.`,
+  ],
 
   // lib/review.js
   [
     /^The (x|y) axis (minimum|maximum|step) is not a number\.$/,
-    (m) => `${AXIS[m[1]]} का ${PART[m[2]]} संख्या नहीं है।`,
+    (m) => `${AXIS.hi[m[1]]} का ${PART.hi[m[2]]} संख्या नहीं है।`,
+    (m) => `${AXIS.kn[m[1]]} ${PART.kn[m[2]]} ಸಂಖ್ಯೆಯಲ್ಲ.`,
   ],
-  [/^Reading (\d+): (x|y) is not a number\.$/, (m) => `रीडिंग ${m[1]}: ${m[2]} संख्या नहीं है।`],
+  [
+    /^Reading (\d+): (x|y) is not a number\.$/,
+    (m) => `रीडिंग ${m[1]}: ${m[2]} संख्या नहीं है।`,
+    (m) => `ರೀಡಿಂಗ್ ${m[1]}: ${m[2]} ಸಂಖ್ಯೆಯಲ್ಲ.`,
+  ],
 ]
 
-function hindiFor(text) {
-  for (const [pattern, write] of MESSAGES) {
+function translate(text, lang) {
+  for (const [pattern, hi, kn] of MESSAGES) {
     const m = pattern.exec(text)
-    if (m) return write(m)
+    if (m) return lang === 'kn' ? kn(m) : hi(m)
   }
   return null
 }
@@ -490,22 +802,23 @@ function hindiFor(text) {
 // A message in the teacher's language. Several messages may come joined into
 // one text; one we do not know stays in English rather than being hidden.
 export function teacherMessage(text, lang) {
-  if (lang !== 'hi' || !text) return text
+  if (lang === 'en' || !text) return text
   return (
-    hindiFor(text) ??
+    translate(text, lang) ??
     text
       .split(/(?<=\.)\s+/)
-      .map((sentence) => hindiFor(sentence) ?? sentence)
+      .map((sentence) => translate(sentence, lang) ?? sentence)
       .join(' ')
   )
 }
 
-// "20/12/2026, 10:30:08 am" in Hindi; the computer's own style in English.
+// "20/12/2026, 10:30:08 am" in Hindi and Kannada; the computer's own style in English.
 export function teacherDate(iso, lang) {
-  return new Date(iso).toLocaleString(lang === 'hi' ? 'hi-IN' : undefined)
+  return new Date(iso).toLocaleString(lang === 'en' ? undefined : `${lang}-IN`)
 }
 
-// The Hindi title when the teacher has typed one.
+// The title in the teacher's language when one is typed in, else the English one.
 export function graphTitle(record, lang) {
-  return (lang === 'hi' && record.hindi?.title) || record.table?.title || TEACHER[lang].untitled
+  const own = { hi: record.hindi, kn: record.kannada }[lang]
+  return own?.title || record.table?.title || TEACHER[lang].untitled
 }

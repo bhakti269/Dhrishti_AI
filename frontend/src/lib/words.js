@@ -1,11 +1,31 @@
-// Everything the app says or shows, in English and Hindi.
+// Everything the student page says or shows, in English, Hindi and Kannada.
+
+// In the order the L key goes through them. Each name is in its own language.
+export const LANGUAGES = [
+  { code: 'en', name: 'English' },
+  { code: 'hi', name: 'हिन्दी' },
+  { code: 'kn', name: 'ಕನ್ನಡ' },
+]
+
+// UI[lang].keys in the groups the page shows: the group's title and which keys.
+export const KEY_GROUPS = [
+  { title: 'groupListen', from: 0, to: 4 }, // Space ... Home / End
+  { title: 'groupSection', from: 4, to: 6 }, // [ and ], R
+  { title: 'groupSettings', from: 6, to: 10 }, // S, L, V, T
+  { title: 'tutorTitle', from: 10, to: 14 }, // A, M, H, C
+]
+
+export function nextLanguage(lang) {
+  const i = LANGUAGES.findIndex((l) => l.code === lang)
+  return LANGUAGES[(i + 1) % LANGUAGES.length].code
+}
 
 const UNIT_WORDS = {
-  minutes: { en: ['minute', 'minutes'], hi: 'मिनट' },
-  seconds: { en: ['second', 'seconds'], hi: 'सेकंड' },
-  hours: { en: ['hour', 'hours'], hi: 'घंटे' },
-  km: { en: ['kilometre', 'kilometres'], hi: 'किलोमीटर' },
-  m: { en: ['metre', 'metres'], hi: 'मीटर' },
+  minutes: { en: ['minute', 'minutes'], hi: 'मिनट', kn: 'ನಿಮಿಷ' },
+  seconds: { en: ['second', 'seconds'], hi: 'सेकंड', kn: 'ಸೆಕೆಂಡ್' },
+  hours: { en: ['hour', 'hours'], hi: 'घंटे', kn: 'ಗಂಟೆ' },
+  km: { en: ['kilometre', 'kilometres'], hi: 'किलोमीटर', kn: 'ಕಿಲೋಮೀಟರ್' },
+  m: { en: ['metre', 'metres'], hi: 'मीटर', kn: 'ಮೀಟರ್' },
 }
 
 function formatNumber(n) {
@@ -15,14 +35,14 @@ function formatNumber(n) {
 export function unitWord(unit, value, lang) {
   const words = UNIT_WORDS[unit]
   if (!words) return unit
-  if (lang === 'hi') return words.hi
+  if (lang !== 'en') return words[lang]
   return value === 1 ? words.en[0] : words.en[1]
 }
 
 export function unitName(unit, lang) {
   const words = UNIT_WORDS[unit]
   if (!words) return unit
-  return lang === 'hi' ? words.hi : words.en[1]
+  return lang === 'en' ? words.en[1] : words[lang]
 }
 
 // "4 minutes, 2 kilometres"
@@ -46,6 +66,15 @@ export function describeGraph(graph, lang) {
       `${n} रीडिंग हैं। ज़्यादा ${ya.label.hi} का मतलब ऊँचा सुर।`
     )
   }
+  if (lang === 'kn') {
+    // Kannada endings change with the word before them, so names stand alone here.
+    return (
+      `${graph.title.kn}. ` +
+      `ಅಡ್ಡ ಅಕ್ಷ: ${xa.label.kn}, ಏಕಮಾನ ${unitName(xa.unit, 'kn')}, ${xa.min} ರಿಂದ ${xa.max} ವರೆಗೆ. ` +
+      `ಲಂಬ ಅಕ್ಷ: ${ya.label.kn}, ಏಕಮಾನ ${unitName(ya.unit, 'kn')}, ${ya.min} ರಿಂದ ${ya.max} ವರೆಗೆ. ` +
+      `ಒಟ್ಟು ${n} ರೀಡಿಂಗ್ ಇವೆ. ${ya.label.kn} ಹೆಚ್ಚಾದಂತೆ ಸ್ವರ ಎತ್ತರವಾಗುತ್ತದೆ.`
+    )
+  }
   return (
     `${graph.title.en}. ` +
     `Across: ${xa.label.en}, in ${unitName(xa.unit, 'en')}, from ${xa.min} to ${xa.max}. ` +
@@ -58,6 +87,7 @@ export function describeGraph(graph, lang) {
 export function describeTable(graph, lang) {
   const rows = graph.points.map((p) => describePoint(p, graph, lang))
   if (lang === 'hi') return `${graph.x_axis.label.hi} और ${graph.y_axis.label.hi}: ${rows.join('। ')}।`
+  if (lang === 'kn') return `${graph.x_axis.label.kn} ಮತ್ತು ${graph.y_axis.label.kn}: ${rows.join('. ')}.`
   return `${graph.x_axis.label.en} and ${graph.y_axis.label.en.toLowerCase()}: ${rows.join('. ')}.`
 }
 
@@ -76,7 +106,10 @@ export const UI = {
     replay: 'Replay section',
     speedNormal: 'Speed: normal',
     speedSlow: 'Speed: slow',
-    language: 'भाषा: हिन्दी',
+    navLabel: 'Pages',
+    navStudent: 'Student',
+    navTeacher: 'Teacher',
+    language: 'Language',
     voiceOn: 'App voice: on',
     voiceOff: 'App voice: off (screen reader)',
     welcome: 'Press I to hear the graph information, then Space to play.',
@@ -90,7 +123,12 @@ export const UI = {
     slow: 'Slow speed.',
     normal: 'Normal speed.',
     switchedLang: 'English.',
-    noHindiVoice: 'This device has no Hindi voice, so the app speaks English. Text is still shown in Hindi.',
+    // Said when the language has no working voice here; the app then speaks English.
+    noVoice: {
+      hi: 'The Hindi voice is not working here, so the app speaks English. Text is still shown in Hindi.',
+      kn: 'The Kannada voice is not working here, so the app speaks English. Text is still shown in Kannada. On Windows, use Microsoft Edge with the internet for Kannada.',
+    },
+    replyOnScreen: 'The reply is on the screen, but this device cannot speak that language now. Press L to change the language.',
     voiceOnMsg: 'App voice on.',
     voiceOffMsg: 'App voice off. Your screen reader will read the messages.',
     readings: 'readings',
@@ -165,6 +203,8 @@ export const UI = {
     answerSaved: 'Your answer is saved. Well done.',
     pilotSaved: (time) => `Saved. Time: ${time}. Choose the next graph and start again.`,
     pilotFailed: 'Could not reach the school server.',
+    minutesSeconds: (m, s) => `${m} min ${s} s`,
+    seconds: (s) => `${s} s`,
     keys: [
       ['Space', 'Play or pause the whole graph'],
       ['I', 'Hear the graph information'],
@@ -173,7 +213,7 @@ export const UI = {
       ['[ and ]', 'Mark the start and end of a section'],
       ['R', 'Replay the marked section'],
       ['S', 'Normal or slow speed'],
-      ['L', 'English or Hindi'],
+      ['L', 'Next language: English, Hindi, Kannada'],
       ['V', 'App voice on or off (use off with a screen reader)'],
       ['T', 'Table mode: hear the readings as a table, without the sound graph'],
       ['A', 'Go to the answer box (Escape comes back to the graph)'],
@@ -196,7 +236,10 @@ export const UI = {
     replay: 'हिस्सा दोबारा सुनें',
     speedNormal: 'गति: सामान्य',
     speedSlow: 'गति: धीमी',
-    language: 'Language: English',
+    navLabel: 'पेज',
+    navStudent: 'विद्यार्थी',
+    navTeacher: 'शिक्षक',
+    language: 'भाषा',
     voiceOn: 'ऐप की आवाज़: चालू',
     voiceOff: 'ऐप की आवाज़: बंद (स्क्रीन रीडर)',
     welcome: 'ग्राफ़ की जानकारी के लिए I दबाएँ, फिर चलाने के लिए Space दबाएँ।',
@@ -210,7 +253,8 @@ export const UI = {
     slow: 'धीमी गति।',
     normal: 'सामान्य गति।',
     switchedLang: 'हिन्दी।',
-    noHindiVoice: 'इस डिवाइस पर हिन्दी आवाज़ नहीं है, इसलिए ऐप अंग्रेज़ी में बोलेगा।',
+    noVoice: { hi: 'यहाँ हिन्दी आवाज़ काम नहीं कर रही, इसलिए ऐप अंग्रेज़ी में बोलेगा।' },
+    replyOnScreen: 'जवाब स्क्रीन पर है, पर यह डिवाइस अभी यह भाषा नहीं बोल सकता। भाषा बदलने के लिए L दबाइए।',
     voiceOnMsg: 'ऐप की आवाज़ चालू।',
     voiceOffMsg: 'ऐप की आवाज़ बंद। आपका स्क्रीन रीडर संदेश पढ़ेगा।',
     readings: 'रीडिंग',
@@ -285,6 +329,8 @@ export const UI = {
     answerSaved: 'आपका उत्तर सहेज लिया गया। शाबाश।',
     pilotSaved: (time) => `सहेजा गया। समय: ${time}। अगला ग्राफ़ चुनिए और फिर शुरू कीजिए।`,
     pilotFailed: 'स्कूल के सर्वर से संपर्क नहीं हो सका।',
+    minutesSeconds: (m, s) => `${m} मिनट ${s} सेकंड`,
+    seconds: (s) => `${s} सेकंड`,
     keys: [
       ['Space', 'पूरा ग्राफ़ चलाएँ या रोकें'],
       ['I', 'ग्राफ़ की जानकारी सुनें'],
@@ -293,13 +339,142 @@ export const UI = {
       ['[ और ]', 'हिस्से की शुरुआत और अंत चिह्नित करें'],
       ['R', 'चिह्नित हिस्सा दोबारा सुनें'],
       ['S', 'सामान्य या धीमी गति'],
-      ['L', 'अंग्रेज़ी या हिन्दी'],
+      ['L', 'अगली भाषा: अंग्रेज़ी, हिन्दी, कन्नड़'],
       ['V', 'ऐप की आवाज़ चालू या बंद (स्क्रीन रीडर के साथ बंद रखें)'],
       ['T', 'तालिका मोड: ग्राफ़ की आवाज़ के बिना रीडिंग तालिका के रूप में सुनें'],
       ['A', 'उत्तर वाले बॉक्स पर जाएँ (Escape से ग्राफ़ पर वापस)'],
       ['M', 'अपना उत्तर या सवाल बोलिए (रोकने के लिए फिर दबाएँ)'],
       ['H', 'असिस्टेंट से संकेत माँगें'],
       ['C', 'तुलना के लिए एक-सी दर वाला रूप सुनें, जब असिस्टेंट सुझाए'],
+    ],
+  },
+  // Written by Claude; a Kannada reader should check it before students use it.
+  kn: {
+    tagline: 'ಗ್ರಾಫ್ ಕೇಳಿ. ಏನಾಯಿತು ಎಂದು ವಿವರಿಸಿ.',
+    graph: 'ಗ್ರಾಫ್',
+    question: 'ಪ್ರಶ್ನೆ',
+    info: 'ಗ್ರಾಫ್ ಮಾಹಿತಿ',
+    play: 'ಪ್ಲೇ ಮಾಡಿ',
+    pause: 'ನಿಲ್ಲಿಸಿ',
+    prev: 'ಹಿಂದಿನ ರೀಡಿಂಗ್',
+    next: 'ಮುಂದಿನ ರೀಡಿಂಗ್',
+    markStart: 'ಆರಂಭ ಗುರುತಿಸಿ',
+    markEnd: 'ಅಂತ್ಯ ಗುರುತಿಸಿ',
+    replay: 'ಭಾಗವನ್ನು ಮತ್ತೆ ಕೇಳಿ',
+    speedNormal: 'ವೇಗ: ಸಾಮಾನ್ಯ',
+    speedSlow: 'ವೇಗ: ನಿಧಾನ',
+    navLabel: 'ಪುಟಗಳು',
+    navStudent: 'ವಿದ್ಯಾರ್ಥಿ',
+    navTeacher: 'ಶಿಕ್ಷಕರು',
+    language: 'ಭಾಷೆ',
+    voiceOn: 'ಆ್ಯಪ್ ಧ್ವನಿ: ಆನ್',
+    voiceOff: 'ಆ್ಯಪ್ ಧ್ವನಿ: ಆಫ್ (ಸ್ಕ್ರೀನ್ ರೀಡರ್)',
+    welcome: 'ಗ್ರಾಫ್ ಮಾಹಿತಿ ಕೇಳಲು I ಒತ್ತಿ, ನಂತರ ಪ್ಲೇ ಮಾಡಲು Space ಒತ್ತಿ.',
+    playing: 'ಪ್ಲೇ ಆಗುತ್ತಿದೆ.',
+    paused: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ.',
+    end: 'ಗ್ರಾಫ್ ಮುಗಿಯಿತು.',
+    sectionDone: 'ಭಾಗ ಮುಗಿಯಿತು.',
+    sectionStart: 'ಭಾಗದ ಆರಂಭ',
+    sectionEnd: 'ಭಾಗದ ಅಂತ್ಯ',
+    needSection: 'ಮೊದಲು [ ಕೀಯಿಂದ ಆರಂಭವನ್ನು, ನಂತರ ] ಕೀಯಿಂದ ಅಂತ್ಯವನ್ನು ಗುರುತಿಸಿ.',
+    slow: 'ನಿಧಾನ ವೇಗ.',
+    normal: 'ಸಾಮಾನ್ಯ ವೇಗ.',
+    switchedLang: 'ಕನ್ನಡ.',
+    noVoice: {
+      kn: 'ಇಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಕೆಲಸ ಮಾಡುತ್ತಿಲ್ಲ, ಆದ್ದರಿಂದ ಆ್ಯಪ್ ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿ ಮಾತನಾಡುತ್ತದೆ. ವಿಂಡೋಸ್‌ನಲ್ಲಿ ಕನ್ನಡಕ್ಕೆ Microsoft Edge ಮತ್ತು ಇಂಟರ್ನೆಟ್ ಬಳಸಿ.',
+    },
+    replyOnScreen: 'ಉತ್ತರ ಪರದೆಯ ಮೇಲಿದೆ, ಆದರೆ ಈ ಸಾಧನ ಈಗ ಆ ಭಾಷೆಯನ್ನು ಮಾತನಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ಭಾಷೆ ಬದಲಿಸಲು L ಒತ್ತಿ.',
+    voiceOnMsg: 'ಆ್ಯಪ್ ಧ್ವನಿ ಆನ್ ಆಗಿದೆ.',
+    voiceOffMsg: 'ಆ್ಯಪ್ ಧ್ವನಿ ಆಫ್ ಆಗಿದೆ. ನಿಮ್ಮ ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಸಂದೇಶಗಳನ್ನು ಓದುತ್ತದೆ.',
+    readings: 'ರೀಡಿಂಗ್‌ಗಳು',
+    samplesOnly: 'ಎರಡು ಮಾದರಿ ಗ್ರಾಫ್‌ಗಳನ್ನು ತೋರಿಸಲಾಗುತ್ತಿದೆ. ಶಾಲೆಯ ಸರ್ವರ್ ಚಾಲನೆಯಲ್ಲಿದ್ದಾಗ ನಿಮ್ಮ ಶಿಕ್ಷಕರ ಗ್ರಾಫ್‌ಗಳೂ ಕಾಣುತ್ತವೆ.',
+    keysTitle: 'ಕೀಬೋರ್ಡ್ ನಿಯಂತ್ರಣಗಳು',
+    groupListen: 'ಕೇಳಿ',
+    groupSection: 'ಭಾಗ',
+    groupSettings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
+    playerLabel:
+      'ಗ್ರಾಫ್ ಪ್ಲೇಯರ್. Space ಪ್ಲೇ ಮಾಡುತ್ತದೆ ಅಥವಾ ನಿಲ್ಲಿಸುತ್ತದೆ. ಎಡ ಮತ್ತು ಬಲ ಬಾಣದ ಕೀಗಳು ರೀಡಿಂಗ್ ಬದಲಿಸುತ್ತವೆ. I ಗ್ರಾಫ್ ಮಾಹಿತಿ ಕೊಡುತ್ತದೆ. A ಉತ್ತರದ ಬಾಕ್ಸ್‌ಗೆ ಹೋಗುತ್ತದೆ.',
+    graphPicture: 'ಕಡಿಮೆ ದೃಷ್ಟಿ ಇರುವವರಿಗಾಗಿ ಗ್ರಾಫ್‌ನ ಚಿತ್ರ',
+    tutorTitle: 'AI ಧ್ವನಿ ಸಹಾಯಕ',
+    tutorIntro: 'ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಹೇಳಿ ಅಥವಾ ಬರೆಯಿರಿ, ನಾನು ಒಂದೊಂದೇ ಸುಳಿವು ಕೊಡುತ್ತೇನೆ. ಒಂದು ರೀಡಿಂಗ್ ಕೇಳಬಹುದು, ಅಥವಾ ಯಾವ ಕೀ ಏನು ಮಾಡುತ್ತದೆ ಎಂದೂ ಕೇಳಬಹುದು. ಪ್ರಶ್ನೆಯ ಉತ್ತರವನ್ನು ನಾನು ಹೇಳುವುದಿಲ್ಲ.',
+    askLabel: 'ನಿಮ್ಮ ಉತ್ತರ ಅಥವಾ ಪ್ರಶ್ನೆ',
+    answerLabel: 'ನಿಮ್ಮ ಉತ್ತರ',
+    send: 'ಕಳುಹಿಸಿ',
+    speakAnswer: 'ಮಾತನಾಡಿ',
+    stopListening: 'ಕೇಳುವುದನ್ನು ನಿಲ್ಲಿಸಿ',
+    listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ. ಈಗ ಮಾತನಾಡಿ. (ಮೊದಲ ಬಾರಿ ಬ್ರೌಸರ್ ವಿಳಾಸ ಪಟ್ಟಿಯ ಬಳಿ ಮೈಕ್ರೊಫೋನ್ ಅನುಮತಿ ಕೇಳುತ್ತದೆ: Allow ಆಯ್ಕೆ ಮಾಡಿ.)',
+    youSaid: (text) => `ನೀವು ಹೇಳಿದ್ದು: ${text}. ಕಳುಹಿಸಲು Enter ಒತ್ತಿ, ಅಥವಾ ಮೊದಲು ಅದನ್ನು ಸರಿಪಡಿಸಿ.`,
+    hint: 'ಸುಳಿವು ಕೊಡಿ',
+    contrast: 'ಒಂದೇ ದರದ ರೂಪವನ್ನು ಕೇಳಿ',
+    contrastIntro: 'ಒಂದೇ ದರದ ರೂಪ: ಅದೇ ಆರಂಭ ಮತ್ತು ಅದೇ ಅಂತ್ಯ, ಆದರೆ ಇಡೀ ಸಮಯ ಒಂದೇ ದರದಲ್ಲಿ ಬದಲಾಗುತ್ತದೆ. ಇದನ್ನು ನಿಜವಾದ ಗ್ರಾಫ್ ಜೊತೆ ಹೋಲಿಸಿ.',
+    contrastDone: 'ಒಂದೇ ದರದ ರೂಪ ಮುಗಿಯಿತು. ನಿಜವಾದ ಗ್ರಾಫ್ ಮತ್ತೆ ಕೇಳಲು Space ಒತ್ತಿ.',
+    thinking: 'ಸಹಾಯಕ ಯೋಚಿಸುತ್ತಿದೆ.',
+    you: 'ನೀವು',
+    tutor: 'ಸಹಾಯಕ',
+    correct: 'ಸರಿ!',
+    hintLevel: (n) => `ಬಳಸಿದ ಸುಳಿವುಗಳು: 4 ರಲ್ಲಿ ${n}`,
+    emptyAnswer: 'ಮೊದಲು ಉತ್ತರ ಅಥವಾ ಪ್ರಶ್ನೆಯನ್ನು ಬರೆಯಿರಿ ಅಥವಾ ಹೇಳಿ, ಇಲ್ಲವೇ ಸುಳಿವು ಕೇಳಿ.',
+    tutorDown: 'ಸಹಾಯಕಕ್ಕೆ ಶಾಲೆಯ ಸರ್ವರ್ ಬೇಕು, ಅದು ಈಗ ಚಾಲನೆಯಲ್ಲಿಲ್ಲ. ಗ್ರಾಫ್‌ನ ಧ್ವನಿ ಆದರೂ ಕೆಲಸ ಮಾಡುತ್ತದೆ.',
+    micBlocked: 'ಮೈಕ್ರೊಫೋನ್‌ಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮತಿ ಕೊಡಿ (ವಿಳಾಸ ಪಟ್ಟಿಯ ಎಡಭಾಗದ ಚಿಹ್ನೆ), ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ. ಮಾತಿನಿಂದ ಬರೆಯುವುದು Chrome ಅಥವಾ Edge ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ.',
+    noMic: 'ಮೈಕ್ರೊಫೋನ್ ಸಿಗಲಿಲ್ಲ. ಒಂದನ್ನು ಜೋಡಿಸಿ, ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    listenNetwork: 'ಮಾತಿನಿಂದ ಬರೆಯುವ ಸೇವೆಯನ್ನು ತಲುಪಲು ಆಗಲಿಲ್ಲ. ಇದಕ್ಕೆ ಇಂಟರ್ನೆಟ್ ಮತ್ತು Chrome ಅಥವಾ Edge ಬೇಕು. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    listenLanguage: 'ಈ ಬ್ರೌಸರ್ ಈ ಭಾಷೆಯಲ್ಲಿ ಮಾತಿನಿಂದ ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    noSpeech: 'ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    listenFailed: 'ಮಾತಿನಿಂದ ಬರೆಯುವುದು ಕೆಲಸ ಮಾಡಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    noListen: 'ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಮಾತಿನಿಂದ ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
+    privacyGemini: 'ಮುಂದಿನ ಸುಳಿವನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ನೀವು ಹೇಳಿದ್ದು ಅಥವಾ ಬರೆದದ್ದು (ನಿಮ್ಮ ಹೆಸರು ಎಂದಿಗೂ ಇಲ್ಲ) ಪಠ್ಯವಾಗಿ Google Gemini ಗೆ ಹೋಗುತ್ತದೆ.',
+    privacyOffline: 'ಸಹಾಯಕ ಸಿದ್ಧ ಸುಳಿವುಗಳನ್ನು ಬಳಸುತ್ತಿದೆ. ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಯಾವುದೇ AI ಸೇವೆಗೆ ಕಳುಹಿಸುವುದಿಲ್ಲ.',
+    privacyVoice: 'ಮಾತಿನಿಂದ ಬರೆಯುವಾಗ ಬ್ರೌಸರ್‌ನ ಸೇವೆ ನಿಮ್ಮ ಧ್ವನಿಯನ್ನು Google ಅಥವಾ Microsoft ಗೆ ಕಳುಹಿಸಬಹುದು. ನೀವು ಯಾವಾಗಲೂ ಬರೆದು ಉತ್ತರಿಸಬಹುದು.',
+    privacyPilot: 'ಅಧ್ಯಯನಕ್ಕಾಗಿ ನಿಮ್ಮ ಉತ್ತರಗಳು ಮತ್ತು ನೀವು ಒತ್ತುವ ಕೀಗಳನ್ನು ಶಾಲೆಯ ಕಂಪ್ಯೂಟರ್‌ನಲ್ಲಿ ನಿಮ್ಮ ಕೋಡ್ ಜೊತೆ ಉಳಿಸಲಾಗುತ್ತದೆ, ಹೆಸರಿನ ಜೊತೆ ಎಂದಿಗೂ ಇಲ್ಲ.',
+    tableOn: 'ಕೋಷ್ಟಕ ಮೋಡ್: ಆನ್',
+    tableOff: 'ಕೋಷ್ಟಕ ಮೋಡ್: ಆಫ್',
+    readAll: 'ಕೋಷ್ಟಕ ಓದಿ',
+    tableOnMsg: 'ಕೋಷ್ಟಕ ಮೋಡ್. ಬಾಣದ ಕೀಗಳು ಪ್ರತಿ ರೀಡಿಂಗ್ ಓದುತ್ತವೆ. Space ಇಡೀ ಕೋಷ್ಟಕವನ್ನು ಓದುತ್ತದೆ.',
+    tableOffMsg: 'ಧ್ವನಿ ಮೋಡ್. Space ಗ್ರಾಫ್ ಪ್ಲೇ ಮಾಡುತ್ತದೆ.',
+    notInTable: 'ಕೋಷ್ಟಕ ಮೋಡ್‌ನಲ್ಲಿ ಗ್ರಾಫ್‌ನ ಧ್ವನಿ ಆಫ್ ಆಗಿರುತ್ತದೆ.',
+    modeFixed: 'ಪೈಲಟ್ ಪ್ರಶ್ನೆಯ ಸಮಯದಲ್ಲಿ ಮೋಡ್ ಬದಲಾಗುವುದಿಲ್ಲ.',
+    pilotTitle: 'ಪೈಲಟ್ ಅವಧಿ (ಶಿಕ್ಷಕರು ಅಥವಾ ಸಹಾಯಕರಿಗಾಗಿ)',
+    learnerCode: 'ಕಲಿಯುವವರ ಕೋಡ್',
+    learnerHint: 'L3 ರಂತಹ ಕೋಡ್. ಹೆಸರು ಎಂದಿಗೂ ಬೇಡ.',
+    codeProblems: {
+      empty: 'ಮೊದಲು ಕಲಿಯುವವರ ಕೋಡ್ ಬರೆಯಿರಿ.',
+      chars: 'ಇಂಗ್ಲಿಷ್ ಅಕ್ಷರ, ಅಂಕಿ, ಸ್ಪೇಸ್ ಮತ್ತು ಡ್ಯಾಶ್ ಮಾತ್ರ ಬಳಸಿ (ಗರಿಷ್ಠ 20).',
+      noNumber: 'L3 ರಂತೆ ಅಂಕಿ ಇರುವ ಕೋಡ್ ಬರೆಯಿರಿ. ಹೆಸರು ಎಂದಿಗೂ ಬೇಡ.',
+    },
+    conditionLabel: 'ವಿಧಾನ',
+    condDrishti: 'ದೃಷ್ಟಿ AI (ಗ್ರಾಫ್‌ನ ಧ್ವನಿ ಮತ್ತು AI ಸಹಾಯಕ)',
+    condTable: 'ಓದಿ ಹೇಳುವ ಕೋಷ್ಟಕ (ಗ್ರಾಫ್‌ನ ಧ್ವನಿ ಇಲ್ಲ, AI ಸಹಾಯಕ ಇಲ್ಲ)',
+    condShort: { drishti: 'ದೃಷ್ಟಿ AI', table: 'ಓದಿ ಹೇಳುವ ಕೋಷ್ಟಕ' },
+    coachingLabel: 'ಮಾರ್ಗದರ್ಶನ ಆನ್ (ಅಂತಿಮ ಕಾರ್ಯಕ್ಕೆ ಟಿಕ್ ತೆಗೆಯಿರಿ)',
+    coachingShort: (on) => (on ? 'ಮಾರ್ಗದರ್ಶನ ಆನ್' : 'ಮಾರ್ಗದರ್ಶನ ಆಫ್'),
+    startPilot: 'ಈ ಪ್ರಶ್ನೆಯ ಸಮಯ ಎಣಿಕೆ ಆರಂಭಿಸಿ',
+    pilotOn: 'ಪೈಲಟ್ ಅವಧಿ',
+    timing: 'ಸಮಯ ಓಡುತ್ತಿದೆ. ಪ್ರಶ್ನೆ ಮುಗಿಯುವವರೆಗೆ ಗ್ರಾಫ್ ಬದಲಾಗುವುದಿಲ್ಲ.',
+    finish: 'ಪ್ರಶ್ನೆ ಮುಗಿಸಿ',
+    saveFinal: 'ಅಂತಿಮ ಉತ್ತರ ಉಳಿಸಿ',
+    coachingOffIntro: 'ಈ ಪ್ರಶ್ನೆಗೆ ಮಾರ್ಗದರ್ಶನ ಇಲ್ಲ. ನಿಮ್ಮ ಅಂತಿಮ ಉತ್ತರವನ್ನು ಹೇಳಿ ಅಥವಾ ಬರೆಯಿರಿ, ನಂತರ ಉಳಿಸಿ.',
+    noCoaching: 'ಈ ಪ್ರಶ್ನೆಗೆ ಮಾರ್ಗದರ್ಶನ ಇಲ್ಲ.',
+    emptyFinal: 'ಮೊದಲು ನಿಮ್ಮ ಅಂತಿಮ ಉತ್ತರವನ್ನು ಹೇಳಿ ಅಥವಾ ಬರೆಯಿರಿ.',
+    answerSaved: 'ನಿಮ್ಮ ಉತ್ತರ ಉಳಿಸಲಾಗಿದೆ. ಚೆನ್ನಾಗಿ ಮಾಡಿದಿರಿ.',
+    pilotSaved: (time) => `ಉಳಿಸಲಾಗಿದೆ. ಸಮಯ: ${time}. ಮುಂದಿನ ಗ್ರಾಫ್ ಆಯ್ಕೆ ಮಾಡಿ ಮತ್ತೆ ಆರಂಭಿಸಿ.`,
+    pilotFailed: 'ಶಾಲೆಯ ಸರ್ವರ್ ಅನ್ನು ತಲುಪಲು ಆಗಲಿಲ್ಲ.',
+    minutesSeconds: (m, s) => `${m} ನಿಮಿಷ ${s} ಸೆಕೆಂಡ್`,
+    seconds: (s) => `${s} ಸೆಕೆಂಡ್`,
+    keys: [
+      ['Space', 'ಇಡೀ ಗ್ರಾಫ್ ಪ್ಲೇ ಮಾಡಿ ಅಥವಾ ನಿಲ್ಲಿಸಿ'],
+      ['I', 'ಗ್ರಾಫ್ ಮಾಹಿತಿ ಕೇಳಿ'],
+      ['← →', 'ಹಿಂದಿನ ಅಥವಾ ಮುಂದಿನ ರೀಡಿಂಗ್'],
+      ['Home / End', 'ಮೊದಲ ಅಥವಾ ಕೊನೆಯ ರೀಡಿಂಗ್'],
+      ['[ ಮತ್ತು ]', 'ಭಾಗದ ಆರಂಭ ಮತ್ತು ಅಂತ್ಯ ಗುರುತಿಸಿ'],
+      ['R', 'ಗುರುತಿಸಿದ ಭಾಗವನ್ನು ಮತ್ತೆ ಕೇಳಿ'],
+      ['S', 'ಸಾಮಾನ್ಯ ಅಥವಾ ನಿಧಾನ ವೇಗ'],
+      ['L', 'ಮುಂದಿನ ಭಾಷೆ: ಇಂಗ್ಲಿಷ್, ಹಿಂದಿ, ಕನ್ನಡ'],
+      ['V', 'ಆ್ಯಪ್ ಧ್ವನಿ ಆನ್ ಅಥವಾ ಆಫ್ (ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಜೊತೆ ಆಫ್ ಇಡಿ)'],
+      ['T', 'ಕೋಷ್ಟಕ ಮೋಡ್: ಗ್ರಾಫ್‌ನ ಧ್ವನಿ ಇಲ್ಲದೆ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಕೋಷ್ಟಕವಾಗಿ ಕೇಳಿ'],
+      ['A', 'ಉತ್ತರದ ಬಾಕ್ಸ್‌ಗೆ ಹೋಗಿ (Escape ಒತ್ತಿದರೆ ಗ್ರಾಫ್‌ಗೆ ಮರಳುತ್ತೀರಿ)'],
+      ['M', 'ನಿಮ್ಮ ಉತ್ತರ ಅಥವಾ ಪ್ರಶ್ನೆಯನ್ನು ಹೇಳಿ (ನಿಲ್ಲಿಸಲು ಮತ್ತೆ ಒತ್ತಿ)'],
+      ['H', 'ಸಹಾಯಕನಿಂದ ಸುಳಿವು ಕೇಳಿ'],
+      ['C', 'ಸಹಾಯಕ ಸೂಚಿಸಿದಾಗ, ಹೋಲಿಸಲು ಒಂದೇ ದರದ ರೂಪವನ್ನು ಕೇಳಿ'],
     ],
   },
 }

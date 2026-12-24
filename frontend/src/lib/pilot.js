@@ -1,6 +1,7 @@
 // Pilot study helpers, shared by the student page and the teacher's results.
 
 import { TEACHER } from './teacherWords.js'
+import { UI } from './words.js'
 
 // The same rule as the backend: a code with a number ("L3"), never a name.
 export function learnerCodeProblem(code) {
@@ -57,7 +58,7 @@ export function formatSeconds(s, lang = 'en') {
   if (s === null || s === undefined) return '—'
   const whole = Math.round(s)
   const m = Math.floor(whole / 60)
-  return m > 0 ? TEACHER[lang].minutesSeconds(m, whole % 60) : TEACHER[lang].seconds(whole)
+  return m > 0 ? UI[lang].minutesSeconds(m, whole % 60) : UI[lang].seconds(whole)
 }
 
 export function describeEvent(e, lang = 'en') {

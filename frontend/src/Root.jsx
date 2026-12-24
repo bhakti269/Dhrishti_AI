@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
 import TeacherPage from './components/TeacherPage.jsx'
-import { TEACHER } from './lib/teacherWords.js'
+import { LANGUAGES, UI } from './lib/words.js'
 import './Teacher.css'
 
 // Two pages, chosen by the address:
@@ -18,10 +18,17 @@ export default function Root() {
   const [route, setRoute] = useState(readHash)
   // One language for both pages, so it stays the same when you switch page.
   const [lang, setLang] = useState('en')
-  const t = TEACHER[lang]
+  // While the student page is open it changes the language itself, because it
+  // also says the new language aloud (and logs it in a pilot session).
+  const studentChange = useRef(null)
+  const changeLang = (next) => (studentChange.current ?? setLang)(next)
+  const t = UI[lang]
 
   useEffect(() => {
-    const update = () => setRoute(readHash())
+    const update = () => {
+      setRoute(readHash())
+      window.scrollTo(0, 0)
+    }
     window.addEventListener('hashchange', update)
     return () => window.removeEventListener('hashchange', update)
   }, [])
@@ -33,7 +40,7 @@ export default function Root() {
   return (
     <>
       <header className="topbar">
-        <div className={route.page === 'teacher' ? 'topbar-inner teacher-width' : 'topbar-inner'}>
+        <div className="topbar-inner">
           <a className="brand" href="#/">
             <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
               <path d="M3 16h4l3-7 4 14 4-18 4 15 3-4h4" />
@@ -48,12 +55,24 @@ export default function Root() {
               {t.navTeacher}
             </a>
           </nav>
+          <label className="field language">
+            <span>
+              {t.language} {route.page === 'student' && <kbd>L</kbd>}
+            </span>
+            <select value={lang} onChange={(e) => changeLang(e.target.value)}>
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code} lang={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </header>
       {route.page === 'teacher' ? (
-        <TeacherPage key={route.id ?? 'list'} id={route.id} lang={lang} setLang={setLang} />
+        <TeacherPage key={route.id ?? 'list'} id={route.id} lang={lang} />
       ) : (
-        <App lang={lang} setLang={setLang} />
+        <App lang={lang} setLang={setLang} studentChange={studentChange} />
       )}
     </>
   )

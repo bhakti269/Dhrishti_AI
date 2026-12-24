@@ -25,11 +25,13 @@ async function request(path, options = {}) {
     throw new Error(detail)
   }
   if (options.raw || response.status === 204) return null
+  if (options.sound) return response.blob()
   return response.json()
 }
 
-function sendJson(method, path, body) {
+function sendJson(method, path, body, options = {}) {
   return request(path, {
+    ...options,
     method,
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -58,6 +60,9 @@ export const api = {
 // student is sent: only the lesson id, the answer text and the conversation.
 api.tutorTurn = ({ lessonId, lang, answer, history, level, attemptId = null }) =>
   sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, history, level, attempt_id: attemptId })
+
+// A text spoken by the backend's own voice, for languages the browser cannot speak.
+api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })
 
 // Pilot study. A learner is a code like "L3", never a name.
 api.startAttempt = ({ learner, lessonId, condition, coaching, lang }) =>
