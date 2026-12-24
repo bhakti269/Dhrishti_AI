@@ -1,5 +1,4 @@
-import re
-from pathlib import Path
+import json
 
 from app.analysis import (
     allowed_numbers,
@@ -10,7 +9,7 @@ from app.analysis import (
     numbers_in,
     segments,
 )
-from app.samples import SAMPLE_LESSONS
+from app.samples import CATALOG_PATH, SAMPLE_LESSONS
 from app.schemas import Point
 
 BUS_A = SAMPLE_LESSONS["bus-a"]
@@ -63,14 +62,10 @@ def test_foreign_numbers_catch_invented_values():
 
 
 def test_samples_match_the_frontend():
-    # The same two tables live in frontend/src/data/graphs.js for offline use.
-    js = (Path(__file__).resolve().parents[2] / "frontend" / "src" / "data" / "graphs.js").read_text(encoding="utf-8")
-    for lesson_id, lesson in SAMPLE_LESSONS.items():
-        block = js[js.index(f"id: '{lesson_id}'") :]
-        block = block[: block.index("status:")]
-        js_points = [(float(x), float(y)) for x, y in re.findall(r"\{ x: ([\d.]+), y: ([\d.]+) \}", block)]
-        assert js_points == [(p.x, p.y) for p in lesson.points]
-        assert lesson.question.en in block and lesson.title.hi in block
+    # Frontend imports the same JSON, so there is no duplicate table to drift.
+    assert [lesson.model_dump() for lesson in SAMPLE_LESSONS.values()] == json.loads(
+        CATALOG_PATH.read_text(encoding="utf-8")
+    )
 
 
 def test_steady_version_counts_as_steady():

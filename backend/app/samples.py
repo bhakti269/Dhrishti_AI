@@ -1,53 +1,22 @@
-"""The two built-in sample lessons, so the tutor works with them too.
+"""The shared Class 9 Motion lesson library, also shipped with the frontend.
 
-They are the same tables as frontend/src/data/graphs.js (a test checks the
-readings match). Being typed in by hand and checked, they count as locked.
+The checked-in tables are reference-checked and immutable at runtime.
+Teacher-uploaded lessons continue through the separate review/lock process.
 """
 
-from .schemas import Lesson, LessonAxis, Point, Words
+import json
+from pathlib import Path
+
+from .schemas import Lesson
+
+CATALOG_PATH = Path(__file__).resolve().parents[2] / "shared" / "motion-lessons.json"
+
+def load_library() -> dict[str, Lesson]:
+    lessons = [Lesson.model_validate(row) for row in json.loads(CATALOG_PATH.read_text(encoding="utf-8"))]
+    catalog = {lesson.id: lesson for lesson in lessons}
+    if len(catalog) != len(lessons) or any(lesson.status != "LOCKED" for lesson in lessons):
+        raise ValueError("The Motion library must contain unique, locked lessons.")
+    return catalog
 
 
-def _axes() -> tuple[LessonAxis, LessonAxis]:
-    x = LessonAxis(label=Words(en="Time", hi="समय", kn="ಸಮಯ"), unit="minutes", min=0, max=10, tick_step=1)
-    y = LessonAxis(label=Words(en="Distance", hi="दूरी", kn="ದೂರ"), unit="km", min=0, max=4, tick_step=1)
-    return x, y
-
-
-def _lesson(lesson_id: str, title: Words, question: Words, points: list[tuple[float, float]]) -> Lesson:
-    x, y = _axes()
-    return Lesson(
-        id=lesson_id,
-        title=title,
-        question=question,
-        x_axis=x,
-        y_axis=y,
-        points=[Point(x=a, y=b) for a, b in points],
-        status="LOCKED",
-    )
-
-
-SAMPLE_LESSONS = {
-    lesson.id: lesson
-    for lesson in (
-        _lesson(
-            "bus-a",
-            Words(en="Distance-time graph of bus A", hi="बस A का दूरी-समय ग्राफ़", kn="ಬಸ್ A ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್"),
-            Words(
-                en="When did bus A stop, and how do you know?",
-                hi="बस A कब रुकी, और आपको कैसे पता चला?",
-                kn="ಬಸ್ A ಯಾವಾಗ ನಿಂತಿತು, ಮತ್ತು ಅದು ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?",
-            ),
-            [(0, 0), (2, 1), (4, 2), (7, 2), (9, 3)],
-        ),
-        _lesson(
-            "bus-b",
-            Words(en="Distance-time graph of bus B", hi="बस B का दूरी-समय ग्राफ़", kn="ಬಸ್ B ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್"),
-            Words(
-                en="How did bus B move? Explain using two readings.",
-                hi="बस B कैसे चली? दो रीडिंग से समझाइए।",
-                kn="ಬಸ್ B ಹೇಗೆ ಚಲಿಸಿತು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ.",
-            ),
-            [(0, 0), (2, 1), (4, 2), (6, 3), (8, 4)],
-        ),
-    )
-}
+SAMPLE_LESSONS = load_library()

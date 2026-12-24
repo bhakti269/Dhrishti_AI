@@ -38,9 +38,11 @@ The 5 photos go into `backend/my-photos` with their true values in `answers.json
 and [`scripts/try_folder.py`](../backend/scripts/try_folder.py) scores every reading.
 
 ### Source 3: Hand-checked tables
-[`frontend/src/data/graphs.js`](../frontend/src/data/graphs.js) holds two bus graphs typed in by hand,
-in the same table format a teacher locks. The backend has the same two (`app/samples.py`, a test
-checks they match) so the tutor works with them too.
+[`shared/motion-lessons.json`](../shared/motion-lessons.json) holds ten distance–time lessons:
+three NCERT table-based replots and seven original Drishti practice examples. The frontend and
+backend read the same file, and tests check the six dataset-backed tables against their reference
+coordinates and stops. See the [lesson library teacher guide](motion-lesson-library.md) for provenance
+and marking evidence. These are reference-checked tables, not a claim of human educator validation.
 
 ### Source 6: PlotQA line plots (a public test set)
 [PlotQA](https://github.com/NiteshMethani/PlotQA) (Methani et al., WACV 2020) is a public dataset of

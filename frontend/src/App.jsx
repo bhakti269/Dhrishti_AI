@@ -17,10 +17,11 @@ const SECONDS_PER_STEP = { normal: 1, slow: 2 }
 const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
 const HISTORY_SENT = 8 // the backend accepts at most 12 turns
+const MOTION_IDS = new Set(SAMPLES.map((g) => g.id))
 
 export default function App({ lang, setLang, studentChange }) {
   const [engine] = useState(() => new AudioEngine())
-  // Locked graphs from the teacher come first; the built-in samples always work offline.
+  // The built-in Motion library always works offline. Teacher graphs are separate.
   const [graphs, setGraphs] = useState(SAMPLES)
   const [samplesOnly, setSamplesOnly] = useState(false)
   const [graphId, setGraphId] = useState(SAMPLES[0].id)
@@ -54,6 +55,7 @@ export default function App({ lang, setLang, studentChange }) {
   const eventLog = useRef(null)
 
   const graph = graphs.find((g) => g.id === graphId) ?? graphs[0]
+  const teacherGraphs = graphs.filter((g) => !MOTION_IDS.has(g.id))
   const notes = useMemo(() => withFrequencies(graph.points), [graph])
   const t = UI[lang]
   const last = graph.points.length - 1
@@ -649,11 +651,20 @@ export default function App({ lang, setLang, studentChange }) {
           <label className="field">
             <span>{t.graph}</span>
             <select value={graphId} onChange={(e) => changeGraph(e.target.value)} disabled={Boolean(pilot)}>
-              {graphs.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.title[lang] || g.title.en || g.question[lang] || g.question.en}
-                </option>
-              ))}
+              <optgroup label={t.motionLibrary}>
+                {SAMPLES.map((g) => (
+                  <option key={g.id} value={g.id}>{g.title[lang] || g.title.en}</option>
+                ))}
+              </optgroup>
+              {teacherGraphs.length > 0 && (
+                <optgroup label={t.teacherGraphs}>
+                  {teacherGraphs.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.title[lang] || g.title.en || g.question[lang] || g.question.en}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
             </select>
           </label>
           {pilot ? (
