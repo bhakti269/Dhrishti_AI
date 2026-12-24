@@ -1,0 +1,172 @@
+[
+  {
+    "id": "35934099e5e841a09f449e6444f96570",
+    "status": "LOCKED",
+    "question": "In which years was the enrollment rate the highest, and how do you know?",
+    "table": {
+      "title": "Net enrollment rate in primary schools of Bahamas",
+      "x_axis": {
+        "label": "Year",
+        "unit": "years",
+        "min": 1974.0,
+        "max": 1992.0,
+        "tick_step": 1.0
+      },
+      "y_axis": {
+        "label": "Enrollment rate",
+        "unit": "%",
+        "min": 0.0,
+        "max": 100.0,
+        "tick_step": 20.0
+      },
+      "points": [
+        {
+          "x": 1974.0,
+          "y": 99.39
+        },
+        {
+          "x": 1975.0,
+          "y": 100.0
+        },
+        {
+          "x": 1976.0,
+          "y": 98.85
+        },
+        {
+          "x": 1980.0,
+          "y": 97.22
+        },
+        {
+          "x": 1981.0,
+          "y": 100.0
+        },
+        {
+          "x": 1984.0,
+          "y": 95.93
+        },
+        {
+          "x": 1992.0,
+          "y": 88.54
+        }
+      ],
+      "confidence_notes": ""
+    },
+    "problems": [],
+    "warnings": [
+      {
+        "point": 1,
+        "message": "y = 99.39 is not on a grid line (nearest: 100). Please check it.",
+        "axis": "y",
+        "suggestion": 100.0
+      },
+      {
+        "point": 3,
+        "message": "y = 98.85 is not on a grid line (nearest: 100). Please check it.",
+        "axis": "y",
+        "suggestion": 100.0
+      },
+      {
+        "point": 4,
+        "message": "y = 97.22 is not on a grid line (nearest: 100). Please check it.",
+        "axis": "y",
+        "suggestion": 100.0
+      },
+      {
+        "point": 6,
+        "message": "y = 95.93 is not on a grid line (nearest: 100). Please check it.",
+        "axis": "y",
+        "suggestion": 100.0
+      },
+      {
+        "point": 7,
+        "message": "y = 88.54 is not on a grid line (nearest: 80). Please check it.",
+        "axis": "y",
+        "suggestion": 80.0
+      }
+    ],
+    "extractor": "gemini-3.8-flash",
+    "error": null,
+    "created_at": "2026-12-22T12:21:12+00:00",
+    "hindi": {
+      "title": "",
+      "question": "किन वर्षों में नामांकन दर सबसे अधिक थी, और आप कैसे जानते हैं?",
+      "x_label": "",
+      "y_label": ""
+    },
+    "rotated_by": 0.0,
+    "locked_at": "2026-12-23T00:40:11+00:00"
+  },
+  {
+    "id": "627cf73247c9413e9140bdb92ad3b0c6",
+    "status": "LOCKED",
+    "question": "Calculate the speed of the cyclist between 0 and 10 seconds.",
+    "table": {
+      "title": "Distance-time graph of a cyclist",
+      "x_axis": {
+        "label": "Time",
+        "unit": "seconds",
+        "min": 0.0,
+        "max": 70.0,
+        "tick_step": 10.0
+      },
+      "y_axis": {
+        "label": "Distance",
+        "unit": "m",
+        "min": 0.0,
+        "max": 300.0,
+        "tick_step": 50.0
+      },
+      "points": [
+        {
+          "x": 0.0,
+          "y": 0.0
+        },
+        {
+          "x": 10.0,
+          "y": 50.0
+        },
+        {
+          "x": 20.0,
+          "y": 100.0
+        },
+        {
+          "x": 30.0,
+          "y": 150.0
+        },
+        {
+          "x": 40.0,
+          "y": 150.0
+        },
+        {
+          "x": 50.0,
+          "y": 150.0
+        },
+        {
+          "x": 60.0,
+          "y": 250.0
+        }
+      ],
+      "confidence_notes": ""
+    },
+    "problems": [],
+    "warnings": [
+      {
+        "point": null,
+        "message": "The photo was tilted by 2.5 degrees and was straightened before reading. Please check the values carefully.",
+        "axis": null,
+        "suggestion": null
+      }
+    ],
+    "extractor": "gemini-3.5-flash-lite",
+    "error": null,
+    "created_at": "2026-12-20T05:00:08+00:00",
+    "hindi": {
+      "title": "",
+      "question": "",
+      "x_label": "",
+      "y_label": ""
+    },
+    "rotated_by": 2.5,
+    "locked_at": "2026-12-22T12:29:47+00:00"
+  }
+]

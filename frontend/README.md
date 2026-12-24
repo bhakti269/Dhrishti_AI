@@ -3,7 +3,7 @@
 The student's sound player (React + Vite). See the main [README](../README.md) for what it does and the keyboard controls.
 
 ```powershell
-npm install
+npm ci
 npm run dev    # start the app at http://localhost:5173
 npm test       # run the unit tests
 npm run build  # build for production into dist/

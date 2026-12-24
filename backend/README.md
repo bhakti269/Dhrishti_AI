@@ -6,10 +6,21 @@ teacher has reviewed and locked the table (Phase 3).
 
 ## Set up (once)
 
-You need Python 3.12 or newer (we test with 3.15). From the `backend` folder:
+The simplest way to run both servers is the [root README launcher](../README.md).
+For a manual backend-only setup, use Python 3.13 (3.12+ required). From the
+`backend` folder:
+
+macOS/Linux:
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+```
+
+Windows (PowerShell):
 
 ```powershell
-py -m venv .venv
+py -3.13 -m venv .venv
 ```
 ```powershell
 .venv\Scripts\python -m pip install -r requirements.txt
@@ -21,11 +32,30 @@ extractor, which always returns the bus A table.
 
 ## Run
 
+macOS/Linux:
+
+```bash
+.venv/bin/python -m uvicorn app.main:app --reload
+```
+
+Windows:
+
 ```powershell
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
 Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+
+You do not need to activate the virtual environment to run these commands.
+If you prefer activation, use `source .venv/bin/activate` on macOS/Linux or
+`.venv\Scripts\Activate.ps1` on Windows; the activation script is not Python code.
+
+Manual backend runs default to `backend/.runtime/local`. The root launcher uses
+separate seeded demo/live runtimes instead. Existing `backend/data` is not
+automatically migrated: to access an older local database, set
+`DRISHTI_DATA_DIR` to its absolute directory in your terminal or `.env`.
+Prefer copying it to a private directory first, rather than continuing to write
+to the tracked demo database. Never commit learner data.
 
 | Endpoint | What it does |
 |---|---|
@@ -127,8 +157,8 @@ The tests use the mock extractor, so they run offline and use no quota.
 3. `validation.py` tidies units (`min` becomes `minutes`) and checks the table. **Problems** block
    locking (a value outside the axis, time going backwards, a missing unit). **Warnings** ask the
    teacher to look (a value between grid lines, or something the model said it was unsure about).
-4. `db.py` stores the record with status `NEEDS_REVIEW` in `data/drishti.db`; the image goes to
-   `data/uploads/`. Two demo graphs are included in git; new uploads stay
+4. `db.py` stores the record with status `NEEDS_REVIEW` in the configured runtime's `drishti.db`; the image goes to
+   its `uploads/`. Two demo graphs are included in git; new uploads stay
    on this computer. Never commit `drishti.db` after a pilot: it would hold the learners' answers.
 
 ## Settings (`backend/.env`)

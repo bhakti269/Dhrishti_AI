@@ -107,7 +107,8 @@ export default function ReviewScreen({ id }) {
         <span className={`badge ${record.status}`}>{STATUS_TEXT[record.status] ?? record.status}</span>
       </h2>
       <p className="hint">
-        Read by {record.extractor}. Uploaded {new Date(record.created_at).toLocaleString()}.
+        {record.extractor === 'mock' ? 'Demo sample table (not AI-extracted from this image)' : `Read by ${record.extractor}`}.
+        {' '}Uploaded {new Date(record.created_at).toLocaleString()}.
       </p>
       {record.error && (
         <div className="notice error">

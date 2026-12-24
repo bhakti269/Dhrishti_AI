@@ -26,7 +26,8 @@ class Settings:
     tutor_model: str = DEFAULT_MODEL  # can differ from the graph reader
     extractor: str = "mock"  # "gemini" or "mock"
     tutor: str = "offline"  # "gemini" or "offline" (fixed hints, nothing leaves the computer)
-    data_dir: Path = BACKEND_DIR / "data"
+    data_dir: Path = BACKEND_DIR / ".runtime" / "local"
+    seed_demo: bool = False
     keep_days: int = 90  # pilot logs older than this are deleted automatically
     allowed_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -58,5 +59,6 @@ def get_settings() -> Settings:
         extractor=extractor,
         tutor=tutor,
         keep_days=int(os.environ.get("DRISHTI_KEEP_DAYS", "90")),
-        data_dir=Path(os.environ.get("DRISHTI_DATA_DIR", BACKEND_DIR / "data")),
+        data_dir=Path(os.environ.get("DRISHTI_DATA_DIR", BACKEND_DIR / ".runtime" / "local")),
+        seed_demo=os.environ.get("DRISHTI_SEED_DEMO", "0") == "1",
     )

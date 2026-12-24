@@ -128,6 +128,12 @@ function Upload({ health }) {
         <p className="hint">
           Read by {health ? reader : '…'}. Upload textbook graphs only, never anything about students.
         </p>
+        {health?.extractor === 'mock' && (
+          <p className="hint">
+            Demo mode: every upload returns the Bus A sample table, not an AI reading of the photo.
+            Use backend/samples/bus-a.png to try the workflow, or correct the table manually before locking.
+          </p>
+        )}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? 'Reading the graph… (up to 30 seconds)' : 'Upload and read'}
         </button>
