@@ -141,7 +141,7 @@ The tests use the mock extractor, so they run offline and use no quota.
 | `DRISHTI_EXTRACTOR` | `gemini` with a key, else `mock` | Force `mock` for offline demos |
 | `DRISHTI_TUTOR` | `gemini` with a key, else `offline` | `offline` uses fixed hints only: no student text leaves the computer |
 | `DRISHTI_KEEP_DAYS` | `90` | Pilot attempts older than this are deleted automatically |
-| `GEMINI_TUTOR_MODEL` | same as `GEMINI_MODEL` | The model the tutor uses (it falls back to `GEMINI_FALLBACK_MODEL`) |
+| `GEMINI_TUTOR_MODEL` | `gemini-3.5-flash-lite` | The model the tutor asks first, because a student is waiting. If it is busy the tutor asks once more, then tries `GEMINI_MODEL` |
 
 Free-tier note: Google may use free-tier requests to improve its products. Upload only textbook graph
 images, never anything about students. The tutor sends the student's answer text (never a name) to

@@ -16,6 +16,8 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL = "gemini-3.8-flash"
 # Used once if the main model's free-tier limit is used up.
 DEFAULT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+# A student is waiting for the tutor, so it asks the quick model first.
+DEFAULT_TUTOR_MODEL = "gemini-3.5-flash-lite"
 
 
 @dataclass
@@ -23,7 +25,7 @@ class Settings:
     gemini_api_key: str = ""
     gemini_model: str = DEFAULT_MODEL
     gemini_fallback_model: str = DEFAULT_FALLBACK_MODEL
-    tutor_model: str = DEFAULT_MODEL  # can differ from the graph reader
+    tutor_model: str = DEFAULT_TUTOR_MODEL  # the graph reader's model is its backup
     extractor: str = "mock"  # "gemini" or "mock"
     tutor: str = "offline"  # "gemini" or "offline" (fixed hints, nothing leaves the computer)
     data_dir: Path = BACKEND_DIR / "data"
@@ -54,7 +56,7 @@ def get_settings() -> Settings:
         gemini_api_key=key,
         gemini_model=os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
         gemini_fallback_model=os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL),
-        tutor_model=os.environ.get("GEMINI_TUTOR_MODEL", os.environ.get("GEMINI_MODEL", DEFAULT_MODEL)),
+        tutor_model=os.environ.get("GEMINI_TUTOR_MODEL", DEFAULT_TUTOR_MODEL),
         extractor=extractor,
         tutor=tutor,
         keep_days=int(os.environ.get("DRISHTI_KEEP_DAYS", "90")),

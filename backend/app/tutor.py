@@ -24,6 +24,7 @@ Safety:
 
 import json
 import logging
+import time
 from typing import Literal, Protocol
 
 from google.genai import errors, types
@@ -49,8 +50,15 @@ log = logging.getLogger("drishti")
 TOP_LEVEL = 4
 MAX_REPLY_CHARS = 700
 # A student is waiting for each reply, so give up on a model sooner than
-# for a teacher's upload, and try the next model.
-TUTOR_TIMEOUT_MS = 15_000
+# for a teacher's upload, and try the next model. (10 s is the shortest
+# limit Gemini accepts.)
+TUTOR_TIMEOUT_MS = 10_000
+# "Busy" (these codes) comes back quickly and often clears at once, so the same
+# model is asked again after a short wait. A used-up limit (429) or a time-out
+# (504) does not clear that fast: those go straight to the next model.
+BUSY_CODES = {500, 502, 503}
+TRIES_PER_MODEL = 2
+BUSY_WAIT_S = 1.0
 UNIT_HI = {"minutes": "मिनट", "seconds": "सेकंड", "hours": "घंटे", "km": "किलोमीटर", "m": "मीटर"}
 
 
@@ -136,6 +144,14 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
             ),
         }
     return hints[level]
+
+
+# Said before the fixed hint when Gemini could not judge an answer, so a right
+# answer never sounds as if it was refused.
+NOT_CHECKED = {
+    "en": "I could not check your answer just now. Please send it again. Until then, here is a hint. ",
+    "hi": "मैं अभी आपका उत्तर जाँच नहीं पाया। कृपया उसे फिर से भेजिए। तब तक एक संकेत: ",
+}
 
 
 def direct_reply(kind_and_text: tuple[Kind, str], request: TutorRequest) -> TutorReply:
@@ -279,19 +295,24 @@ class GeminiTutor:
 
     def _ask_any(self, prompt: str) -> tuple[ModelAnswer, str] | None:
         for model in self.models:
-            try:
-                return self._ask(model, prompt), model
-            except errors.APIError as exc:
-                log.warning("Tutor: %s refused (HTTP %s)", model, exc.code)
-                if exc.code not in TRY_FALLBACK_CODES:
+            for attempt in range(1, TRIES_PER_MODEL + 1):
+                try:
+                    return self._ask(model, prompt), model
+                except errors.APIError as exc:
+                    log.warning("Tutor: %s refused (HTTP %s)", model, exc.code)
+                    if exc.code not in TRY_FALLBACK_CODES:
+                        return None
+                    if exc.code in BUSY_CODES and attempt < TRIES_PER_MODEL:
+                        time.sleep(BUSY_WAIT_S)
+                        continue
+                except TIMEOUT_ERRORS:
+                    log.warning("Tutor: %s timed out", model)
+                except (ValidationError, ValueError):
+                    log.warning("Tutor: %s gave an answer we could not read", model)
+                except NETWORK_ERRORS:
+                    log.warning("Tutor: cannot reach Gemini")
                     return None
-            except TIMEOUT_ERRORS:
-                log.warning("Tutor: %s timed out", model)
-            except (ValidationError, ValueError):
-                log.warning("Tutor: %s gave an answer we could not read", model)
-            except NETWORK_ERRORS:
-                log.warning("Tutor: cannot reach Gemini")
-                return None
+                break  # try the next model
         return None
 
     def turn(self, lesson: Lesson, request: TutorRequest) -> TutorReply:
@@ -301,6 +322,8 @@ class GeminiTutor:
         fallback = OfflineTutor().turn(lesson, request)
         got = self._ask_any(_prompt(lesson, request, level))
         if got is None:
+            if request.answer.strip():  # an answer nobody judged: say so
+                return fallback.model_copy(update={"reply": NOT_CHECKED[request.lang] + fallback.reply})
             return fallback
         answer, model = got
 

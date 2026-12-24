@@ -18,13 +18,12 @@ const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
 const HISTORY_SENT = 8 // the backend accepts at most 12 turns
 
-export default function App() {
+export default function App({ lang, setLang }) {
   const [engine] = useState(() => new AudioEngine())
   // Locked graphs from the teacher come first; the built-in samples always work offline.
   const [graphs, setGraphs] = useState(SAMPLES)
   const [samplesOnly, setSamplesOnly] = useState(false)
   const [graphId, setGraphId] = useState(SAMPLES[0].id)
-  const [lang, setLang] = useState('en')
   const [slow, setSlow] = useState(false)
   const [index, setIndex] = useState(0)
   const [mark, setMark] = useState(NO_MARK)
@@ -32,7 +31,7 @@ export default function App() {
   const [playTo, setPlayTo] = useState(null)
   const [pausedX, setPausedX] = useState(null)
   const [playheadX, setPlayheadX] = useState(null)
-  const [message, setMessage] = useState(UI.en.welcome)
+  const [message, setMessage] = useState(UI[lang].welcome)
   const [appVoice, setAppVoice] = useState(true)
   const [hindiVoice, setHindiVoice] = useState(false)
   const [contrastOn, setContrastOn] = useState(false)
@@ -343,7 +342,7 @@ export default function App() {
       eventLog.current = null
       setPilot(null)
       resetQuestion()
-      setPilotNote(t.pilotSaved(formatSeconds(done.seconds)))
+      setPilotNote(t.pilotSaved(formatSeconds(done.seconds, lang)))
       announce((l) => UI[l].answerSaved)
     } catch (err) {
       setVoiceNote(`${t.pilotFailed} ${err.message}`)
@@ -614,10 +613,6 @@ export default function App() {
       stopListening.current?.()
     }
   }, [engine])
-
-  useEffect(() => {
-    document.documentElement.lang = lang
-  }, [lang])
 
   return (
     <div className="app">

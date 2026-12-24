@@ -1,24 +1,39 @@
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
-import { STATUS_TEXT } from '../lib/review.js'
+import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import ResultsPage from './ResultsPage.jsx'
 import ReviewScreen from './ReviewScreen.jsx'
 
 // The teacher's pages: upload a photo, see every graph, open one to review,
 // and see the pilot results (#/teacher/results).
-export default function TeacherPage({ id }) {
+export default function TeacherPage({ id, lang, setLang }) {
+  const t = TEACHER[lang]
   return (
     <div className="app teacher">
-      <div className="page-head">
-        <h1>Drishti AI: teacher</h1>
-        <p className="tagline">Upload a graph, check what the AI read, and lock it for your students.</p>
+      <div className="page-head with-language">
+        <div>
+          <h1>{t.heading}</h1>
+          <p className="tagline">{t.tagline}</p>
+        </div>
+        <button type="button" lang={lang === 'en' ? 'hi' : 'en'} onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}>
+          {t.language}
+        </button>
       </div>
-      <main>{id === 'results' ? <ResultsPage /> : id ? <ReviewScreen id={id} /> : <GraphList />}</main>
+      <main>
+        {id === 'results' ? (
+          <ResultsPage lang={lang} />
+        ) : id ? (
+          <ReviewScreen id={id} lang={lang} />
+        ) : (
+          <GraphList lang={lang} />
+        )}
+      </main>
     </div>
   )
 }
 
-function GraphList() {
+function GraphList({ lang }) {
+  const t = TEACHER[lang]
   const [graphs, setGraphs] = useState(null)
   const [health, setHealth] = useState(null)
   const [error, setError] = useState('')
@@ -35,10 +50,11 @@ function GraphList() {
   if (error) {
     return (
       <div className="notice error" role="alert">
-        <p>{error}</p>
+        <p>{teacherMessage(error, lang)}</p>
         <p>
-          Start it from the <code>backend</code> folder with{' '}
-          <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>, then reload this page.
+          {t.startBackend[0]} <code>backend</code> {t.startBackend[1]}{' '}
+          <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>
+          {t.startBackend[2]}
         </p>
       </div>
     )
@@ -46,33 +62,33 @@ function GraphList() {
 
   return (
     <>
-      <Upload health={health} />
+      <Upload health={health} lang={lang} />
       <p>
-        <a href="#/teacher/results">Pilot results: times, hints and marking →</a>
+        <a href="#/teacher/results">{t.toResults}</a>
       </p>
       <section aria-labelledby="graphs-title">
-        <h2 id="graphs-title">Your graphs</h2>
-        {graphs === null && <p>Loading…</p>}
-        {graphs?.length === 0 && <p>No graphs yet. Upload a photo above.</p>}
+        <h2 id="graphs-title">{t.yourGraphs}</h2>
+        {graphs === null && <p>{t.loading}</p>}
+        {graphs?.length === 0 && <p>{t.noGraphs}</p>}
         {graphs?.length > 0 && (
           <table className="graph-list">
             <thead>
               <tr>
-                <th scope="col">Graph</th>
-                <th scope="col">Status</th>
-                <th scope="col">Uploaded</th>
+                <th scope="col">{t.colGraph}</th>
+                <th scope="col">{t.colStatus}</th>
+                <th scope="col">{t.colUploaded}</th>
               </tr>
             </thead>
             <tbody>
               {graphs.map((g) => (
                 <tr key={g.id}>
                   <td>
-                    <a href={`#/teacher/${g.id}`}>{g.table?.title || 'Untitled graph'}</a>
+                    <a href={`#/teacher/${g.id}`}>{graphTitle(g, lang)}</a>
                   </td>
                   <td>
-                    <span className={`badge ${g.status}`}>{STATUS_TEXT[g.status] ?? g.status}</span>
+                    <span className={`badge ${g.status}`}>{t.status[g.status] ?? g.status}</span>
                   </td>
-                  <td>{new Date(g.created_at).toLocaleString()}</td>
+                  <td>{teacherDate(g.created_at, lang)}</td>
                 </tr>
               ))}
             </tbody>
@@ -83,7 +99,8 @@ function GraphList() {
   )
 }
 
-function Upload({ health }) {
+function Upload({ health, lang }) {
+  const t = TEACHER[lang]
   const [file, setFile] = useState(null)
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
@@ -92,7 +109,7 @@ function Upload({ health }) {
   async function submit(e) {
     e.preventDefault()
     if (!file) {
-      setError('Choose a photo of the graph first.')
+      setError('chooseFirst')
       return
     }
     setBusy(true)
@@ -106,33 +123,31 @@ function Upload({ health }) {
     }
   }
 
-  const reader = health?.extractor === 'gemini' ? `Gemini (${health.model})` : 'the offline sample reader (no API key)'
+  const reader = health?.extractor === 'gemini' ? `Gemini (${health.model})` : t.offlineReader
   return (
     <section className="card" aria-labelledby="upload-title">
-      <h2 id="upload-title">Upload a graph</h2>
+      <h2 id="upload-title">{t.uploadTitle}</h2>
       <form onSubmit={submit}>
         <label className="stack">
-          <span>Photo or scan of the graph (JPEG, PNG or WEBP, up to 10 MB)</span>
+          <span>{t.photoLabel}</span>
           <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] ?? null)} />
         </label>
         <label className="stack">
-          <span>Question for your students</span>
+          <span>{t.questionLabel}</span>
           <textarea
             rows={2}
             maxLength={500}
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="When did the bus stop, and how do you know?"
+            placeholder={t.questionExample}
           />
         </label>
-        <p className="hint">
-          Read by {health ? reader : '…'}. Upload textbook graphs only, never anything about students.
-        </p>
+        <p className="hint">{t.readBy(health ? reader : '…')}</p>
         <button className="primary" type="submit" disabled={busy}>
-          {busy ? 'Reading the graph… (up to 30 seconds)' : 'Upload and read'}
+          {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">
-          {error}
+          {error === 'chooseFirst' ? t.chooseFirst : teacherMessage(error, lang)}
         </p>
       </form>
     </section>

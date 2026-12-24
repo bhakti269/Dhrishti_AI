@@ -35,6 +35,7 @@ See [backend/README.md](backend/README.md) to run the backend.
 
 Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
 an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
+Both pages work in English and Hindi, warnings and errors included; the language stays the same when you switch page.
 For where our data comes from and how it is processed, see [docs/data-source-and-processing.md](docs/data-source-and-processing.md).
 
 ## Run it
@@ -116,7 +117,8 @@ The tutor never just tells the answer. Each hint goes one step further (the hint
   steady version) and decides the hint level. Gemini only reads the student's reasoning and words the hint.
 - **Every number is checked.** If Gemini's reply has a number that is not in the locked table, or gives
   away a reading too early (levels 1 and 2), the backend throws it away and uses a fixed hint instead.
-  The same fixed hints are used when Gemini is busy or there is no key, so the tutor always answers.
+  The same fixed hints are used when there is no key, or when Gemini is still busy after a second try and a
+  backup model. Then the assistant says it could not check the answer, so a right answer never sounds refused.
 - **Steady version to compare:** for a graph like bus A, the tutor can offer the same trip at one steady
   speed. Hearing both shows that a steady note means "not moving", not "steady speed".
 - **Voice answers** use the browser's speech recognition (Chrome or Edge). What it heard goes into the

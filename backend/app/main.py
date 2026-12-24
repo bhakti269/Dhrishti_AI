@@ -120,7 +120,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         settings.tutor,
         settings.gemini_api_key,
         settings.tutor_model,
-        settings.gemini_fallback_model,
+        # The backup: the graph reader's model, unless the tutor already uses it.
+        settings.gemini_model if settings.gemini_model != settings.tutor_model else settings.gemini_fallback_model,
     )
 
     def read(png: bytes, rotated_by: float) -> dict:

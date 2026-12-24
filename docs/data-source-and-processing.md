@@ -168,7 +168,8 @@ This is ordinary code, not AI, so it is exact and the same every time.
 - Gemini gets the table, the facts, the conversation and the hint level (1 to 4, set by code). It judges
   the answer and words one hint.
 - The backend checks the reply: any number that is not in the table, or a reading named too early,
-  and the reply is replaced by a fixed hint. If Gemini is busy, the fixed hints are used too.
+  and the reply is replaced by a fixed hint. If Gemini is busy, the tutor asks again, then tries a
+  backup model; if that fails too, it says it could not check the answer and gives a fixed hint.
 - Outside a pilot attempt, nothing about the student is stored. Inside one, the answers and replies
   are logged under the learner's code (step 8).
 

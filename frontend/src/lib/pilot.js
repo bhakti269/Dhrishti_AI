@@ -1,7 +1,6 @@
 // Pilot study helpers, shared by the student page and the teacher's results.
 
-export const CONDITION = { drishti: 'Drishti AI', table: 'Spoken table' }
-export const AI_VERDICT = { correct: 'correct', partly: 'partly right', not_yet: 'not yet' }
+import { TEACHER } from './teacherWords.js'
 
 // The same rule as the backend: a code with a number ("L3"), never a name.
 export function learnerCodeProblem(code) {
@@ -54,44 +53,25 @@ export class EventLog {
   }
 }
 
-export function formatSeconds(s) {
+export function formatSeconds(s, lang = 'en') {
   if (s === null || s === undefined) return '—'
   const whole = Math.round(s)
   const m = Math.floor(whole / 60)
-  return m > 0 ? `${m} min ${whole % 60} s` : `${whole} s`
+  return m > 0 ? TEACHER[lang].minutesSeconds(m, whole % 60) : TEACHER[lang].seconds(whole)
 }
 
-const EVENT_TEXT = {
-  info: 'Graph information',
-  play: 'Play',
-  pause: 'Pause',
-  step: 'Step to reading',
-  mark_start: 'Mark section start',
-  mark_end: 'Mark section end',
-  replay: 'Replay section',
-  speed: 'Speed',
-  lang: 'Language',
-  voice: 'App voice',
-  contrast: 'Steady version',
-  listen: 'Voice typing',
-  answer: 'Answer',
-  question: 'Asked the assistant',
-  hint: 'Asked for a hint',
-  tutor: 'Assistant',
-  final: 'Final answer',
-}
-
-export function describeEvent(e) {
+export function describeEvent(e, lang = 'en') {
+  const t = TEACHER[lang]
   if (e.kind === 'tutor') {
     try {
       const d = JSON.parse(e.detail)
-      const verdict = d.verdict ? `, AI: ${AI_VERDICT[d.verdict] ?? d.verdict}` : ''
-      return `Assistant (hints used ${d.level}${verdict}): ${d.reply}`
+      return t.assistantSaid(d.level, d.verdict && (t.aiVerdict[d.verdict] ?? d.verdict), d.reply)
     } catch {
-      return 'Assistant reply'
+      return t.assistantReply
     }
   }
-  const name = EVENT_TEXT[e.kind] ?? e.kind
+  const name = t.events[e.kind] ?? e.kind
   if (e.kind === 'step' && /^\d+$/.test(e.detail)) return `${name} ${Number(e.detail) + 1}`
-  return e.detail ? `${name}: ${e.detail}` : name
+  const detail = t.eventDetails[e.kind]?.[e.detail] ?? e.detail
+  return detail ? `${name}: ${detail}` : name
 }

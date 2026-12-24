@@ -116,9 +116,3 @@ export function applySuggestion(form, flag) {
 export function sameForm(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
 }
-
-export const STATUS_TEXT = {
-  NEEDS_REVIEW: 'Needs review',
-  LOCKED: 'Locked: students can hear it',
-  EXTRACTION_FAILED: 'Could not be read',
-}

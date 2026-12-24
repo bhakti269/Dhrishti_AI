@@ -6,11 +6,34 @@ from google.genai import errors
 
 from app.analysis import matched_readings
 from app.samples import SAMPLE_LESSONS
-from app.tutor import SYSTEM, GeminiTutor, ModelAnswer, OfflineTutor, TutorRequest, _prompt, fixed_hint
+from app.config import Settings
+from app.main import create_app
+from app.tutor import (
+    NOT_CHECKED,
+    SYSTEM,
+    GeminiTutor,
+    ModelAnswer,
+    OfflineTutor,
+    TutorRequest,
+    _prompt,
+    fixed_hint,
+)
 from tests.test_api import make_client, upload
 
 BUS_A = SAMPLE_LESSONS["bus-a"]
 BUS_B = SAMPLE_LESSONS["bus-b"]
+
+
+@pytest.fixture(autouse=True)
+def no_waiting(monkeypatch):
+    """Do not really wait between tries; keep the waits so a test can check them."""
+    waits = []
+    monkeypatch.setattr("app.tutor.time.sleep", waits.append)
+    return waits
+
+
+def api_error(code):
+    return errors.APIError(code, {"error": {"code": code, "message": "no", "status": "NO"}})
 
 
 def fake_tutor(*answers):
@@ -111,16 +134,53 @@ def test_contrast_only_when_the_graph_allows_it():
     assert reply_b.offer_contrast is False
 
 
-def test_busy_model_falls_back_then_fixed_hint():
-    busy = errors.APIError(503, {"error": {"code": 503, "message": "busy", "status": "UNAVAILABLE"}})
-    tutor = fake_tutor(busy, answer())
+def test_busy_model_is_asked_again_after_a_short_wait(no_waiting):
+    tutor = fake_tutor(api_error(503), answer("correct", "Well done, two good readings."))
+    reply = tutor.turn(BUS_A, req("It stopped from 4 to 7 minutes, still 2 km."))
+    assert (reply.verdict, reply.source) == ("correct", "main-model")
+    assert tutor.calls == ["main-model", "main-model"]
+    assert no_waiting == [1.0]
+
+
+def test_model_that_stays_busy_falls_back():
+    tutor = fake_tutor(api_error(503), api_error(503), answer())
+    assert tutor.turn(BUS_A, req("x")).source == "fallback-model"
+    assert tutor.calls == ["main-model", "main-model", "fallback-model"]
+
+
+@pytest.mark.parametrize("problem", [api_error(429), api_error(504), httpx2.ReadTimeout("slow"), ValueError("bad json")])
+def test_used_up_or_slow_model_is_not_asked_again(problem, no_waiting):
+    tutor = fake_tutor(problem, answer())
     assert tutor.turn(BUS_A, req("x")).source == "fallback-model"
     assert tutor.calls == ["main-model", "fallback-model"]
+    assert no_waiting == []
 
+
+@pytest.mark.parametrize("lang", ["en", "hi"])
+def test_an_answer_nobody_could_check_is_not_treated_as_wrong(lang):
     tutor = fake_tutor(httpx2.ReadTimeout("slow"), httpx2.ReadTimeout("slow"))
-    reply = tutor.turn(BUS_A, req("x", level=2))
-    assert reply.source == "fixed hints"
-    assert reply.level == 3
+    reply = tutor.turn(BUS_A, req("x", level=2, lang=lang))
+    assert reply.reply == NOT_CHECKED[lang] + fixed_hint(BUS_A, 3, lang)
+    assert (reply.source, reply.level, reply.verdict) == ("fixed hints", 3, None)
+
+
+def test_hint_request_gets_the_plain_fixed_hint_when_gemini_is_down():
+    tutor = fake_tutor(httpx2.ReadTimeout("slow"), httpx2.ReadTimeout("slow"))
+    assert tutor.turn(BUS_A, req("")).reply == fixed_hint(BUS_A, 1, "en")
+
+
+@pytest.mark.parametrize(
+    "settings, models",
+    [
+        ({}, ["gemini-3.5-flash-lite", "gemini-3.8-flash"]),
+        ({"tutor_model": "gemini-3.8-flash"}, ["gemini-3.8-flash", "gemini-3.5-flash-lite"]),
+    ],
+)
+def test_tutor_asks_the_quick_model_first_and_always_has_a_backup(tmp_path, monkeypatch, settings, models):
+    made = []
+    monkeypatch.setattr("app.main.make_tutor", lambda kind, key, model, backup: made.append([model, backup]))
+    create_app(Settings(data_dir=tmp_path, **settings))
+    assert made == [models]
 
 
 def test_bad_key_gives_fixed_hint_without_trying_again():
@@ -229,4 +289,4 @@ def test_prompt_judges_the_latest_answer_on_its_own():
 
 def test_tutor_waits_less_than_the_graph_reader():
     tutor = GeminiTutor("not-a-real-key", "main-model")
-    assert tutor.client._api_client._http_options.timeout == 15_000
+    assert tutor.client._api_client._http_options.timeout == 10_000
