@@ -232,12 +232,18 @@ class PilotStore:
             )
             conn.execute("UPDATE attempts SET controls = controls + ? WHERE id = ?", (len(events), attempt_id))
 
-    def add_tutor_turn(self, attempt: Attempt, answer: str, verdict: str | None, level: int, source: str, reply: str) -> None:
-        """Log one tutor turn: the answer (or hint request) and the reply."""
+    def add_tutor_turn(
+        self, attempt: Attempt, answer: str, verdict: str | None, level: int, source: str, reply: str,
+        kind: str = "tutor",
+    ) -> None:
+        """Log one tutor turn: the answer, hint request or direct question, and the reply.
+        A direct question ("How do I play it?") is logged, but does not count as an answer."""
         t = self.ms_since_start(attempt)
         asked = json.dumps({"verdict": verdict, "level": level, "source": source, "reply": reply}, ensure_ascii=False)
         with self._connect() as conn:
-            if answer:
+            if kind != "tutor":
+                conn.execute("INSERT INTO events VALUES (?, ?, 'question', ?)", (attempt.id, t, answer))
+            elif answer:
                 conn.execute("INSERT INTO events VALUES (?, ?, 'answer', ?)", (attempt.id, t, answer))
             else:
                 conn.execute("INSERT INTO events VALUES (?, ?, 'hint', '')", (attempt.id, t))
@@ -245,7 +251,7 @@ class PilotStore:
             conn.execute(
                 "UPDATE attempts SET answers = answers + ?, hints = MAX(hints, ?),"
                 " ai_verdict = COALESCE(?, ai_verdict) WHERE id = ?",
-                (1 if answer else 0, level, verdict, attempt.id),
+                (1 if answer and kind == "tutor" else 0, level, verdict, attempt.id),
             )
 
     def finish(self, attempt: Attempt, final_answer: str) -> Attempt:

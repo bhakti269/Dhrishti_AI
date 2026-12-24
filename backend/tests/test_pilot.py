@@ -100,6 +100,16 @@ def test_tutor_turns_are_logged_by_the_backend(client):
     assert kinds == ["answer", "tutor", "hint", "tutor", "final"]
 
 
+def test_a_direct_question_is_logged_but_is_not_an_answer(client):
+    attempt = start(client)
+    body = {"lesson_id": "bus-a", "attempt_id": attempt["id"], "level": 0}
+    client.post("/tutor/turn", json=body | {"answer": "How do I play the graph?"})
+    done = finish(client, attempt)
+    assert done["answers"] == 0 and done["hints"] == 0
+    kinds = [e["kind"] for e in client.get(f"/attempts/{attempt['id']}/events").json()]
+    assert kinds == ["question", "tutor", "final"]
+
+
 def test_no_tutor_when_coaching_is_off(client):
     for attempt in (start(client, coaching=False), start(client, condition="table")):
         body = {"lesson_id": "bus-a", "attempt_id": attempt["id"], "answer": "help"}

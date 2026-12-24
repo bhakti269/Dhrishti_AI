@@ -7,7 +7,7 @@ We built it for the GHCI 27 Hackathon (Accessible Learning track).
 
 A teacher uploads a textbook graph. The student hears the axis labels and units, then plays the graph from left to right.
 Higher values make higher notes. The student can slow down, replay a section, or use the arrow keys to hear exact values.
-An AI tutor asks guiding questions, and never gives away the answer.
+An AI Voice Assistant asks guiding questions, and never gives away the answer.
 
 ## Status
 
@@ -31,7 +31,7 @@ See [backend/README.md](backend/README.md) to run the backend.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
    with the photo". A locked graph cannot be changed; the teacher must unlock it, which takes it away from students.
 4. **Student page** (`#/`): lists the locked graphs, plus two built-in samples that work with no backend at all.
-5. **Tutor**: the student answers by typing or speaking; the tutor replies with one guiding question or hint.
+5. **AI Voice Assistant**: the student speaks or types; the assistant replies aloud with one guiding question or hint.
 
 Students only ever get locked graphs, through the backend's `/lessons` endpoint: never the photo, the warnings or
 an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
@@ -81,8 +81,8 @@ npm test
 | T | Table mode: the readings as a table, without the sound graph (Space reads the whole table) |
 | A | Go to the answer box (Escape comes back to the graph) |
 | M | Speak your answer (press again to stop); check the words, then press Enter |
-| H | Ask the tutor for a hint |
-| C | Hear a steady version to compare, once the tutor offers it |
+| H | Ask the assistant for a hint |
+| C | Hear a steady version to compare, once the assistant offers it |
 
 ## How the sound works
 
@@ -93,7 +93,17 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 - A soft click marks each grid step on the time axis.
 - A flat part of the graph (the same value at two times) gives a steady tone.
 
-## How the tutor works
+## How the AI Voice Assistant works
+
+The student speaks (M key) or types, checks the words, and presses Enter. The assistant replies in the
+chat and aloud, in English or Hindi. It does two jobs:
+
+- **Tutoring:** for an answer, or anything that needs reasoning, it gives one hint (below).
+- **Direct questions:** one reading ("What is the distance at 4 minutes?"), how a key works ("How do I
+  play it slowly?"), or what it can do. Plain code writes these replies from the locked table
+  ([`assistant.py`](backend/app/assistant.py)), so they are never guessed and use no hint. It does not
+  answer the teacher's question this way. If a question is about something else, it says so and repeats
+  the teacher's question (this needs Gemini; without it the student gets a normal hint).
 
 The tutor never just tells the answer. Each hint goes one step further (the hint ladder):
 

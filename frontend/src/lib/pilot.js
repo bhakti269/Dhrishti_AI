@@ -12,11 +12,12 @@ export function learnerCodeProblem(code) {
   return null
 }
 
-// The final answer: what is in the answer box, else the last answer sent to the tutor.
+// The final answer: what is in the answer box, else the last answer sent to the
+// assistant. A direct question ("How do I play it?") is never the final answer.
 export function finalAnswer(boxText, turns) {
   const typed = boxText.trim()
   if (typed) return typed
-  const sent = [...turns].reverse().find((t) => t.role === 'student')
+  const sent = [...turns].reverse().find((t) => t.role === 'student' && !t.question)
   return sent ? sent.text : ''
 }
 
@@ -74,8 +75,9 @@ const EVENT_TEXT = {
   contrast: 'Steady version',
   listen: 'Voice typing',
   answer: 'Answer',
+  question: 'Asked the assistant',
   hint: 'Asked for a hint',
-  tutor: 'Tutor',
+  tutor: 'Assistant',
   final: 'Final answer',
 }
 
@@ -84,9 +86,9 @@ export function describeEvent(e) {
     try {
       const d = JSON.parse(e.detail)
       const verdict = d.verdict ? `, AI: ${AI_VERDICT[d.verdict] ?? d.verdict}` : ''
-      return `Tutor (hints used ${d.level}${verdict}): ${d.reply}`
+      return `Assistant (hints used ${d.level}${verdict}): ${d.reply}`
     } catch {
-      return 'Tutor reply'
+      return 'Assistant reply'
     }
   }
   const name = EVENT_TEXT[e.kind] ?? e.kind

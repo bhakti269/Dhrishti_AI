@@ -159,6 +159,9 @@ This is ordinary code, not AI, so it is exact and the same every time.
 ### Step 7: The tutor ([`tutor.py`](../backend/app/tutor.py), Phase 4)
 - The student types an answer, or speaks it. Spoken words are shown in the answer box to be corrected
   before anything is sent.
+- Direct questions (one reading, or how a key works) are answered by plain code from the locked table
+  ([`assistant.py`](../backend/app/assistant.py)) and use no hint. Clear ones are not sent to Gemini. For
+  the rest, Gemini may only name the kind of question; code still writes the reply.
 - Plain code ([`analysis.py`](../backend/app/analysis.py)) works out the facts from the locked table: each
   part of the line, its rate, and a steady version to compare. It also notes which readings the answer
   mentions.

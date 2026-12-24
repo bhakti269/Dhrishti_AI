@@ -301,6 +301,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     def tutor_turn(request: TutorRequest) -> TutorReply:
         """One tutor turn: judge the student's answer (or give a hint when the
         answer is empty) and reply with one guiding question or graded hint.
+        A direct question (one reading, how a key works) gets a direct reply.
         Works only for locked graphs and the built-in samples. Nothing about
         the student is stored."""
         lesson = find_lesson(request.lesson_id)
@@ -313,7 +314,9 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
                 raise HTTPException(status_code=409, detail="Coaching is off for this attempt.")
         reply = coach.turn(lesson, request)
         if attempt:
-            pilot.add_tutor_turn(attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply)
+            pilot.add_tutor_turn(
+                attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply, reply.kind
+            )
         return reply
 
     # ----- Pilot study -----

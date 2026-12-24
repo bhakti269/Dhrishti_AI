@@ -129,7 +129,28 @@ def matched_readings(lesson: Lesson, text: str) -> str:
     ]
     if other:
         parts.append(f"other numbers (not readings): {', '.join(fmt(n) for n in other)}")
-    return "The answer mentions " + "; ".join(parts) + "."
+    check = "The answer mentions " + "; ".join(parts) + "."
+    for s in _parts_with_evidence(lesson, said):
+        check += (
+            f" It gives two correct readings for the part from {fmt(s.from_x)} to {fmt(s.to_x)} {xa.unit}: "
+            "that is complete evidence for this part, if it is the part the question asks about."
+        )
+    return check
+
+
+def _parts_with_evidence(lesson: Lesson, said: list[float]) -> list[Segment]:
+    """Parts of the graph whose two times and right values are all in the answer."""
+    found = []
+    for s in segments(lesson.points):
+        rest = list(said)
+        needed = [s.from_x, s.to_x, s.from_y] + ([] if s.kind == "flat" else [s.to_y])
+        for n in needed:
+            if n not in rest:
+                break
+            rest.remove(n)  # "0 to 4 minutes, 2 km" does not also give the value 0
+        else:
+            found.append(s)
+    return found
 
 
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")

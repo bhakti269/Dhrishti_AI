@@ -25,6 +25,9 @@ describe('final answer', () => {
     expect(finalAnswer('  typed now ', turns)).toBe('typed now')
     expect(finalAnswer('', turns)).toBe('stopped from 4 to 7')
     expect(finalAnswer(' ', [])).toBe('')
+    // a direct question to the assistant is not an answer
+    const asked = [...turns, { role: 'student', text: 'How do I play it?', question: true }]
+    expect(finalAnswer('', asked)).toBe('stopped from 4 to 7')
   })
 })
 
@@ -77,8 +80,8 @@ describe('results text', () => {
     expect(describeEvent({ kind: 'step', detail: '2' })).toBe('Step to reading 3')
     expect(describeEvent({ kind: 'speed', detail: 'slow' })).toBe('Speed: slow')
     const tutor = JSON.stringify({ verdict: 'not_yet', level: 2, source: 'x', reply: 'What does the pitch mean?' })
-    expect(describeEvent({ kind: 'tutor', detail: tutor })).toBe('Tutor (hints used 2, AI: not yet): What does the pitch mean?')
-    expect(describeEvent({ kind: 'tutor', detail: 'broken' })).toBe('Tutor reply')
+    expect(describeEvent({ kind: 'tutor', detail: tutor })).toBe('Assistant (hints used 2, AI: not yet): What does the pitch mean?')
+    expect(describeEvent({ kind: 'tutor', detail: 'broken' })).toBe('Assistant reply')
   })
 })
 

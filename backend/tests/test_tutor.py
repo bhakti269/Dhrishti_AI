@@ -4,8 +4,9 @@ import httpx2
 import pytest
 from google.genai import errors
 
+from app.analysis import matched_readings
 from app.samples import SAMPLE_LESSONS
-from app.tutor import GeminiTutor, ModelAnswer, OfflineTutor, TutorRequest, _prompt, fixed_hint
+from app.tutor import SYSTEM, GeminiTutor, ModelAnswer, OfflineTutor, TutorRequest, _prompt, fixed_hint
 from tests.test_api import make_client, upload
 
 BUS_A = SAMPLE_LESSONS["bus-a"]
@@ -30,8 +31,8 @@ def fake_tutor(*answers):
     return tutor
 
 
-def answer(verdict="not_yet", reply="Which quantity does the pitch stand for here?", contrast=False):
-    return ModelAnswer(verdict=verdict, misconception="none", reply=reply, offer_contrast=contrast)
+def answer(verdict="not_yet", reply="Which quantity does the pitch stand for here?", contrast=False, asks="answer"):
+    return ModelAnswer(asks=asks, verdict=verdict, misconception="none", reply=reply, offer_contrast=contrast)
 
 
 def req(text="", level=0, lang="en", lesson="bus-a"):
@@ -204,6 +205,26 @@ def test_prompt_contains_a_code_check_of_the_answer():
     assert "times that are readings: 2, 4, 7 minutes" in prompt  # 2 is a time reading too
     assert "values that are readings: 2 km" in prompt
     assert "other numbers (not readings): 5" in prompt
+
+
+@pytest.mark.parametrize(
+    "text, complete",
+    [
+        ("It stopped from 4 to 7 minutes because the distance was 2 km at both times", True),
+        ("At 4 minutes it was 2 km and at 7 minutes it was still 2 km", True),
+        ("बस ४ से ७ मिनट तक रुकी, दोनों समय दूरी २ किलोमीटर थी", True),
+        ("It stopped from 4 to 7 minutes", False),
+        ("It stopped from 4 to 7 minutes, it was 3 km at both times", False),
+        ("It stopped from 0 to 4 minutes at 2 km", False),
+    ],
+)
+def test_code_check_says_when_the_evidence_is_complete(text, complete):
+    # Seen in a real test: after an earlier wrong answer, a full answer was sent back for more evidence.
+    assert ("complete evidence" in matched_readings(BUS_A, text)) is complete
+
+
+def test_prompt_judges_the_latest_answer_on_its_own():
+    assert "It does not have to reply to the last hint" in SYSTEM
 
 
 def test_tutor_waits_less_than_the_graph_reader():

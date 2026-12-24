@@ -1,0 +1,157 @@
+"""Direct questions: answered by code, never giving away the teacher's question."""
+
+import pytest
+
+from app.assistant import off_topic_reply, quick_reply
+from app.samples import SAMPLE_LESSONS
+from app.schemas import Bilingual, Lesson, LessonAxis, Point
+from app.tutor import OfflineTutor, fixed_hint
+from tests.test_tutor import answer, fake_tutor, req
+
+BUS_A = SAMPLE_LESSONS["bus-a"]
+CYCLIST = Lesson(
+    id="cyclist",
+    title=Bilingual(en="Cyclist", hi="Cyclist"),
+    question=Bilingual(en="Calculate the speed of the cyclist between 0 and 10 seconds.", hi="गति निकालिए।"),
+    x_axis=LessonAxis(label=Bilingual(en="Time", hi="Time"), unit="seconds", min=0, max=70, tick_step=10),
+    y_axis=LessonAxis(label=Bilingual(en="Distance", hi="Distance"), unit="m", min=0, max=300, tick_step=50),
+    points=[Point(x=0, y=0), Point(x=10, y=50), Point(x=20, y=100)],
+    status="LOCKED",
+)
+BAHAMAS = CYCLIST.model_copy(
+    update={
+        "question": Bilingual(en="In which years was the enrollment rate the highest?", hi="किन वर्षों में?"),
+        "x_axis": LessonAxis(label=Bilingual(en="Year", hi="Year"), unit="years", min=1974, max=1992, tick_step=1),
+        "y_axis": LessonAxis(
+            label=Bilingual(en="Enrollment rate", hi="Enrollment rate"), unit="%", min=0, max=100, tick_step=20
+        ),
+        "points": [Point(x=1974, y=99.39), Point(x=1980, y=97.22), Point(x=1992, y=88.54)],
+    }
+)
+
+
+@pytest.mark.parametrize(
+    ("lesson", "text", "lang", "reply"),
+    [
+        (BUS_A, "What is the distance at 4 minutes?", "en", "At 4 minutes the distance is 2 kilometres."),
+        (BUS_A, "what's the distance at four minutes", "en", "At 4 minutes the distance is 2 kilometres."),
+        (BUS_A, "How far did the bus go in 2 minutes", "en", "At 2 minutes the distance is 1 kilometre."),
+        (BUS_A, "can you tell me the reading at 9 minutes", "en", "At 9 minutes the distance is 3 kilometres."),
+        (BUS_A, "4 मिनट पर दूरी कितनी है", "hi", "4 मिनट पर दूरी 2 किलोमीटर है।"),
+        (BUS_A, "चार मिनट पर दूरी क्या है?", "hi", "4 मिनट पर दूरी 2 किलोमीटर है।"),
+        (CYCLIST, "What is the distance at 10 seconds?", "en", "At 10 seconds the distance is 50 metres."),
+        (CYCLIST, "10 सेकंड पर दूरी कितनी है?", "hi", "10 सेकंड पर Distance 50 मीटर है।"),
+        (BAHAMAS, "What is the enrollment rate in 1980?", "en", "In 1980 the enrollment rate is 97.22 %."),
+    ],
+)
+def test_one_reading_comes_from_the_locked_table(lesson, text, lang, reply):
+    assert quick_reply(lesson, text, lang) == ("reading", reply)
+
+
+def test_a_value_between_readings_is_never_guessed():
+    kind, reply = quick_reply(BUS_A, "What is the distance at 3 minutes?", "en")
+    assert kind == "reading"
+    assert "no reading at 3 minutes" in reply and "at 2 minutes and at 4 minutes" in reply
+    assert "kilometre" not in reply
+    assert "the last is at 9 minutes" in quick_reply(BUS_A, "What is the distance at 20 minutes?", "en")[1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "When did the bus stop?",
+        "What happens to the distance at 4 minutes?",
+        "What is the speed at 4 minutes?",
+        "What does a steady note mean?",
+        "What is the time at 2 km?",  # would give away the stop
+        "At what time is the distance 2 km?",
+        "The bus stopped from 4 to 7 minutes because the distance stayed 2 km",
+        "The distance at 4 minutes is 2 km",
+        "How do you know it stopped?",
+        "How did the bus move?",
+        "How do I find the speed?",
+        "I don't know",
+        "",
+        "बस कब रुकी?",
+        "बस बीच में रुकी थी",
+        "4 मिनट पर दूरी 2 किलोमीटर है और 7 मिनट पर भी",
+        "मुझे कैसे पता चलेगा कि बस बीच में धीमी थी",
+        "बस कैसे चली?",
+    ],
+)
+def test_answers_and_reasoning_questions_go_to_the_tutor(text):
+    assert quick_reply(BUS_A, text, "en") is None
+
+
+def test_the_teachers_own_question_is_never_answered():
+    lesson = BUS_A.model_copy(
+        update={"question": Bilingual(en="What is the distance at 4 minutes?", hi="चार मिनट पर दूरी कितनी है?")}
+    )
+    assert quick_reply(lesson, "What is the distance at 4 minutes?", "en") is None
+    assert quick_reply(lesson, "4 मिनट पर दूरी कितनी है?", "hi") is None
+    assert quick_reply(lesson, "What is the distance at 2 minutes?", "en")[0] == "reading"
+    # Gemini calling it a reading does not open the door either.
+    assert fake_tutor(answer(asks="reading")).turn(lesson, req("What is the distance at 4 minutes?")).kind == "tutor"
+
+
+@pytest.mark.parametrize(
+    ("text", "lang", "part"),
+    [
+        ("How do I play the graph again?", "en", "Press Space"),
+        ("how can I make it slower", "en", "Press S "),
+        ("How do I replay a section?", "en", "Then press R"),
+        ("Which key gives a hint?", "en", "Press H"),
+        ("How do I change to Hindi?", "en", "Press L"),
+        ("how do I go to the next reading", "en", "right arrow"),
+        ("What are the controls?", "en", "Space plays the graph"),
+        ("What can you do?", "en", "I am the AI Voice Assistant"),
+        ("help", "en", "I am the AI Voice Assistant"),
+        ("ग्राफ़ कैसे चलाऊँ?", "hi", "Space दबाइए"),
+        ("ग्राफ़ धीरे कैसे सुनूँ", "hi", "S दबाइए"),
+        ("आप क्या कर सकते हैं?", "hi", "AI वॉइस असिस्टेंट"),
+    ],
+)
+def test_questions_about_the_controls(text, lang, part):
+    kind, reply = quick_reply(BUS_A, text, lang)
+    assert kind == "controls" and part in reply
+
+
+def test_a_direct_question_uses_no_hint_and_does_not_ask_gemini():
+    tutor = fake_tutor()
+    for t in (tutor, OfflineTutor()):
+        reply = t.turn(BUS_A, req("What is the distance at 4 minutes?", level=2))
+        assert (reply.kind, reply.level, reply.verdict, reply.source) == ("reading", 2, None, "code")
+    assert tutor.calls == []
+
+
+def test_gemini_only_names_the_kind_and_code_writes_the_reply():
+    tutor = fake_tutor(answer(asks="off_topic", reply="Photosynthesis is how plants make food."))
+    reply = tutor.turn(BUS_A, req("What is photosynthesis?", level=1))
+    assert reply.kind == "off_topic" and reply.level == 1
+    assert reply.reply == off_topic_reply(BUS_A, "en")
+    assert "When did bus A stop" in reply.reply
+
+    reply = fake_tutor(answer(asks="reading")).turn(BUS_A, req("distance please, minute 4"))
+    assert reply.reply == "At 4 minutes the distance is 2 kilometres."
+    reply = fake_tutor(answer(asks="reading")).turn(BUS_A, req("I want a reading"))
+    assert "one reading at a time" in reply.reply
+    # A time asked from a distance is never looked up as a time.
+    assert "one reading at a time" in fake_tutor(answer(asks="reading")).turn(BUS_A, req("time at 2 km")).reply
+
+
+@pytest.mark.parametrize("text", ["what is the speed between 0 and 10 seconds", "what is the time when the distance is 50 m"])
+def test_gemini_calling_a_reasoning_question_a_reading_still_gets_a_hint(text):
+    # Seen in a real test: the student got "I can tell you one reading at a time" instead of a hint.
+    reply = fake_tutor(answer(asks="reading")).turn(CYCLIST, req(text, lesson="cyclist"))
+    assert reply.kind == "tutor" and reply.level == 1
+
+
+def test_a_correct_answer_is_never_brushed_off():
+    tutor = fake_tutor(answer("correct", "Well done.", asks="off_topic"))
+    assert tutor.turn(BUS_A, req("It stopped from 4 to 7 minutes, 2 km both times")).verdict == "correct"
+
+
+def test_an_unknown_kind_is_treated_as_an_answer():
+    tutor = fake_tutor(answer(asks="something else"))
+    assert tutor.turn(BUS_A, req("x")).kind == "tutor"
+    assert OfflineTutor().turn(BUS_A, req("What is photosynthesis?")).reply == fixed_hint(BUS_A, 1, "en")

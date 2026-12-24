@@ -379,6 +379,8 @@ export default function App() {
         attemptId: pilot?.id ?? null,
       })
       if (request !== tutorRequest.current) return
+      // A direct question got a direct reply: it is not the student's answer.
+      if (said && reply.kind && reply.kind !== 'tutor') turns[turns.length - 1].question = true
       setTutor((tu) => ({
         turns: [...turns, { role: 'tutor', text: reply.reply, verdict: reply.verdict }],
         level: reply.level,
@@ -791,7 +793,7 @@ export default function App() {
           )}
 
           <form className="answer" onSubmit={sendAnswer}>
-            <label htmlFor="answer">{t.answerLabel}</label>
+            <label htmlFor="answer">{coachingOn ? t.askLabel : t.answerLabel}</label>
             <div className="answer-row">
               <input
                 id="answer"

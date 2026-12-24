@@ -39,7 +39,7 @@ Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
 | `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, Hindi falling back to English |
-| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or a sample (`bus-a`, `bus-b`); an empty answer asks for a hint. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
+| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or a sample (`bus-a`, `bus-b`); an empty answer asks for a hint, and a direct question (one reading, how a key works) gets a direct reply with `kind` set. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
 | `POST /attempts` | **Pilot:** start timing one learner (a code like `L3`, never a name) on one graph, in one condition (`drishti` or `table`) |
 | `POST /attempts/{id}/events` | **Pilot:** controls the learner pressed, in batches |
 | `POST /attempts/{id}/finish` | **Pilot:** stop the clock and keep the final answer |
