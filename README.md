@@ -87,7 +87,7 @@ frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
 ### Judge walkthrough
 
 1. Open the student page and select **Bus A**. Play the graph, step through the
-   readings, and ask the assistant a question. Try both languages and table mode.
+   readings, and ask the assistant a question. Try all three languages and table mode.
 2. Open the teacher page. Two previously locked examples (cyclist distance-time
    and enrollment rate) are ready on the first launch.
 3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock

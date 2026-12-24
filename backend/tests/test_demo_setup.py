@@ -30,6 +30,16 @@ def test_fresh_demo_has_locked_graphs_and_no_pilot_data(tmp_path):
         assert len(client.get("/lessons").json()) == 1
 
 
+def test_demo_graphs_have_every_text_in_hindi_and_kannada(tmp_path):
+    scripts = {"hi": ("\u0900", "\u097f"), "kn": ("\u0c80", "\u0cff")}
+    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True))) as client:
+        for lesson in client.get("/lessons").json():
+            texts = [lesson["title"], lesson["question"], lesson["x_axis"]["label"], lesson["y_axis"]["label"]]
+            for text in texts:
+                for lang, (first, last) in scripts.items():
+                    assert any(first <= letter <= last for letter in text[lang]), (lang, text)
+
+
 def test_existing_empty_database_is_not_reseeded(tmp_path):
     create_app(Settings(data_dir=tmp_path))
     with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True))) as client:

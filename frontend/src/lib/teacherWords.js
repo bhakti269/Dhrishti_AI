@@ -27,6 +27,8 @@ export const TEACHER = {
     questionExample: 'When did the bus stop, and how do you know?',
     offlineReader: 'the offline sample reader (no API key)',
     readBy: (reader) => `Read by ${reader}. Upload textbook graphs only, never anything about students.`,
+    demoMode:
+      'Demo mode: every upload gives the Bus A sample table, not an AI reading of the photo. Use backend/samples/bus-a.png to try it, or correct the table yourself before locking.',
     uploadButton: 'Upload and read',
     uploadBusy: 'Reading the graph… (up to 30 seconds)',
     chooseFirst: 'Choose a photo of the graph first.',
@@ -35,6 +37,7 @@ export const TEACHER = {
     allGraphs: '← All graphs',
     review: 'Review:',
     readByOn: (reader, when) => `Read by ${reader}. Uploaded ${when}.`,
+    demoTableOn: (when) => `Demo sample table, not read from this image. Uploaded ${when}.`,
     couldNotRead: 'The AI could not read this image:',
     tryAgainHelp: 'This often happens when Gemini is busy. Try again in a minute, or type the table in by hand.',
     readAgain: 'Try reading again',
@@ -201,6 +204,8 @@ export const TEACHER = {
     offlineReader: 'ऑफ़लाइन नमूना रीडर (API key नहीं है)',
     readBy: (reader) =>
       `पढ़ने वाला: ${reader}। केवल पाठ्यपुस्तक के ग्राफ़ अपलोड करें, विद्यार्थियों की कोई जानकारी कभी नहीं।`,
+    demoMode:
+      'डेमो मोड: हर अपलोड पर बस A की नमूना तालिका मिलती है, AI फ़ोटो को नहीं पढ़ता। आज़माने के लिए backend/samples/bus-a.png इस्तेमाल करें, या लॉक करने से पहले तालिका खुद ठीक करें।',
     uploadButton: 'अपलोड करें और पढ़ें',
     uploadBusy: 'ग्राफ़ पढ़ा जा रहा है… (30 सेकंड तक)',
     chooseFirst: 'पहले ग्राफ़ की फ़ोटो चुनें।',
@@ -208,6 +213,7 @@ export const TEACHER = {
     allGraphs: '← सभी ग्राफ़',
     review: 'जाँच:',
     readByOn: (reader, when) => `पढ़ने वाला: ${reader}। अपलोड: ${when}।`,
+    demoTableOn: (when) => `डेमो की नमूना तालिका, इस चित्र से नहीं पढ़ी गई। अपलोड: ${when}।`,
     couldNotRead: 'AI यह चित्र नहीं पढ़ सका:',
     tryAgainHelp: 'ऐसा अक्सर तब होता है जब Gemini व्यस्त हो। एक मिनट बाद फिर कोशिश करें, या तालिका हाथ से लिखें।',
     readAgain: 'फिर से पढ़ने की कोशिश करें',
@@ -379,6 +385,8 @@ export const TEACHER = {
     offlineReader: 'ಆಫ್‌ಲೈನ್ ಮಾದರಿ ರೀಡರ್ (API key ಇಲ್ಲ)',
     readBy: (reader) =>
       `ಓದುವುದು: ${reader}. ಪಠ್ಯಪುಸ್ತಕದ ಗ್ರಾಫ್‌ಗಳನ್ನು ಮಾತ್ರ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, ವಿದ್ಯಾರ್ಥಿಗಳ ಬಗ್ಗೆ ಯಾವ ಮಾಹಿತಿಯನ್ನೂ ಎಂದಿಗೂ ಬೇಡ.`,
+    demoMode:
+      'ಡೆಮೊ ಮೋಡ್: ಪ್ರತಿ ಅಪ್‌ಲೋಡ್‌ಗೆ ಬಸ್ A ಯ ಮಾದರಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತದೆ, AI ಫೋಟೋವನ್ನು ಓದುವುದಿಲ್ಲ. ಪ್ರಯತ್ನಿಸಲು backend/samples/bus-a.png ಬಳಸಿ, ಅಥವಾ ಲಾಕ್ ಮಾಡುವ ಮೊದಲು ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಸರಿಪಡಿಸಿ.',
     uploadButton: 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಓದಿ',
     uploadBusy: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ… (30 ಸೆಕೆಂಡ್ ವರೆಗೆ)',
     chooseFirst: 'ಮೊದಲು ಗ್ರಾಫ್‌ನ ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಿ.',
@@ -386,6 +394,7 @@ export const TEACHER = {
     allGraphs: '← ಎಲ್ಲಾ ಗ್ರಾಫ್‌ಗಳು',
     review: 'ಪರಿಶೀಲನೆ:',
     readByOn: (reader, when) => `ಓದಿದ್ದು: ${reader}. ಅಪ್‌ಲೋಡ್: ${when}.`,
+    demoTableOn: (when) => `ಡೆಮೊ ಮಾದರಿ ಕೋಷ್ಟಕ, ಈ ಚಿತ್ರದಿಂದ ಓದಿದ್ದಲ್ಲ. ಅಪ್‌ಲೋಡ್: ${when}.`,
     couldNotRead: 'AI ಈ ಚಿತ್ರವನ್ನು ಓದಲು ಆಗಲಿಲ್ಲ:',
     tryAgainHelp:
       'Gemini ಮೇಲೆ ಹೆಚ್ಚು ಒತ್ತಡ ಇದ್ದಾಗ ಹೀಗೆ ಆಗುತ್ತದೆ. ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಬರೆಯಿರಿ.',

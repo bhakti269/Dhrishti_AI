@@ -2,7 +2,7 @@
 
 `graphs.json` is a snapshot of the two teacher-locked graph records already
 included with this repository (cyclist distance-time and primary-school
-enrollment rate). Their matching original uploads are the tracked PNGs in
+enrollment rate), with their text in English, Hindi and Kannada. Their matching original uploads are the tracked PNGs in
 `backend/data/uploads`. This snapshot contains graph information only, not
 learner attempts or answers.
 
