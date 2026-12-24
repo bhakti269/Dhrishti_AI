@@ -9,12 +9,16 @@ Then open http://127.0.0.1:8000/docs to try the endpoints.
 import logging
 import re
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from threading import Thread
+from typing import Literal
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi import Path as ApiPath
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel, Field
 
 from .config import Settings, get_settings
 from .db import GraphStore
@@ -37,7 +41,6 @@ from .samples import SAMPLE_LESSONS
 from .tutor import Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import (
-    Bilingual,
     Flag,
     GraphRecord,
     GraphTable,
@@ -45,14 +48,21 @@ from .schemas import (
     LessonAxis,
     LockRequest,
     ReviewEdit,
+    Words,
 )
 from .validation import normalize_table, tilt_flag, validate_table
+from .voice import MAX_CHARS, KannadaVoice, VoiceError
 
 log = logging.getLogger("drishti")
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 ATTEMPT_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The attempt's id")
 MAX_POINTS = 100
+
+
+class SpeechRequest(BaseModel):
+    lang: Literal["kn"]
+    text: str = Field(min_length=1, max_length=MAX_CHARS)
 
 
 def now() -> str:
@@ -79,28 +89,37 @@ def lock_blockers(record: GraphRecord) -> list[str]:
 
 
 def to_lesson(record: GraphRecord) -> Lesson:
-    """A locked graph in the sound player's format. Missing Hindi falls back to English."""
-    table, hi = record.table, record.hindi
+    """A locked graph in the sound player's format. Missing Hindi or Kannada falls back to English."""
+    table = record.table
 
-    def both(en: str, hindi: str) -> Bilingual:
-        return Bilingual(en=en, hi=hindi.strip() or en)
+    def words(en: str, field: str) -> Words:
+        return Words(en=en, hi=getattr(record.hindi, field).strip(), kn=getattr(record.kannada, field).strip())
 
-    def axis(a, hindi_label: str) -> LessonAxis:
-        return LessonAxis(label=both(a.label, hindi_label), unit=a.unit, min=a.min, max=a.max, tick_step=a.tick_step)
+    def axis(a, field: str) -> LessonAxis:
+        return LessonAxis(label=words(a.label, field), unit=a.unit, min=a.min, max=a.max, tick_step=a.tick_step)
 
     return Lesson(
         id=record.id,
-        title=both(table.title, hi.title),
-        question=both(record.question, hi.question),
-        x_axis=axis(table.x_axis, hi.x_label),
-        y_axis=axis(table.y_axis, hi.y_label),
+        title=words(table.title, "title"),
+        question=words(record.question, "question"),
+        x_axis=axis(table.x_axis, "x_label"),
+        y_axis=axis(table.y_axis, "y_label"),
         points=table.points,
         status=record.status,
     )
 
 
 def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tutor | None = None) -> FastAPI:
-    app = FastAPI(title="Drishti AI backend", version="0.5.0")
+    voice = KannadaVoice(settings.voice_dir)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        # Loading the voice takes a few seconds, so do it before a student needs it.
+        if voice.ready:
+            Thread(target=voice.warm_up, daemon=True).start()
+        yield
+
+    app = FastAPI(title="Drishti AI backend", version="0.5.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.allowed_origins,
@@ -123,7 +142,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         settings.tutor,
         settings.gemini_api_key,
         settings.tutor_model,
-        settings.gemini_fallback_model,
+        # The backup: the graph reader's model, unless the tutor already uses it.
+        settings.gemini_model if settings.gemini_model != settings.tutor_model else settings.gemini_fallback_model,
     )
 
     def read(png: bytes, rotated_by: float) -> dict:
@@ -165,6 +185,16 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(status_code=409, detail="This attempt is already finished.")
         return attempt
 
+    @app.post("/speech")
+    def speech(request: SpeechRequest) -> Response:
+        """A text spoken in Kannada, as a WAV file. Made on this computer."""
+        if not voice.ready:
+            raise HTTPException(status_code=503, detail="The Kannada voice is not set up.")
+        try:
+            return Response(voice.speak(request.text), media_type="audio/wav")
+        except VoiceError as exc:
+            raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     @app.get("/health")
     def health() -> dict:
         """Is the backend up, and which extractor does it use? (Never shows the key.)"""
@@ -173,6 +203,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             "extractor": settings.extractor,
             "model": settings.gemini_model if settings.extractor == "gemini" else None,
             "key_configured": bool(settings.gemini_api_key),
+            "voices": ["kn"] if voice.ready else [],  # for browsers without one of their own
             "tutor": settings.tutor,
             "tutor_model": settings.tutor_model if settings.tutor == "gemini" else None,
         }
@@ -246,6 +277,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
                 "warnings": warnings,
                 "question": edit.question.strip(),
                 "hindi": edit.hindi,
+                "kannada": edit.kannada,
                 "error": None,
             }
         )

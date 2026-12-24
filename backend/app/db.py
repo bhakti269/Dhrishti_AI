@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import contextmanager
 from pathlib import Path
 
-from .schemas import Flag, GraphRecord, GraphTable, HindiText
+from .schemas import Flag, GraphRecord, GraphTable, TeacherText
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS graphs (
@@ -22,11 +22,12 @@ CREATE TABLE IF NOT EXISTS graphs (
 )
 """
 
-# Columns added in Phase 3. A database made by Phase 2 gets them on start.
+# Columns added later. An older database gets them on start.
 NEW_COLUMNS = {
     "hindi_json": "TEXT NOT NULL DEFAULT '{}'",
     "rotated_by": "REAL NOT NULL DEFAULT 0",
     "locked_at": "TEXT",
+    "kannada_json": "TEXT NOT NULL DEFAULT '{}'",
 }
 
 
@@ -55,8 +56,8 @@ class GraphStore:
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO graphs (id, status, question, image_file, table_json, problems_json,"
-                " warnings_json, extractor, error, created_at, hindi_json, rotated_by, locked_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " warnings_json, extractor, error, created_at, hindi_json, kannada_json, rotated_by, locked_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record.id,
                     record.status,
@@ -66,18 +67,18 @@ class GraphStore:
                     record.extractor,
                     record.error,
                     record.created_at,
-                    *_changeable(record)[4:6],
+                    *_changeable(record)[4:7],
                     record.locked_at,
                 ),
             )
 
     def update(self, record: GraphRecord) -> None:
         """Save the teacher's edits, a status change (lock or unlock) or a new reading."""
-        status, table_json, problems_json, warnings_json, hindi_json, rotated_by = _changeable(record)
+        status, table_json, problems_json, warnings_json, hindi_json, kannada_json, _ = _changeable(record)
         with self._connect() as conn:
             conn.execute(
                 "UPDATE graphs SET status = ?, question = ?, table_json = ?, problems_json = ?,"
-                " warnings_json = ?, hindi_json = ?, locked_at = ?, extractor = ?, error = ? WHERE id = ?",
+                " warnings_json = ?, hindi_json = ?, kannada_json = ?, locked_at = ?, extractor = ?, error = ? WHERE id = ?",
                 (
                     status,
                     record.question,
@@ -85,6 +86,7 @@ class GraphStore:
                     problems_json,
                     warnings_json,
                     hindi_json,
+                    kannada_json,
                     record.locked_at,
                     record.extractor,
                     record.error,
@@ -117,6 +119,7 @@ def _changeable(record: GraphRecord) -> tuple:
         json.dumps(record.problems),
         json.dumps([w.model_dump() for w in record.warnings]),
         record.hindi.model_dump_json(),
+        record.kannada.model_dump_json(),
         record.rotated_by,
     )
 
@@ -132,7 +135,8 @@ def _to_record(row: sqlite3.Row) -> GraphRecord:
         extractor=row["extractor"],
         error=row["error"],
         created_at=row["created_at"],
-        hindi=HindiText.model_validate_json(row["hindi_json"]),
+        hindi=TeacherText.model_validate_json(row["hindi_json"]),
+        kannada=TeacherText.model_validate_json(row["kannada_json"]),
         rotated_by=row["rotated_by"],
         locked_at=row["locked_at"],
     )

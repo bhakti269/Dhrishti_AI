@@ -17,12 +17,13 @@ describe('errorKeyFor', () => {
     expect(errorKeyFor('something-new')).toBe('listenFailed')
   })
 
-  it('has every message in English and Hindi', () => {
+  it('has every message in English, Hindi and Kannada', () => {
     const codes = ['not-allowed', 'audio-capture', 'no-speech', 'network', 'language-not-supported', 'x']
     for (const code of codes) {
       const key = errorKeyFor(code)
       expect(typeof UI.en[key]).toBe('string')
       expect(typeof UI.hi[key]).toBe('string')
+      expect(typeof UI.kn[key]).toBe('string')
     }
   })
 })

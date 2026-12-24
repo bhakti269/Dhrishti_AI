@@ -15,5 +15,5 @@ Code map:
 - `src/lib/sonify.js`: value-to-pitch mapping, validation, segment detection. Deterministic, unit tested.
 - `src/lib/audioEngine.js`: plays notes and tick clicks with the Web Audio API.
 - `src/lib/speech.js`: text-to-speech with the browser's voices, Hindi with an English fallback.
-- `src/lib/words.js`: everything the app says, in English and Hindi.
+- `src/lib/words.js`: everything the student page says, in English, Hindi and Kannada.
 - `src/components/GraphPicture.jsx`: the high-contrast picture for low-vision students.

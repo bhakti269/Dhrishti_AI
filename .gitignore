@@ -24,6 +24,9 @@ backend/my-photos/
 *.sqlite
 uploads/
 
+# The optional Kannada voice (77 MB): made by backend/scripts/get_kannada_voice.py.
+backend/voices/
+
 # Editors, tools and OS
 .claude/
 .vscode/

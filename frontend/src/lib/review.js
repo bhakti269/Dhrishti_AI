@@ -7,11 +7,12 @@
 const EMPTY_AXIS = { label: '', unit: '', min: '', max: '', tick_step: '' }
 const EMPTY_POINTS = [{ x: '', y: '' }, { x: '', y: '' }]
 
-function axisForm(axis, labelHi) {
+function axisForm(axis, labelHi, labelKn) {
   const a = axis ?? EMPTY_AXIS
   return {
     label: a.label,
     label_hi: labelHi ?? '',
+    label_kn: labelKn ?? '',
     unit: a.unit,
     min: String(a.min),
     max: String(a.max),
@@ -23,13 +24,16 @@ function axisForm(axis, labelHi) {
 export function recordToForm(record) {
   const table = record.table
   const hi = record.hindi ?? {}
+  const kn = record.kannada ?? {}
   return {
     title: table?.title ?? '',
     title_hi: hi.title ?? '',
+    title_kn: kn.title ?? '',
     question: record.question ?? '',
     question_hi: hi.question ?? '',
-    x: axisForm(table?.x_axis, hi.x_label),
-    y: axisForm(table?.y_axis, hi.y_label),
+    question_kn: kn.question ?? '',
+    x: axisForm(table?.x_axis, hi.x_label, kn.x_label),
+    y: axisForm(table?.y_axis, hi.y_label, kn.y_label),
     points: (table?.points ?? EMPTY_POINTS).map((p) => ({
       x: String(p.x),
       y: String(p.y),
@@ -70,16 +74,13 @@ export function formToEdit(form) {
     })),
     confidence_notes: form.confidence_notes,
   }
-  const edit = {
-    table,
-    question: form.question.trim(),
-    hindi: {
-      title: form.title_hi.trim(),
-      question: form.question_hi.trim(),
-      x_label: form.x.label_hi.trim(),
-      y_label: form.y.label_hi.trim(),
-    },
-  }
+  const typedIn = (code) => ({
+    title: form[`title_${code}`].trim(),
+    question: form[`question_${code}`].trim(),
+    x_label: form.x[`label_${code}`].trim(),
+    y_label: form.y[`label_${code}`].trim(),
+  })
+  const edit = { table, question: form.question.trim(), hindi: typedIn('hi'), kannada: typedIn('kn') }
   return { edit, errors }
 }
 
@@ -92,13 +93,13 @@ export function previewGraph(form) {
   if (!(xa.max > xa.min && ya.max > ya.min && xa.tick_step > 0 && ya.tick_step > 0)) return null
   if ((xa.max - xa.min) / xa.tick_step > 200 || (ya.max - ya.min) / ya.tick_step > 200) return null
   for (let i = 1; i < points.length; i += 1) if (points[i].x <= points[i - 1].x) return null
-  const both = (en, hi) => ({ en, hi: hi || en })
+  const words = (en, field) => ({ en, hi: edit.hindi[field] || en, kn: edit.kannada[field] || en })
   return {
     id: 'preview',
-    title: both(edit.table.title, edit.hindi.title),
-    question: both(edit.question, edit.hindi.question),
-    x_axis: { ...xa, label: both(xa.label, edit.hindi.x_label) },
-    y_axis: { ...ya, label: both(ya.label, edit.hindi.y_label) },
+    title: words(edit.table.title, 'title'),
+    question: words(edit.question, 'question'),
+    x_axis: { ...xa, label: words(xa.label, 'x_label') },
+    y_axis: { ...ya, label: words(ya.label, 'y_label') },
     points,
   }
 }
@@ -115,10 +116,4 @@ export function applySuggestion(form, flag) {
 // Has the teacher changed anything since the last save?
 export function sameForm(a, b) {
   return JSON.stringify(a) === JSON.stringify(b)
-}
-
-export const STATUS_TEXT = {
-  NEEDS_REVIEW: 'Needs review',
-  LOCKED: 'Locked: students can hear it',
-  EXTRACTION_FAILED: 'Could not be read',
 }

@@ -24,6 +24,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from .schemas import Lang
+
 # Letters, digits, spaces and dashes. It must also contain a digit ("L3",
 # "Learner 3"), so a plain name like "Ravi" is refused.
 LEARNER_PATTERN = r"^[A-Za-z0-9 -]{1,20}$"
@@ -74,7 +76,7 @@ class AttemptStart(BaseModel):
     lesson_id: str = Field(max_length=40)
     condition: Literal["drishti", "table"]
     coaching: bool = True
-    lang: Literal["en", "hi"] = "en"
+    lang: Lang = "en"
 
     @field_validator("learner")
     @classmethod

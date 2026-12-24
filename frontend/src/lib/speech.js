@@ -1,48 +1,132 @@
 // Text-to-speech with the browser's built-in speechSynthesis.
-// Which voices exist depends on the device: we check for a Hindi voice
-// and the app falls back to English when there is none.
+// Which voices exist depends on the device and the browser. Some voices, such
+// as Edge's Hindi and Kannada ones, run on the internet and can fail. A blind
+// student must never be left in silence, so after a failure those voices are
+// skipped. Then our backend speaks, if it has a voice for the language (Chrome
+// has no Kannada voice at all), or else the app speaks English.
+
+import { api } from './api.js'
+
+let onlineFailed = false
+let backendFailed = false
+let backendVoices = [] // languages the backend can speak, e.g. ['kn']
+let playing = null // the backend's sound that is playing now
+let newest = 0 // only the newest message may speak
 
 function supported() {
   return typeof window !== 'undefined' && 'speechSynthesis' in window
 }
 
-function voices() {
-  return supported() ? window.speechSynthesis.getVoices() : []
+function voicesFor(lang) {
+  if (!supported()) return []
+  return window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().startsWith(lang) && (v.localService || !onlineFailed))
 }
 
+// Is there a voice for this language that has not failed? (The browser loads
+// its voices late, so ask each time instead of keeping the answer.)
 export function hasVoice(lang) {
-  return voices().some((v) => v.lang.toLowerCase().startsWith(lang))
+  return voicesFor(lang).length > 0 || backendSpeaks(lang)
 }
 
-// Voices load after the page; call back when the list changes.
-export function onVoicesChanged(callback) {
-  if (!supported()) return () => {}
-  window.speechSynthesis.addEventListener('voiceschanged', callback)
-  return () => window.speechSynthesis.removeEventListener('voiceschanged', callback)
+function backendSpeaks(lang) {
+  return !backendFailed && backendVoices.includes(lang)
+}
+
+export function setBackendVoices(languages) {
+  backendVoices = languages
+}
+
+// Give the voices that failed another chance, for example when the student picks a language.
+export function retryVoices() {
+  onlineFailed = false
+  backendFailed = false
 }
 
 function pickVoice(lang) {
-  const list = voices().filter((v) => v.lang.toLowerCase().startsWith(lang))
-  const indian = list.find((v) => v.lang.toLowerCase().endsWith('-in'))
-  return indian || list[0] || null
+  const list = voicesFor(lang)
+  return list.find((v) => v.lang.toLowerCase().endsWith('-in')) || list[0] || null
 }
 
 // onEnd (optional) runs when the voice has finished speaking.
-export function speak(text, lang, onEnd) {
+// onFail (optional) runs instead when no voice could speak this language.
+export function speak(text, lang, { onEnd, onFail } = {}) {
+  stopSpeaking()
+  const mine = newest
+  const voice = pickVoice(lang)
+  if (!voice && backendSpeaks(lang)) {
+    speakFromBackend(text, lang, mine, { onEnd, onFail })
+    return
+  }
   if (!supported()) {
     onEnd?.()
     return
   }
-  window.speechSynthesis.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
-  const voice = pickVoice(lang)
   if (voice) utterance.voice = voice
-  utterance.lang = lang === 'hi' ? 'hi-IN' : 'en-IN'
+  utterance.lang = `${lang}-IN`
   utterance.rate = 0.95
   if (onEnd) utterance.onend = onEnd
+  utterance.onerror = (event) => {
+    // "interrupted" and "canceled" mean a newer message took over.
+    if (mine !== newest || event.error === 'interrupted' || event.error === 'canceled') return
+    console.warn('Voice error:', event.error)
+    if (voice && !voice.localService && !onlineFailed) {
+      onlineFailed = true
+      if (hasVoice(lang)) {
+        speak(text, lang, { onEnd, onFail }) // once more, with another voice
+        return
+      }
+    }
+    if (onFail) onFail()
+    else onEnd?.()
+  }
   window.speechSynthesis.speak(utterance)
 }
 
+// Play one sound; the promise ends when the sound does.
+function playToEnd(sound) {
+  const url = URL.createObjectURL(sound)
+  return new Promise((resolve, reject) => {
+    playing = new Audio(url)
+    playing.onended = resolve
+    playing.onerror = () => reject(new Error('the sound could not be played'))
+    playing.play().catch(reject)
+  }).finally(() => URL.revokeObjectURL(url))
+}
+
+// Sentence by sentence, so a long message starts quickly: the next sentence
+// is made while this one is spoken.
+async function speakFromBackend(text, lang, mine, { onEnd, onFail }) {
+  const sentences = text.split(/(?<=[.?!।])\s+/).filter((s) => s.trim())
+  const make = (i) => {
+    const sound = i < sentences.length ? api.speech(sentences[i], lang) : null
+    sound?.catch(() => {}) // a failure is handled when we get to that sentence
+    return sound
+  }
+  try {
+    let next = make(0)
+    for (let i = 0; i < sentences.length; i += 1) {
+      const sound = await next
+      if (mine !== newest) return // a newer message took over while we waited
+      next = make(i + 1)
+      await playToEnd(sound)
+      if (mine !== newest) return
+    }
+    onEnd?.()
+  } catch (err) {
+    if (mine !== newest) return
+    console.warn('Voice error:', err.message)
+    backendFailed = true
+    if (onFail) onFail()
+    else onEnd?.()
+  }
+}
+
 export function stopSpeaking() {
+  newest += 1
+  playing?.pause()
+  playing = null
   if (supported()) window.speechSynthesis.cancel()
 }

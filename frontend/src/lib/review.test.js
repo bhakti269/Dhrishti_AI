@@ -4,6 +4,7 @@ import { applySuggestion, formToEdit, previewGraph, recordToForm, sameForm } fro
 const RECORD = {
   question: 'When did the bus stop?',
   hindi: { title: 'बस का ग्राफ़', question: '', x_label: 'समय', y_label: '' },
+  kannada: { title: '', question: 'ಬಸ್ ಯಾವಾಗ ನಿಂತಿತು?', x_label: '', y_label: 'ದೂರ' },
   table: {
     title: 'Distance-time graph of a bus',
     x_axis: { label: 'Time', unit: 'minutes', min: 0, max: 10, tick_step: 1 },
@@ -24,6 +25,13 @@ describe('review form', () => {
     expect(edit.table).toEqual(RECORD.table)
     expect(edit.question).toBe(RECORD.question)
     expect(edit.hindi).toEqual(RECORD.hindi)
+    expect(edit.kannada).toEqual(RECORD.kannada)
+  })
+
+  it('previews each language, and uses English where nothing was typed', () => {
+    const preview = previewGraph(recordToForm(RECORD))
+    expect(preview.y_axis.label).toEqual({ en: 'Distance', hi: 'Distance', kn: 'ದೂರ' })
+    expect(preview.title.kn).toBe('Distance-time graph of a bus')
   })
 
   it('starts empty when the AI could not read the photo, so nothing made up can be saved', () => {
@@ -73,8 +81,8 @@ describe('review form', () => {
 describe('preview', () => {
   it('uses Hindi where given and English otherwise', () => {
     const g = previewGraph(recordToForm(RECORD))
-    expect(g.title).toEqual({ en: 'Distance-time graph of a bus', hi: 'बस का ग्राफ़' })
-    expect(g.y_axis.label).toEqual({ en: 'Distance', hi: 'Distance' })
+    expect(g.title).toEqual({ en: 'Distance-time graph of a bus', hi: 'बस का ग्राफ़', kn: 'Distance-time graph of a bus' })
+    expect(g.y_axis.label).toEqual({ en: 'Distance', hi: 'Distance', kn: 'ದೂರ' })
     expect(g.points).toHaveLength(3)
   })
 

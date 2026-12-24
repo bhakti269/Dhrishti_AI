@@ -8,6 +8,7 @@ contrastVersion) so the sound and the tutor never disagree.
 
 import re
 from dataclasses import dataclass
+from itertools import combinations
 
 from .schemas import Lesson, Point
 
@@ -130,7 +131,16 @@ def matched_readings(lesson: Lesson, text: str) -> str:
     if other:
         parts.append(f"other numbers (not readings): {', '.join(fmt(n) for n in other)}")
     check = "The answer mentions " + "; ".join(parts) + "."
-    for s in _parts_with_evidence(lesson, said):
+    if is_constant_rate(lesson.points):
+        # One steady rate: any two correct readings are evidence for the whole graph.
+        pairs = [Segment(a.x, b.x, a.y, b.y) for a, b in combinations(lesson.points, 2)]
+        if _parts_with_evidence(pairs, said):
+            check += (
+                " The rate is the same everywhere in this graph, and the answer gives two correct readings: that is "
+                "complete evidence for the whole graph, so an answer that also says it changed or moved steadily is correct."
+            )
+        return check
+    for s in _parts_with_evidence(segments(lesson.points), said):
         check += (
             f" It gives two correct readings for the part from {fmt(s.from_x)} to {fmt(s.to_x)} {xa.unit}: "
             "that is complete evidence for this part, if it is the part the question asks about."
@@ -138,10 +148,10 @@ def matched_readings(lesson: Lesson, text: str) -> str:
     return check
 
 
-def _parts_with_evidence(lesson: Lesson, said: list[float]) -> list[Segment]:
+def _parts_with_evidence(parts: list[Segment], said: list[float]) -> list[Segment]:
     """Parts of the graph whose two times and right values are all in the answer."""
     found = []
-    for s in segments(lesson.points):
+    for s in parts:
         rest = list(said)
         needed = [s.from_x, s.to_x, s.from_y] + ([] if s.kind == "flat" else [s.to_y])
         for n in needed:
@@ -153,12 +163,12 @@ def _parts_with_evidence(lesson: Lesson, said: list[float]) -> list[Segment]:
     return found
 
 
-DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+INDIAN_DIGITS = str.maketrans("०१२३४५६७८९೦೧೨೩೪೫೬೭೮೯", "0123456789" * 2)
 NUMBER = re.compile(r"\d+(?:\.\d+)?")  # "4,7" is a list, not 4.7
 
 
 def numbers_in(text: str) -> list[float]:
-    found = NUMBER.findall(text.translate(DEVANAGARI_DIGITS))
+    found = NUMBER.findall(text.translate(INDIAN_DIGITS))
     return [float(n) for n in found]
 
 

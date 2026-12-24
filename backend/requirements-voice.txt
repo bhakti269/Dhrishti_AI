@@ -1,0 +1,5 @@
+# Optional: the Kannada voice for browsers that have none, such as Chrome.
+# After installing this, run: python scripts/get_kannada_voice.py
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4
+espeakng-loader==0.2.4

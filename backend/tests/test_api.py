@@ -16,7 +16,7 @@ class FailingExtractor:
 
 
 def make_client(tmp_path, extractor=None) -> TestClient:
-    settings = Settings(extractor="mock", data_dir=tmp_path)
+    settings = Settings(extractor="mock", data_dir=tmp_path, voice_dir=tmp_path / "no-voice")
     return TestClient(create_app(settings, extractor or MockExtractor()))
 
 
@@ -32,7 +32,7 @@ def upload(client, question="When did the bus stop, and how do you know?"):
 
 def test_health_never_shows_a_key(client):
     body = client.get("/health").json()
-    assert body == {"status": "ok", "extractor": "mock", "model": None, "key_configured": False, "tutor": "offline", "tutor_model": None}
+    assert body == {"status": "ok", "extractor": "mock", "model": None, "key_configured": False, "voices": [], "tutor": "offline", "tutor_model": None}
 
 
 def test_upload_reads_and_checks_the_graph(client):

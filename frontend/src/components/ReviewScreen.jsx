@@ -1,22 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api.js'
 import { AudioEngine } from '../lib/audioEngine.js'
-import { STATUS_TEXT, applySuggestion, formToEdit, previewGraph, recordToForm, sameForm } from '../lib/review.js'
+import { applySuggestion, formToEdit, previewGraph, recordToForm, sameForm } from '../lib/review.js'
 import { withFrequencies } from '../lib/sonify.js'
+import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import GraphPicture from './GraphPicture.jsx'
 
 const NO_MARK = { start: null, end: null }
+// The languages a graph's text can be typed in: the end of the form's field
+// names (title, title_hi, title_kn) and the names of the labels in TEACHER.
+const TEXT_LANGUAGES = [
+  { code: 'en', end: '', title: 'titleEn', question: 'questionEn', label: 'label' },
+  { code: 'hi', end: '_hi', title: 'titleHi', question: 'questionHi', label: 'labelHi' },
+  { code: 'kn', end: '_kn', title: 'titleKn', question: 'questionKn', label: 'labelKn' },
+]
 
 // The photo next to the table the AI read. The teacher corrects it, saves
 // (the backend checks it again), and locks it. Only locked graphs reach students.
-export default function ReviewScreen({ id }) {
+export default function ReviewScreen({ id, lang }) {
+  const t = TEACHER[lang]
   const [record, setRecord] = useState(null)
   const [form, setForm] = useState(null)
   const [saved, setSaved] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(null) // the name of a message in TEACHER
   const [engine] = useState(() => new AudioEngine())
   const [listening, setListening] = useState(false)
 
@@ -35,7 +44,7 @@ export default function ReviewScreen({ id }) {
   const preview = useMemo(() => (form ? previewGraph(form) : null), [form])
 
   if (!record || !form) {
-    return error ? <p role="alert" className="notice error">{error}</p> : <p>Loading…</p>
+    return error ? <p role="alert" className="notice error">{teacherMessage(error, lang)}</p> : <p>{t.loading}</p>
   }
 
   const locked = record.status === 'LOCKED'
@@ -43,9 +52,9 @@ export default function ReviewScreen({ id }) {
   const general = record.warnings.filter((w) => w.point === null)
   const flagsFor = (i) => record.warnings.filter((w) => w.point === i + 1)
   const blockers = [
-    ...(record.table ? record.problems : ['There is no table yet. Type the readings in and save.']),
-    ...(!saved.question.trim() ? ['Add the question for your students and save.'] : []),
-    ...(dirty ? ['You have unsaved changes. Save them first.'] : []),
+    ...(record.table ? record.problems.map((p) => teacherMessage(p, lang)) : [t.noTable]),
+    ...(!saved.question.trim() ? [t.noQuestion] : []),
+    ...(dirty ? [t.unsaved] : []),
   ]
   const canLock = !locked && record.status === 'NEEDS_REVIEW' && blockers.length === 0 && confirmed
 
@@ -54,13 +63,13 @@ export default function ReviewScreen({ id }) {
   const setPoint = (i, key, value) =>
     setForm((f) => ({ ...f, points: f.points.map((p, k) => (k === i ? { ...p, [key]: value } : p)) }))
 
-  async function run(action, message) {
+  async function run(action, done) {
     setBusy(true)
     setError('')
-    setNotice('')
+    setNotice(null)
     try {
       show(await action())
-      setNotice(message)
+      setNotice(done)
       setConfirmed(false)
     } catch (e) {
       setError(e.message)
@@ -72,11 +81,11 @@ export default function ReviewScreen({ id }) {
   function save() {
     const { edit, errors } = formToEdit(form)
     if (errors.length) {
-      setNotice('')
+      setNotice(null)
       setError(errors.join(' '))
       return
     }
-    run(() => api.save(id, edit), 'Saved and checked again.')
+    run(() => api.save(id, edit), 'saveDone')
   }
 
   function listen() {
@@ -100,11 +109,11 @@ export default function ReviewScreen({ id }) {
   return (
     <div className="review">
       <p>
-        <a href="#/teacher">← All graphs</a>
+        <a href="#/teacher">{t.allGraphs}</a>
       </p>
       <h2>
-        Review: {record.table?.title || 'Untitled graph'}{' '}
-        <span className={`badge ${record.status}`}>{STATUS_TEXT[record.status] ?? record.status}</span>
+        {t.review} {graphTitle(record, lang)}{' '}
+        <span className={`badge ${record.status}`}>{t.status[record.status] ?? record.status}</span>
       </h2>
       <p className="hint">
         {record.extractor === 'mock' ? 'Demo sample table (not AI-extracted from this image)' : `Read by ${record.extractor}`}.
@@ -112,85 +121,79 @@ export default function ReviewScreen({ id }) {
       </p>
       {record.error && (
         <div className="notice error">
-          <p>The AI could not read this image: {record.error}</p>
-          <p>This often happens when Gemini is busy. Try again in a minute, or type the table in by hand.</p>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => run(() => api.readAgain(id), 'Read again. Please check the table.')}
-          >
-            {busy ? 'Reading the graph…' : 'Try reading again'}
+          <p>
+            {t.couldNotRead} {teacherMessage(record.error, lang)}
+          </p>
+          <p>{t.tryAgainHelp}</p>
+          <button type="button" disabled={busy} onClick={() => run(() => api.readAgain(id), 'readAgainDone')}>
+            {busy ? t.readingGraph : t.readAgain}
           </button>
         </div>
       )}
 
       <div className="review-grid">
         <figure className="photo">
-          <img src={api.imageUrl(id)} alt="The uploaded graph, after straightening and contrast clean-up" />
-          <figcaption>Compare every reading with this photo.</figcaption>
+          <img src={api.imageUrl(id)} alt={t.photoAlt} />
+          <figcaption>{t.photoCaption}</figcaption>
         </figure>
 
         <fieldset className="review-form" disabled={locked || busy}>
-          <legend className="sr-only">The graph table</legend>
+          <legend className="sr-only">{t.tableLegend}</legend>
 
           {general.length > 0 && (
             <div className="notice warn">
-              <h3>Please check</h3>
+              <h3>{t.pleaseCheck}</h3>
               <ul>
                 {general.map((w, k) => (
-                  <li key={k}>{w.message}</li>
+                  <li key={k}>{teacherMessage(w.message, lang)}</li>
                 ))}
               </ul>
             </div>
           )}
 
-          <h3>Title and question</h3>
-          <div className="pair">
-            <label className="stack">
-              <span>Title (English)</span>
-              <input value={form.title} onChange={(e) => set('title', e.target.value)} />
-            </label>
-            <label className="stack">
-              <span>Title (Hindi)</span>
-              <input lang="hi" value={form.title_hi} onChange={(e) => set('title_hi', e.target.value)} />
-            </label>
-            <label className="stack">
-              <span>Question (English)</span>
-              <textarea rows={3} maxLength={500} value={form.question} onChange={(e) => set('question', e.target.value)} />
-            </label>
-            <label className="stack">
-              <span>Question (Hindi)</span>
-              <textarea
-                lang="hi"
-                rows={3}
-                maxLength={500}
-                value={form.question_hi}
-                onChange={(e) => set('question_hi', e.target.value)}
-              />
-            </label>
-          </div>
-          <p className="hint">Leave Hindi empty to use English for now.</p>
+          <h3>{t.titleAndQuestion}</h3>
+          {TEXT_LANGUAGES.map(({ code, end, title, question }) => (
+            <div key={code} className="pair">
+              <label className="stack">
+                <span>{t[title]}</span>
+                <input lang={code} value={form[`title${end}`]} onChange={(e) => set(`title${end}`, e.target.value)} />
+              </label>
+              <label className="stack">
+                <span>{t[question]}</span>
+                <textarea
+                  lang={code}
+                  rows={3}
+                  maxLength={500}
+                  value={form[`question${end}`]}
+                  onChange={(e) => set(`question${end}`, e.target.value)}
+                />
+              </label>
+            </div>
+          ))}
+          <p className="hint">{t.otherLanguagesHelp}</p>
 
-          <h3>Axes</h3>
+          <h3>{t.axes}</h3>
           {['x', 'y'].map((name) => (
             <fieldset key={name} className="axis-row">
-              <legend>{name === 'x' ? 'Across (x axis)' : 'Up (y axis)'}</legend>
-              <label className="stack">
-                <span>Label</span>
-                <input value={form[name].label} onChange={(e) => setAxis(name, 'label', e.target.value)} />
-              </label>
-              <label className="stack">
-                <span>Label (Hindi)</span>
-                <input lang="hi" value={form[name].label_hi} onChange={(e) => setAxis(name, 'label_hi', e.target.value)} />
-              </label>
+              <legend>{name === 'x' ? t.xAxis : t.yAxis}</legend>
+              {TEXT_LANGUAGES.map(({ code, end, label }) => (
+                <label key={code} className="stack">
+                  <span>{t[label]}</span>
+                  <input
+                    lang={code}
+                    value={form[name][`label${end}`]}
+                    onChange={(e) => setAxis(name, `label${end}`, e.target.value)}
+                  />
+                </label>
+              ))}
               <label className="stack short">
-                <span>Unit</span>
+                <span>{t.unit}</span>
                 <input value={form[name].unit} onChange={(e) => setAxis(name, 'unit', e.target.value)} />
               </label>
               {[
-                ['min', 'From'],
-                ['max', 'To'],
-                ['tick_step', 'Step'],
+                ['min', t.from],
+                ['max', t.to],
+                ['tick_step', t.step],
               ].map(([key, text]) => (
                 <label key={key} className="stack short">
                   <span>{text}</span>
@@ -200,16 +203,16 @@ export default function ReviewScreen({ id }) {
             </fieldset>
           ))}
 
-          <h3>Readings</h3>
+          <h3>{t.readings}</h3>
           <table className="readings">
             <thead>
               <tr>
                 <th scope="col">#</th>
-                <th scope="col">x ({form.x.unit || 'no unit'})</th>
-                <th scope="col">y ({form.y.unit || 'no unit'})</th>
-                <th scope="col">Check</th>
+                <th scope="col">x ({form.x.unit || t.noUnit})</th>
+                <th scope="col">y ({form.y.unit || t.noUnit})</th>
+                <th scope="col">{t.check}</th>
                 <th scope="col">
-                  <span className="sr-only">Remove</span>
+                  <span className="sr-only">{t.remove}</span>
                 </th>
               </tr>
             </thead>
@@ -219,7 +222,7 @@ export default function ReviewScreen({ id }) {
                   <th scope="row">{i + 1}</th>
                   <td>
                     <input
-                      aria-label={`Reading ${i + 1}, x`}
+                      aria-label={t.readingInput(i + 1, 'x')}
                       inputMode="decimal"
                       value={p.x}
                       onChange={(e) => setPoint(i, 'x', e.target.value)}
@@ -227,7 +230,7 @@ export default function ReviewScreen({ id }) {
                   </td>
                   <td>
                     <input
-                      aria-label={`Reading ${i + 1}, y`}
+                      aria-label={t.readingInput(i + 1, 'y')}
                       inputMode="decimal"
                       value={p.y}
                       onChange={(e) => setPoint(i, 'y', e.target.value)}
@@ -236,10 +239,10 @@ export default function ReviewScreen({ id }) {
                   <td>
                     {flagsFor(i).map((w, k) => (
                       <div key={k} className="flag">
-                        <span>{w.message}</span>
+                        <span>{teacherMessage(w.message, lang)}</span>
                         {w.suggestion !== null && w.suggestion !== undefined && (
                           <button type="button" className="small" onClick={() => setForm(applySuggestion(form, w))}>
-                            Use {w.suggestion}
+                            {t.use(w.suggestion)}
                           </button>
                         )}
                       </div>
@@ -249,11 +252,11 @@ export default function ReviewScreen({ id }) {
                     <button
                       type="button"
                       className="small"
-                      aria-label={`Remove reading ${i + 1}`}
+                      aria-label={t.removeReading(i + 1)}
                       disabled={form.points.length <= 2}
                       onClick={() => set('points', form.points.filter((_, k) => k !== i))}
                     >
-                      Remove
+                      {t.remove}
                     </button>
                   </td>
                 </tr>
@@ -261,53 +264,50 @@ export default function ReviewScreen({ id }) {
             </tbody>
           </table>
           <button type="button" onClick={() => set('points', [...form.points, { x: '', y: '' }])}>
-            Add reading
+            {t.addReading}
           </button>
-          {dirty && <p className="hint">Checks above are from the last save. Save to check again.</p>}
+          {dirty && <p className="hint">{t.checksOld}</p>}
         </fieldset>
       </div>
 
       <section className="card preview" aria-labelledby="preview-title">
-        <h3 id="preview-title">What students will get</h3>
+        <h3 id="preview-title">{t.previewTitle}</h3>
         {preview ? (
           <>
             <GraphPicture
               graph={preview}
-              lang="en"
-              label="Preview of the graph students will hear"
+              lang={lang}
+              label={t.previewLabel}
               index={-1}
               playheadX={null}
               mark={NO_MARK}
             />
             <button type="button" onClick={listen}>
-              {listening ? 'Stop' : 'Listen'}
+              {listening ? t.stop : t.listen}
             </button>
           </>
         ) : (
-          <p>The preview appears when every value is a number and time always goes forward.</p>
+          <p>{t.previewMissing}</p>
         )}
       </section>
 
       <section className="card lock" aria-labelledby="lock-title">
-        <h3 id="lock-title">{locked ? 'Locked' : 'Save and lock'}</h3>
+        <h3 id="lock-title">{locked ? t.locked : t.saveAndLock}</h3>
         {locked ? (
           <>
-            <p>
-              Locked {new Date(record.locked_at).toLocaleString()}. Students can hear this graph. To change it,
-              unlock it first: students lose it until you lock it again.
-            </p>
-            <button type="button" disabled={busy} onClick={() => run(() => api.unlock(id), 'Unlocked. Students no longer get this graph.')}>
-              Unlock to make changes
+            <p>{t.lockedHelp(teacherDate(record.locked_at, lang))}</p>
+            <button type="button" disabled={busy} onClick={() => run(() => api.unlock(id), 'unlockDone')}>
+              {t.unlock}
             </button>
           </>
         ) : (
           <>
             <button type="button" className="primary" disabled={busy || !dirty} onClick={save}>
-              Save changes
+              {t.save}
             </button>
             {blockers.length > 0 && (
               <div className="notice error">
-                <h4>Before you can lock</h4>
+                <h4>{t.beforeLock}</h4>
                 <ul>
                   {blockers.map((b) => (
                     <li key={b}>{b}</li>
@@ -317,23 +317,23 @@ export default function ReviewScreen({ id }) {
             )}
             <label className="confirm">
               <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />
-              <span>I compared every reading, both axes and the units with the photo.</span>
+              <span>{t.confirm}</span>
             </label>
             <button
               type="button"
               className="primary"
               disabled={!canLock || busy}
-              onClick={() => run(() => api.lock(id), 'Locked. Students can now hear this graph.')}
+              onClick={() => run(() => api.lock(id), 'lockDone')}
             >
-              Lock for students
+              {t.lock}
             </button>
           </>
         )}
         <p role="status" className="form-ok">
-          {notice}
+          {notice && t[notice]}
         </p>
         <p role="alert" className="form-error">
-          {error}
+          {teacherMessage(error, lang)}
         </p>
       </section>
     </div>

@@ -5,13 +5,14 @@
 export const GRAPHS = [
   {
     id: 'bus-a',
-    title: { en: 'Distance-time graph of bus A', hi: 'बस A का दूरी-समय ग्राफ़' },
+    title: { en: 'Distance-time graph of bus A', hi: 'बस A का दूरी-समय ग्राफ़', kn: 'ಬಸ್ A ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್' },
     question: {
       en: 'When did bus A stop, and how do you know?',
       hi: 'बस A कब रुकी, और आपको कैसे पता चला?',
+      kn: 'ಬಸ್ A ಯಾವಾಗ ನಿಂತಿತು, ಮತ್ತು ಅದು ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?',
     },
-    x_axis: { label: { en: 'Time', hi: 'समय' }, unit: 'minutes', min: 0, max: 10, tick_step: 1 },
-    y_axis: { label: { en: 'Distance', hi: 'दूरी' }, unit: 'km', min: 0, max: 4, tick_step: 1 },
+    x_axis: { label: { en: 'Time', hi: 'समय', kn: 'ಸಮಯ' }, unit: 'minutes', min: 0, max: 10, tick_step: 1 },
+    y_axis: { label: { en: 'Distance', hi: 'दूरी', kn: 'ದೂರ' }, unit: 'km', min: 0, max: 4, tick_step: 1 },
     points: [
       { x: 0, y: 0 },
       { x: 2, y: 1 },
@@ -24,13 +25,14 @@ export const GRAPHS = [
   {
     // A second bus to compare against, as the Round 1 proposal describes.
     id: 'bus-b',
-    title: { en: 'Distance-time graph of bus B', hi: 'बस B का दूरी-समय ग्राफ़' },
+    title: { en: 'Distance-time graph of bus B', hi: 'बस B का दूरी-समय ग्राफ़', kn: 'ಬಸ್ B ಯ ದೂರ-ಸಮಯ ಗ್ರಾಫ್' },
     question: {
       en: 'How did bus B move? Explain using two readings.',
       hi: 'बस B कैसे चली? दो रीडिंग से समझाइए।',
+      kn: 'ಬಸ್ B ಹೇಗೆ ಚಲಿಸಿತು? ಎರಡು ರೀಡಿಂಗ್ ಬಳಸಿ ವಿವರಿಸಿ.',
     },
-    x_axis: { label: { en: 'Time', hi: 'समय' }, unit: 'minutes', min: 0, max: 10, tick_step: 1 },
-    y_axis: { label: { en: 'Distance', hi: 'दूरी' }, unit: 'km', min: 0, max: 4, tick_step: 1 },
+    x_axis: { label: { en: 'Time', hi: 'समय', kn: 'ಸಮಯ' }, unit: 'minutes', min: 0, max: 10, tick_step: 1 },
+    y_axis: { label: { en: 'Distance', hi: 'दूरी', kn: 'ದೂರ' }, unit: 'km', min: 0, max: 4, tick_step: 1 },
     points: [
       { x: 0, y: 0 },
       { x: 2, y: 1 },

@@ -24,6 +24,8 @@ Safety:
 
 import json
 import logging
+import time
+import unicodedata
 from typing import Literal, Protocol
 
 from google.genai import errors, types
@@ -40,18 +42,24 @@ from .analysis import (
     rate_unit,
     segments,
 )
-from .assistant import Kind, quick_reply, reply_for
+from .assistant import Kind, quick_reply, reply_for, unit_name
 from .gemini import NETWORK_ERRORS, TIMEOUT_ERRORS, TRY_FALLBACK_CODES, make_client, model_list
-from .schemas import Lesson
+from .schemas import Lang, Lesson
 
 log = logging.getLogger("drishti")
 
 TOP_LEVEL = 4
 MAX_REPLY_CHARS = 700
 # A student is waiting for each reply, so give up on a model sooner than
-# for a teacher's upload, and try the next model.
-TUTOR_TIMEOUT_MS = 15_000
-UNIT_HI = {"minutes": "मिनट", "seconds": "सेकंड", "hours": "घंटे", "km": "किलोमीटर", "m": "मीटर"}
+# for a teacher's upload, and try the next model. (10 s is the shortest
+# limit Gemini accepts.)
+TUTOR_TIMEOUT_MS = 10_000
+# "Busy" (these codes) comes back quickly and often clears at once, so the same
+# model is asked again after a short wait. A used-up limit (429) or a time-out
+# (504) does not clear that fast: those go straight to the next model.
+BUSY_CODES = {500, 502, 503}
+TRIES_PER_MODEL = 2
+BUSY_WAIT_S = 1.0
 
 
 class Turn(BaseModel):
@@ -61,7 +69,7 @@ class Turn(BaseModel):
 
 class TutorRequest(BaseModel):
     lesson_id: str = Field(max_length=40)
-    lang: Literal["en", "hi"] = "en"
+    lang: Lang = "en"
     answer: str = Field("", max_length=600)  # empty: the student asked for a hint
     history: list[Turn] = Field(default_factory=list, max_length=12)
     level: int = Field(0, ge=0, le=TOP_LEVEL)  # hints given so far
@@ -106,7 +114,7 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
     s = _focus(lesson)
     x1, x2, y1, y2 = fmt(s.from_x), fmt(s.to_x), fmt(s.from_y), fmt(s.to_y)
     if lang == "hi":
-        yl, xu, yu = ya.label.hi, UNIT_HI.get(xa.unit, xa.unit), UNIT_HI.get(ya.unit, ya.unit)
+        yl, xu, yu = ya.label.hi, unit_name(xa.unit, lang), unit_name(ya.unit, lang)
         hints = {
             1: "Space से पूरा ग्राफ़ फिर से सुनिए। सुर कहाँ ऊपर जाता है, और कहाँ एक जैसा रहता है?",
             2: f"इस ग्राफ़ में ऊँचे सुर का मतलब है ज़्यादा {yl}। तो एक जैसा सुर {yl} के बारे में क्या बताता है?",
@@ -117,6 +125,25 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
                 if s.kind == "flat"
                 else f"{x1} {xu} पर {yl} {y1} {yu} है, और {x2} {xu} पर {y2} {yu}। "
                 f"{fmt(s.to_x - s.from_x)} {xu} में यह {fmt(abs(s.to_y - s.from_y))} {yu} बदली।"
+            ),
+        }
+    elif lang == "kn":
+        # Kannada word endings change with the word before them, so the axis and
+        # unit names are only put where they need no ending.
+        xl, yl, xu, yu = xa.label.kn, ya.label.kn, unit_name(xa.unit, lang), unit_name(ya.unit, lang)
+        hints = {
+            1: "Space ಒತ್ತಿ ಇಡೀ ಗ್ರಾಫ್ ಅನ್ನು ಮತ್ತೆ ಕೇಳಿ. ಸ್ವರ ಎಲ್ಲಿ ಮೇಲೆ ಹೋಗುತ್ತದೆ, ಮತ್ತು ಎಲ್ಲಿ ಒಂದೇ ರೀತಿ ಇರುತ್ತದೆ?",
+            2: f"ಈ ಗ್ರಾಫ್‌ನಲ್ಲಿ ಎತ್ತರದ ಸ್ವರ ಎಂದರೆ ಹೆಚ್ಚು {yl}. ಹಾಗಾದರೆ ಸ್ವರ ಒಂದೇ ರೀತಿ ಇದ್ದಾಗ {yl} ಏನಾಗುತ್ತಿದೆ?",
+            3: (
+                f"ಬಾಣದ ಕೀಗಳಿಂದ ಈ ಎರಡು ರೀಡಿಂಗ್ ಕೇಳಿ: {x1} {xu} ಮತ್ತು {x2} {xu}. "
+                f"ಇವುಗಳ ನಡುವೆ {yl} ಏನಾಗುತ್ತದೆ?"
+            ),
+            4: (
+                f"{xl} {x1} {xu} ಇದ್ದಾಗ {yl} {y1} {yu} ಇದೆ, ಮತ್ತು {xl} {x2} {xu} ಇದ್ದಾಗಲೂ {yl} {y2} {yu} ಇದೆ. "
+                f"ಎರಡೂ ಕಡೆ {yl} ಒಂದೇ ಆಗಿದೆ. ಅಂದರೆ ಆ ನಡುವೆ {yl} ಬದಲಾಗಿಲ್ಲ, ಅದಕ್ಕಾಗಿ ಸ್ವರ ಒಂದೇ ರೀತಿ ಇರುತ್ತದೆ."
+                if s.kind == "flat"
+                else f"{xl} {x1} {xu} ಇದ್ದಾಗ {yl} {y1} {yu} ಇದೆ, ಮತ್ತು {xl} {x2} {xu} ಇದ್ದಾಗ {yl} {y2} {yu} ಇದೆ. "
+                f"{fmt(s.to_x - s.from_x)} {xu} ಅವಧಿಯಲ್ಲಿ {yl} {fmt(abs(s.to_y - s.from_y))} {yu} ಬದಲಾಗಿದೆ."
             ),
         }
     else:
@@ -136,6 +163,15 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
             ),
         }
     return hints[level]
+
+
+# Said before the fixed hint when Gemini could not judge an answer, so a right
+# answer never sounds as if it was refused.
+NOT_CHECKED = {
+    "en": "I could not check your answer just now. Please send it again. Until then, here is a hint. ",
+    "hi": "मैं अभी आपका उत्तर जाँच नहीं पाया। कृपया उसे फिर से भेजिए। तब तक एक संकेत: ",
+    "kn": "ಈಗ ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಪರಿಶೀಲಿಸಲು ಆಗಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಅದನ್ನು ಮತ್ತೆ ಕಳುಹಿಸಿ. ಅಲ್ಲಿಯವರೆಗೆ ಒಂದು ಸುಳಿವು: ",
+}
 
 
 def direct_reply(kind_and_text: tuple[Kind, str], request: TutorRequest) -> TutorReply:
@@ -228,6 +264,13 @@ available AND comparing the two sounds would help with this confusion.
 """
 
 
+REPLY_IN = {
+    "en": "simple English",
+    "hi": "Hindi (Devanagari script, simple words)",
+    "kn": "Kannada (Kannada script, simple everyday words; say ಸ್ವರ for note and ರೀಡಿಂಗ್ for reading)",
+}
+
+
 def _prompt(lesson: Lesson, request: TutorRequest, level: int) -> str:
     table = {
         "title": lesson.title.en,
@@ -254,7 +297,20 @@ HINT LEVEL FOR THIS REPLY: {level}
 {LEVEL_RULES[level]}
 (If the verdict is correct, ignore the hint level and only praise.)
 
-Write the reply in {"Hindi (Devanagari script, simple words)" if request.lang == "hi" else "simple English"}."""
+Write the reply in {REPLY_IN[request.lang]}."""
+
+
+# The letters each language is written in. Latin is always fine ("Space", "km").
+SCRIPT = {"en": "LATIN", "hi": "DEVANAGARI", "kn": "KANNADA"}
+
+
+def wrong_letters(text: str, lang: Lang) -> str:
+    """Letters from a script the student's language does not use. The quick model
+    sometimes puts a Thai or Malayalam letter inside a Kannada word, and a voice
+    cannot read that."""
+    letters = {ch for ch in text if unicodedata.category(ch)[0] in "LM"}
+    fine = ("LATIN", SCRIPT[lang])
+    return "".join(sorted(ch for ch in letters if not unicodedata.name(ch, "").startswith(fine)))
 
 
 class GeminiTutor:
@@ -277,21 +333,31 @@ class GeminiTutor:
             return response.parsed
         return ModelAnswer.model_validate_json(response.text or "")
 
-    def _ask_any(self, prompt: str) -> tuple[ModelAnswer, str] | None:
+    def _ask_any(self, prompt: str, lang: Lang) -> tuple[ModelAnswer, str] | None:
         for model in self.models:
-            try:
-                return self._ask(model, prompt), model
-            except errors.APIError as exc:
-                log.warning("Tutor: %s refused (HTTP %s)", model, exc.code)
-                if exc.code not in TRY_FALLBACK_CODES:
+            for attempt in range(1, TRIES_PER_MODEL + 1):
+                try:
+                    answer = self._ask(model, prompt)
+                    if wrong_letters(answer.reply, lang):
+                        raise ValueError("letters from another language")
+                    return answer, model
+                except errors.APIError as exc:
+                    log.warning("Tutor: %s refused (HTTP %s)", model, exc.code)
+                    if exc.code not in TRY_FALLBACK_CODES:
+                        return None
+                    if exc.code in BUSY_CODES and attempt < TRIES_PER_MODEL:
+                        time.sleep(BUSY_WAIT_S)
+                        continue
+                except TIMEOUT_ERRORS:
+                    log.warning("Tutor: %s timed out", model)
+                except (ValidationError, ValueError):
+                    log.warning("Tutor: %s gave an answer we could not read", model)
+                    if attempt < TRIES_PER_MODEL:
+                        continue  # the next answer is usually fine
+                except NETWORK_ERRORS:
+                    log.warning("Tutor: cannot reach Gemini")
                     return None
-            except TIMEOUT_ERRORS:
-                log.warning("Tutor: %s timed out", model)
-            except (ValidationError, ValueError):
-                log.warning("Tutor: %s gave an answer we could not read", model)
-            except NETWORK_ERRORS:
-                log.warning("Tutor: cannot reach Gemini")
-                return None
+                break  # try the next model
         return None
 
     def turn(self, lesson: Lesson, request: TutorRequest) -> TutorReply:
@@ -299,8 +365,10 @@ class GeminiTutor:
             return direct_reply(direct, request)  # nothing is sent to Gemini
         level = next_level(request)
         fallback = OfflineTutor().turn(lesson, request)
-        got = self._ask_any(_prompt(lesson, request, level))
+        got = self._ask_any(_prompt(lesson, request, level), request.lang)
         if got is None:
+            if request.answer.strip():  # an answer nobody judged: say so
+                return fallback.model_copy(update={"reply": NOT_CHECKED[request.lang] + fallback.reply})
             return fallback
         answer, model = got
 

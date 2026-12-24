@@ -3,9 +3,9 @@ import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
 import { contrastAvailable, contrastVersion, withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
-import { hasVoice, onVoicesChanged, speak, stopSpeaking } from './lib/speech.js'
+import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
-import { UI, describeGraph, describePoint, describeTable } from './lib/words.js'
+import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
@@ -18,13 +18,12 @@ const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
 const HISTORY_SENT = 8 // the backend accepts at most 12 turns
 
-export default function App() {
+export default function App({ lang, setLang, studentChange }) {
   const [engine] = useState(() => new AudioEngine())
   // Locked graphs from the teacher come first; the built-in samples always work offline.
   const [graphs, setGraphs] = useState(SAMPLES)
   const [samplesOnly, setSamplesOnly] = useState(false)
   const [graphId, setGraphId] = useState(SAMPLES[0].id)
-  const [lang, setLang] = useState('en')
   const [slow, setSlow] = useState(false)
   const [index, setIndex] = useState(0)
   const [mark, setMark] = useState(NO_MARK)
@@ -32,9 +31,8 @@ export default function App() {
   const [playTo, setPlayTo] = useState(null)
   const [pausedX, setPausedX] = useState(null)
   const [playheadX, setPlayheadX] = useState(null)
-  const [message, setMessage] = useState(UI.en.welcome)
+  const [message, setMessage] = useState(UI[lang].welcome)
   const [appVoice, setAppVoice] = useState(true)
-  const [hindiVoice, setHindiVoice] = useState(false)
   const [contrastOn, setContrastOn] = useState(false)
   const [tutor, setTutor] = useState(NEW_TUTOR)
   const [answer, setAnswer] = useState('')
@@ -69,6 +67,14 @@ export default function App() {
     eventLog.current?.add(kind, detail)
   }
 
+  // Speak a message: in English when this device has no voice for the language,
+  // or when that voice stops working (it may need the internet).
+  function sayAloud(makeText, wanted = lang, onEnd) {
+    const l = hasVoice(wanted) ? wanted : 'en'
+    const inEnglish = () => speak(`${UI.en.noVoice[l]} ${makeText('en')}`, 'en', { onEnd })
+    speak(makeText(l), l, { onEnd, onFail: l === 'en' ? undefined : inEnglish })
+  }
+
   // Show a message, and speak it unless the student uses their own screen reader.
   // makeText(lang) returns the text in that language.
   function announce(makeText, forLang = lang) {
@@ -76,8 +82,7 @@ export default function App() {
     contrastPending.current = null
     setMessage(makeText(forLang))
     if (!appVoice) return
-    const speakLang = forLang === 'hi' && !hindiVoice ? 'en' : forLang
-    speak(makeText(speakLang), speakLang)
+    sayAloud(makeText, forLang)
   }
   const announceRef = useRef(announce)
   useEffect(() => {
@@ -212,16 +217,24 @@ export default function App() {
     announce((l) => (nextSlow ? UI[l].slow : UI[l].normal))
   }
 
-  function toggleLang() {
-    const next = lang === 'en' ? 'hi' : 'en'
+  function changeLang(next) {
     logEvent('lang', next)
     setLang(next)
-    if (next === 'hi' && !hindiVoice) {
-      announce((l) => `${UI[l].switchedLang} ${UI[l].noHindiVoice}`, next)
+    retryVoices()
+    if (next !== 'en' && !hasVoice(next)) {
+      announce((l) => (l === next ? `${UI[l].switchedLang} ${UI[l].noVoice[next]}` : UI[l].noVoice[next]), next)
     } else {
       announce((l) => UI[l].switchedLang, next)
     }
   }
+
+  // The language list is in the top bar, outside this page (see Root.jsx).
+  useEffect(() => {
+    studentChange.current = changeLang
+    return () => {
+      studentChange.current = null
+    }
+  })
 
   function toggleVoice() {
     const next = !appVoice
@@ -229,8 +242,8 @@ export default function App() {
     setAppVoice(next)
     if (next) {
       setMessage(t.voiceOnMsg)
-      const speakLang = lang === 'hi' && !hindiVoice ? 'en' : lang
-      speak(UI[speakLang].voiceOnMsg, speakLang)
+      retryVoices()
+      sayAloud((l) => UI[l].voiceOnMsg)
     } else {
       stopSpeaking()
       setMessage(t.voiceOffMsg)
@@ -332,7 +345,7 @@ export default function App() {
     const final = finalAnswer(answer, tutor.turns)
     if (!final) {
       setVoiceNote(t.emptyFinal)
-      sayTutor(t.emptyFinal)
+      sayTutor((l) => UI[l].emptyFinal)
       answerRef.current?.focus()
       return
     }
@@ -343,7 +356,7 @@ export default function App() {
       eventLog.current = null
       setPilot(null)
       resetQuestion()
-      setPilotNote(t.pilotSaved(formatSeconds(done.seconds)))
+      setPilotNote(t.pilotSaved(formatSeconds(done.seconds, lang)))
       announce((l) => UI[l].answerSaved)
     } catch (err) {
       setVoiceNote(`${t.pilotFailed} ${err.message}`)
@@ -354,12 +367,12 @@ export default function App() {
 
   // ----- Tutor -----
 
-  // Tutor replies come in one language, so speak them as they are.
-  function sayTutor(text) {
+  // Like announce, but the text is already on the screen.
+  function sayTutor(makeText) {
     contrastPending.current = null
     if (!appVoice) return // the log is a live region; the screen reader reads it
     clearTimeout(speakTimer.current)
-    speak(text, lang)
+    sayAloud(makeText)
   }
 
   async function askTutor(text) {
@@ -388,11 +401,15 @@ export default function App() {
         busy: false,
         error: null,
       }))
-      sayTutor(reply.verdict === 'correct' ? `${t.correct} ${reply.reply}` : reply.reply)
+      // The reply comes in one language only. If there is no voice for it, say so.
+      sayTutor((l) => {
+        const text = l === lang ? reply.reply : UI[l].replyOnScreen
+        return reply.verdict === 'correct' ? `${UI[l].correct} ${text}` : text
+      })
     } catch {
       if (request !== tutorRequest.current) return
       setTutor((tu) => ({ ...tu, busy: false, error: 'tutorDown' }))
-      sayTutor(t.tutorDown)
+      sayTutor((l) => UI[l].tutorDown)
     }
   }
 
@@ -405,7 +422,7 @@ export default function App() {
     if (tutor.busy) return
     if (!answer.trim()) {
       setVoiceNote(t.emptyAnswer)
-      sayTutor(t.emptyAnswer)
+      sayTutor((l) => UI[l].emptyAnswer)
       return
     }
     askTutor(answer)
@@ -443,8 +460,8 @@ export default function App() {
       onEnd: (errorKey) => {
         setListening(false)
         stopListening.current = null
-        const note = errorKey ? UI[lang][errorKey] : heard ? UI[lang].youSaid(heard) : UI[lang].noSpeech
-        setVoiceNote(note)
+        const note = (l) => (errorKey ? UI[l][errorKey] : heard ? UI[l].youSaid(heard) : UI[l].noSpeech)
+        setVoiceNote(note(lang))
         sayTutor(note)
         answerRef.current?.focus()
       },
@@ -487,16 +504,13 @@ export default function App() {
       setContrastOn(true)
     }
     if (appVoice) {
-      speak(UI[voiceLang()].contrastIntro, voiceLang(), start)
+      sayAloud((l) => UI[l].contrastIntro, lang, start)
       setTimeout(start, 15000) // in case the browser never says the voice finished
     } else {
       setTimeout(start, 1500) // time for the screen reader to begin
     }
   }
 
-  function voiceLang() {
-    return lang === 'hi' && !hindiVoice ? 'en' : lang
-  }
 
   // Keyboard controls. We use the physical key (event.code), so they also
   // work when the keyboard is set to a Hindi layout.
@@ -504,7 +518,7 @@ export default function App() {
     if (e.ctrlKey || e.altKey || e.metaKey) return
     const tag = e.target.tagName
     if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return
-    if (tag === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return
+    if ((tag === 'BUTTON' || tag === 'SUMMARY') && (e.code === 'Space' || e.code === 'Enter')) return
     const soundOnly = (action) => () => (inTable ? announce((l) => UI[l].notInTable) : action())
     const actions = {
       Space: togglePlay,
@@ -518,7 +532,7 @@ export default function App() {
       KeyR: soundOnly(replaySection),
       KeyS: soundOnly(toggleSpeed),
       KeyT: toggleTable,
-      KeyL: toggleLang,
+      KeyL: () => changeLang(nextLanguage(lang)),
       KeyV: toggleVoice,
       KeyA: () => answerRef.current?.focus(),
       KeyH: askHint,
@@ -588,7 +602,11 @@ export default function App() {
   useEffect(() => {
     let live = true
     api.health().then(
-      (h) => live && setTutorMode(h.tutor ?? null),
+      (h) => {
+        if (!live) return
+        setTutorMode(h.tutor ?? null)
+        setBackendVoices(h.voices ?? [])
+      },
       () => {},
     )
     api.lessons().then(
@@ -600,12 +618,16 @@ export default function App() {
     }
   }, [])
 
-  // Find out whether this device has a Hindi voice (voices load late).
+  // A long conversation scrolls inside its own box: keep the newest message in view.
+  const turnsRef = useRef(null)
   useEffect(() => {
-    const update = () => setHindiVoice(hasVoice('hi'))
-    update()
-    return onVoicesChanged(update)
-  }, [])
+    if (turnsRef.current) turnsRef.current.scrollTop = turnsRef.current.scrollHeight
+  }, [tutor.turns, tutor.busy, tutor.error])
+
+  // Asking once makes the browser load its voices, so they are ready later.
+  useEffect(() => {
+    hasVoice(lang)
+  }, [lang])
 
   useEffect(() => {
     playerRef.current?.focus()
@@ -615,10 +637,6 @@ export default function App() {
     }
   }, [engine])
 
-  useEffect(() => {
-    document.documentElement.lang = lang
-  }, [lang])
-
   return (
     <div className="app">
       <div className="page-head">
@@ -627,7 +645,7 @@ export default function App() {
       </div>
 
       <main>
-        <div className="row">
+        <div className="start">
           <label className="field">
             <span>{t.graph}</span>
             <select value={graphId} onChange={(e) => changeGraph(e.target.value)} disabled={Boolean(pilot)}>
@@ -638,66 +656,65 @@ export default function App() {
               ))}
             </select>
           </label>
+          {pilot ? (
+            <p className="pilot-bar" role="status">
+              <strong>
+                {t.pilotOn}: {pilot.learner} · {t.condShort[pilot.condition]}
+                {pilot.condition === 'drishti' && ` · ${t.coachingShort(pilot.coaching)}`}
+              </strong>{' '}
+              {t.timing}
+            </p>
+          ) : (
+            !samplesOnly && (
+              <details className="pilot-setup">
+                <summary>{t.pilotTitle}</summary>
+                <form onSubmit={startPilot}>
+                  <label className="field">
+                    <span>{t.learnerCode}</span>
+                    <input
+                      value={pilotForm.learner}
+                      maxLength={20}
+                      autoComplete="off"
+                      aria-describedby="learner-hint"
+                      onChange={(e) => setPilotForm((f) => ({ ...f, learner: e.target.value }))}
+                    />
+                  </label>
+                  <p id="learner-hint" className="hint-text">
+                    {t.learnerHint}
+                  </p>
+                  <fieldset>
+                    <legend>{t.conditionLabel}</legend>
+                    {['drishti', 'table'].map((c) => (
+                      <label key={c} className="choice">
+                        <input
+                          type="radio"
+                          name="condition"
+                          value={c}
+                          checked={pilotForm.condition === c}
+                          onChange={() => setPilotForm((f) => ({ ...f, condition: c }))}
+                        />{' '}
+                        {c === 'drishti' ? t.condDrishti : t.condTable}
+                      </label>
+                    ))}
+                  </fieldset>
+                  <label className="choice">
+                    <input
+                      type="checkbox"
+                      checked={pilotForm.condition === 'drishti' && pilotForm.coaching}
+                      disabled={pilotForm.condition === 'table'}
+                      onChange={(e) => setPilotForm((f) => ({ ...f, coaching: e.target.checked }))}
+                    />{' '}
+                    {t.coachingLabel}
+                  </label>
+                  <button type="submit" className="primary" disabled={pilotBusy}>
+                    {t.startPilot}
+                  </button>
+                </form>
+              </details>
+            )
+          )}
         </div>
         {samplesOnly && <p className="note">{t.samplesOnly}</p>}
-
-        {pilot ? (
-          <p className="pilot-bar" role="status">
-            <strong>
-              {t.pilotOn}: {pilot.learner} · {t.condShort[pilot.condition]}
-              {pilot.condition === 'drishti' && ` · ${t.coachingShort(pilot.coaching)}`}
-            </strong>{' '}
-            {t.timing}
-          </p>
-        ) : (
-          !samplesOnly && (
-            <details className="pilot-setup">
-              <summary>{t.pilotTitle}</summary>
-              <form onSubmit={startPilot}>
-                <label className="field">
-                  <span>{t.learnerCode}</span>
-                  <input
-                    value={pilotForm.learner}
-                    maxLength={20}
-                    autoComplete="off"
-                    aria-describedby="learner-hint"
-                    onChange={(e) => setPilotForm((f) => ({ ...f, learner: e.target.value }))}
-                  />
-                </label>
-                <p id="learner-hint" className="hint-text">
-                  {t.learnerHint}
-                </p>
-                <fieldset>
-                  <legend>{t.conditionLabel}</legend>
-                  {['drishti', 'table'].map((c) => (
-                    <label key={c} className="choice">
-                      <input
-                        type="radio"
-                        name="condition"
-                        value={c}
-                        checked={pilotForm.condition === c}
-                        onChange={() => setPilotForm((f) => ({ ...f, condition: c }))}
-                      />{' '}
-                      {c === 'drishti' ? t.condDrishti : t.condTable}
-                    </label>
-                  ))}
-                </fieldset>
-                <label className="choice">
-                  <input
-                    type="checkbox"
-                    checked={pilotForm.condition === 'drishti' && pilotForm.coaching}
-                    disabled={pilotForm.condition === 'table'}
-                    onChange={(e) => setPilotForm((f) => ({ ...f, coaching: e.target.checked }))}
-                  />{' '}
-                  {t.coachingLabel}
-                </label>
-                <button type="submit" className="primary" disabled={pilotBusy}>
-                  {t.startPilot}
-                </button>
-              </form>
-            </details>
-          )
-        )}
         <p className="note" role="status">
           {pilotNote}
         </p>
@@ -707,172 +724,185 @@ export default function App() {
           <p>{graph.question[lang]}</p>
         </section>
 
-        <div
-          ref={playerRef}
-          className="player"
-          role="application"
-          tabIndex={0}
-          aria-label={t.playerLabel}
-        >
-          {inTable ? (
-            <ReadingsTable graph={graph} lang={lang} index={index} />
-          ) : (
-            <GraphPicture
-              graph={graph}
-              lang={lang}
-              label={t.graphPicture}
-              index={index}
-              playheadX={playheadX}
-              mark={mark}
-            />
-          )}
-          <p className="status" aria-live={appVoice ? 'off' : 'polite'}>
-            {message}
-          </p>
-        </div>
+        <div className="workspace">
+          <div className="listen-side">
+            <div
+              ref={playerRef}
+              className="player"
+              role="application"
+              tabIndex={0}
+              aria-label={t.playerLabel}
+            >
+              {inTable ? (
+                <ReadingsTable graph={graph} lang={lang} index={index} />
+              ) : (
+                <GraphPicture
+                  graph={graph}
+                  lang={lang}
+                  label={t.graphPicture}
+                  index={index}
+                  playheadX={playheadX}
+                  mark={mark}
+                />
+              )}
+              <p className="status" aria-live={appVoice ? 'off' : 'polite'}>
+                {message}
+              </p>
+            </div>
 
-        <div className="controls player-controls" role="toolbar" aria-label={t.keysTitle}>
-          <div className="group" role="group" aria-labelledby="group-listen">
-            <p className="group-title" id="group-listen">{t.groupListen}</p>
-            <div className="group-buttons">
-              <button className="primary play" onClick={togglePlay}>
-                {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
-              </button>
-              <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
-              <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
-              <button onClick={info}>{t.info} <kbd>I</kbd></button>
-            </div>
-          </div>
-          {!inTable && (
-            <div className="group" role="group" aria-labelledby="group-section">
-              <p className="group-title" id="group-section">{t.groupSection}</p>
-              <div className="group-buttons">
-                <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
-                <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
-                <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
+            <div className="controls player-controls" role="toolbar" aria-label={t.keysTitle}>
+              <div className="group" role="group" aria-labelledby="group-listen">
+                <p className="group-title" id="group-listen">{t.groupListen}</p>
+                <div className="group-buttons">
+                  <button className="primary play" onClick={togglePlay}>
+                    {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
+                  </button>
+                  <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
+                  <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
+                  <button onClick={info}>{t.info} <kbd>I</kbd></button>
+                </div>
               </div>
-            </div>
-          )}
-          <div className="group" role="group" aria-labelledby="group-settings">
-            <p className="group-title" id="group-settings">{t.groupSettings}</p>
-            <div className="group-buttons">
               {!inTable && (
-                <button onClick={toggleSpeed} aria-pressed={slow}>
-                  {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+                <div className="group" role="group" aria-labelledby="group-section">
+                  <p className="group-title" id="group-section">{t.groupSection}</p>
+                  <div className="group-buttons">
+                    <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
+                    <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
+                    <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
+                  </div>
+                </div>
+              )}
+              <div className="group" role="group" aria-labelledby="group-settings">
+                <p className="group-title" id="group-settings">{t.groupSettings}</p>
+                <div className="group-buttons">
+                  {!inTable && (
+                    <button onClick={toggleSpeed} aria-pressed={slow}>
+                      {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+                    </button>
+                  )}
+                  <button onClick={toggleVoice} aria-pressed={!appVoice}>
+                    {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
+                  </button>
+                  {!pilot && (
+                    <button onClick={toggleTable} aria-pressed={tableMode}>
+                      {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+          </div>
+
+          <section className="tutor" aria-labelledby="tutor-title">
+            <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
+            <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
+
+            {coachingOn && (
+              <ol ref={turnsRef} className="turns" role="log" aria-live={appVoice ? 'off' : 'polite'} aria-label={t.tutorTitle}>
+                {tutor.turns.map((turn, i) => (
+                  <li key={i} className={`from-${turn.role}`}>
+                    <strong>{turn.role === 'student' ? t.you : t.tutor}:</strong>{' '}
+                    {turn.verdict === 'correct' && <span className="correct">{t.correct} </span>}
+                    {turn.text}
+                  </li>
+                ))}
+                {tutor.busy && <li className="from-tutor busy">{t.thinking}</li>}
+                {tutor.error && <li className="from-tutor error">{t[tutor.error]}</li>}
+              </ol>
+            )}
+
+            <form className="answer" onSubmit={sendAnswer}>
+              <label htmlFor="answer">{coachingOn ? t.askLabel : t.answerLabel}</label>
+              <div className="answer-row">
+                <input
+                  id="answer"
+                  ref={answerRef}
+                  type="text"
+                  value={answer}
+                  maxLength={600}
+                  autoComplete="off"
+                  onChange={(e) => setAnswer(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') playerRef.current?.focus()
+                  }}
+                />
+                {canListen() && (
+                  <button
+                    type="button"
+                    className={listening ? 'mic listening' : 'mic'}
+                    onClick={toggleListening}
+                    aria-pressed={listening}
+                    disabled={tutor.busy}
+                  >
+                    <span aria-hidden="true">🎤</span> {listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
+                  </button>
+                )}
+                <button type="submit" className="primary" disabled={tutor.busy || pilotBusy}>
+                  {coachingOn ? t.send : t.saveFinal}
+                </button>
+              </div>
+              <p className="voice-note" aria-live={appVoice ? 'off' : 'polite'}>
+                {voiceNote}
+              </p>
+            </form>
+
+            <div className="controls">
+              {!canListen() && <p className="note">{t.noListen}</p>}
+              {coachingOn && (
+                <button onClick={askHint} disabled={tutor.busy}>
+                  {t.hint} <kbd>H</kbd>
                 </button>
               )}
-              <button onClick={toggleLang}>{t.language} <kbd>L</kbd></button>
-              <button onClick={toggleVoice} aria-pressed={!appVoice}>
-                {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
-              </button>
-              {!pilot && (
-                <button onClick={toggleTable} aria-pressed={tableMode}>
-                  {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
+              {coachingOn && !inTable && tutor.offerContrast && contrastAvailable(graph.points) && (
+                <button onClick={playContrast}>
+                  {t.contrast} <kbd>C</kbd>
+                </button>
+              )}
+              {coachingOn && tutor.level > 0 && (
+                <span className="hint-count">
+                  {t.hintLevel(tutor.level)}
+                  <span className="hint-dots" aria-hidden="true">
+                    {[1, 2, 3, 4].map((n) => (
+                      <span key={n} className={n <= tutor.level ? 'on' : undefined} />
+                    ))}
+                  </span>
+                </span>
+              )}
+              {pilot && coachingOn && (
+                <button className="finish" onClick={finishPilot} disabled={tutor.busy || pilotBusy}>
+                  {t.finish}
                 </button>
               )}
             </div>
-          </div>
+
+            <p className="privacy">
+              {coachingOn && (tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini)}{' '}
+              {pilot && t.privacyPilot} {canListen() && t.privacyVoice}
+            </p>
+          </section>
         </div>
 
-        <section className="tutor" aria-labelledby="tutor-title">
-          <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
-          <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
-
-          {coachingOn && (
-            <ol className="turns" role="log" aria-live={appVoice ? 'off' : 'polite'} aria-label={t.tutorTitle}>
-              {tutor.turns.map((turn, i) => (
-                <li key={i} className={`from-${turn.role}`}>
-                  <strong>{turn.role === 'student' ? t.you : t.tutor}:</strong>{' '}
-                  {turn.verdict === 'correct' && <span className="correct">{t.correct} </span>}
-                  {turn.text}
-                </li>
-              ))}
-              {tutor.busy && <li className="from-tutor busy">{t.thinking}</li>}
-              {tutor.error && <li className="from-tutor error">{t[tutor.error]}</li>}
-            </ol>
-          )}
-
-          <form className="answer" onSubmit={sendAnswer}>
-            <label htmlFor="answer">{coachingOn ? t.askLabel : t.answerLabel}</label>
-            <div className="answer-row">
-              <input
-                id="answer"
-                ref={answerRef}
-                type="text"
-                value={answer}
-                maxLength={600}
-                autoComplete="off"
-                onChange={(e) => setAnswer(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') playerRef.current?.focus()
-                }}
-              />
-              {canListen() && (
-                <button
-                  type="button"
-                  className={listening ? 'mic listening' : 'mic'}
-                  onClick={toggleListening}
-                  aria-pressed={listening}
-                  disabled={tutor.busy}
-                >
-                  <span aria-hidden="true">🎤</span> {listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
-                </button>
-              )}
-              <button type="submit" className="primary" disabled={tutor.busy || pilotBusy}>
-                {coachingOn ? t.send : t.saveFinal}
-              </button>
-            </div>
-            <p className="voice-note" aria-live={appVoice ? 'off' : 'polite'}>
-              {voiceNote}
-            </p>
-          </form>
-
-          <div className="controls">
-            {!canListen() && <p className="note">{t.noListen}</p>}
-            {coachingOn && (
-              <button onClick={askHint} disabled={tutor.busy}>
-                {t.hint} <kbd>H</kbd>
-              </button>
-            )}
-            {coachingOn && !inTable && tutor.offerContrast && contrastAvailable(graph.points) && (
-              <button onClick={playContrast}>
-                {t.contrast} <kbd>C</kbd>
-              </button>
-            )}
-            {coachingOn && tutor.level > 0 && (
-              <span className="hint-count">
-                {t.hintLevel(tutor.level)}
-                <span className="hint-dots" aria-hidden="true">
-                  {[1, 2, 3, 4].map((n) => (
-                    <span key={n} className={n <= tutor.level ? 'on' : undefined} />
+        <details className="help">
+          <summary>{t.keysTitle}</summary>
+          <div className="key-groups">
+            {KEY_GROUPS.map(({ title, from, to }) => (
+              <section key={title} aria-labelledby={`keys-${title}`}>
+                <h2 id={`keys-${title}`}>{t[title]}</h2>
+                <dl>
+                  {t.keys.slice(from, to).map(([key, what]) => (
+                    <div key={key}>
+                      <dt>
+                        <kbd>{key}</kbd>
+                      </dt>
+                      <dd>{what}</dd>
+                    </div>
                   ))}
-                </span>
-              </span>
-            )}
-            {pilot && coachingOn && (
-              <button className="finish" onClick={finishPilot} disabled={tutor.busy || pilotBusy}>
-                {t.finish}
-              </button>
-            )}
-          </div>
-
-          <p className="privacy">
-            {coachingOn && (tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini)}{' '}
-            {pilot && t.privacyPilot} {canListen() && t.privacyVoice}
-          </p>
-        </section>
-
-        <section className="help">
-          <h2>{t.keysTitle}</h2>
-          <dl>
-            {t.keys.map(([key, what]) => (
-              <div key={key}>
-                <dt><kbd>{key}</kbd></dt>
-                <dd>{what}</dd>
-              </div>
+                </dl>
+              </section>
             ))}
-          </dl>
-        </section>
+          </div>
+        </details>
       </main>
     </div>
   )

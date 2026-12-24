@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../lib/api.js'
-import { AI_VERDICT, CONDITION, describeEvent, formatSeconds } from '../lib/pilot.js'
+import { describeEvent, formatSeconds } from '../lib/pilot.js'
+import { TEACHER, teacherDate, teacherMessage } from '../lib/teacherWords.js'
+import { UI } from '../lib/words.js'
 
 // The teacher's pilot results: the measures from the research plan, and one
 // card per attempt to mark. Accuracy comes from the teacher's marks; the AI's
 // verdict is shown only as a suggestion.
 
-export default function ResultsPage() {
+export default function ResultsPage({ lang }) {
+  const t = TEACHER[lang]
   const [attempts, setAttempts] = useState(null)
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState('')
@@ -26,68 +29,65 @@ export default function ResultsPage() {
   if (error) {
     return (
       <div className="notice error" role="alert">
-        <p>{error}</p>
+        <p>{teacherMessage(error, lang)}</p>
       </div>
     )
   }
-  if (!attempts) return <p>Loading…</p>
+  if (!attempts) return <p>{t.loading}</p>
 
   return (
     <>
       <p>
-        <a href="#/teacher">← Back to your graphs</a>
+        <a href="#/teacher">{t.backToGraphs}</a>
       </p>
-      <h2>Pilot results</h2>
-      <Measures summary={summary} />
+      <h2>{t.resultsTitle}</h2>
+      <Measures summary={summary} lang={lang} />
 
       <section aria-labelledby="attempts-title">
-        <h2 id="attempts-title">Attempts ({attempts.length})</h2>
-        <p className="hint">
-          Mark each final answer yourself. The AI&apos;s verdict is only a suggestion. Learners appear by code,
-          never by name. Attempts are deleted automatically after 90 days.
-        </p>
+        <h2 id="attempts-title">{t.attemptsTitle(attempts.length)}</h2>
+        <p className="hint">{t.attemptsHelp}</p>
         <p>
           <a className="button-link" href={api.exportUrl} download>
-            Download all as a spreadsheet (CSV)
+            {t.download}
           </a>
         </p>
-        {attempts.length === 0 && (
-          <p>No attempts yet. Start a pilot session on the student page (open “Pilot session”).</p>
-        )}
+        {attempts.length === 0 && <p>{t.noAttempts}</p>}
         {attempts.map((a) => (
-          <AttemptCard key={a.id} attempt={a} onChange={load} />
+          <AttemptCard key={a.id} attempt={a} lang={lang} onChange={load} />
         ))}
       </section>
 
-      {attempts.length > 0 && <DeleteAll onDone={load} />}
+      {attempts.length > 0 && <DeleteAll lang={lang} onDone={load} />}
     </>
   )
 }
 
-function Measures({ summary }) {
+function Measures({ summary, lang }) {
+  const t = TEACHER[lang]
   const rows = [
-    ['Spoken table (baseline)', summary.table],
-    ['Drishti AI, coaching on', summary.drishti],
+    [t.rowTable, summary.table],
+    [t.rowDrishti, summary.drishti],
   ]
   return (
     <section className="card" aria-labelledby="measures-title">
-      <h3 id="measures-title">Measures</h3>
+      <h3 id="measures-title">{t.measures}</h3>
       <p className="target">
-        <strong>Final task (coaching off):</strong> {summary.final_task_met} of {summary.final_task_learners}{' '}
-        marked learners named the stop and justified it with two readings.
+        <strong>{t.finalTask}</strong> {t.finalTaskMet(summary.final_task_met, summary.final_task_learners)}
         <br />
-        <span className="hint">Target: {summary.target}</span>
+        <span className="hint">
+          {t.target} {teacherMessage(summary.target, lang)}
+        </span>
       </p>
       <table className="graph-list">
-        <caption>Comparison of the two conditions (from your marks)</caption>
+        <caption>{t.comparison}</caption>
         <thead>
           <tr>
-            <th scope="col">Condition</th>
-            <th scope="col">Attempts</th>
-            <th scope="col">Finished</th>
-            <th scope="col">Correct of marked</th>
-            <th scope="col">Median time</th>
-            <th scope="col">Hints (mean)</th>
+            <th scope="col">{t.colCondition}</th>
+            <th scope="col">{t.colAttempts}</th>
+            <th scope="col">{t.colFinished}</th>
+            <th scope="col">{t.colCorrect}</th>
+            <th scope="col">{t.colTime}</th>
+            <th scope="col">{t.colHints}</th>
           </tr>
         </thead>
         <tbody>
@@ -96,14 +96,14 @@ function Measures({ summary }) {
               <th scope="row">{name}</th>
               <td>{c.attempts}</td>
               <td>{c.finished}</td>
-              <td>{c.marked ? `${c.correct} of ${c.marked}` : '—'}</td>
-              <td>{formatSeconds(c.median_seconds)}</td>
+              <td>{c.marked ? t.ofMarked(c.correct, c.marked) : '—'}</td>
+              <td>{formatSeconds(c.median_seconds, lang)}</td>
               <td>{c.mean_hints ?? '—'}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <p className="hint">“Correct” means both marks are Yes: the right part of the graph, and two readings as evidence.</p>
+      <p className="hint">{t.correctMeans}</p>
     </section>
   )
 }
@@ -116,7 +116,8 @@ function fromYesNo(text) {
   return text === '' ? null : text === 'yes'
 }
 
-function AttemptCard({ attempt: a, onChange }) {
+function AttemptCard({ attempt: a, lang, onChange }) {
+  const t = TEACHER[lang]
   const [right, setRight] = useState(yesNo(a.right_answer))
   const [two, setTwo] = useState(yesNo(a.two_readings))
   const [note, setNote] = useState(a.note)
@@ -128,10 +129,10 @@ function AttemptCard({ attempt: a, onChange }) {
 
   async function save(e) {
     e.preventDefault()
-    setStatus('Saving…')
+    setStatus('saving')
     try {
       await api.markAttempt(a.id, { right_answer: fromYesNo(right), two_readings: fromYesNo(two), note })
-      setStatus('Saved.')
+      setStatus('savedMarks')
       onChange()
     } catch (err) {
       setStatus(err.message)
@@ -170,61 +171,61 @@ function AttemptCard({ attempt: a, onChange }) {
         {a.learner} · {a.lesson_title}
       </h3>
       <p className="hint">
-        {CONDITION[a.condition]}
-        {a.condition === 'drishti' && (a.coaching ? ', coaching on' : ', coaching off (final task)')} ·{' '}
-        {a.lang === 'hi' ? 'Hindi' : 'English'} · started {new Date(a.started_at).toLocaleString()}
+        {t.condition[a.condition]}
+        {a.condition === 'drishti' && `, ${a.coaching ? t.coachingOn : t.coachingOff}`} · {t.langName[a.lang]} ·{' '}
+        {t.started(teacherDate(a.started_at, lang))}
       </p>
       <dl className="facts">
         <div>
-          <dt>Time</dt>
-          <dd>{finished ? formatSeconds(a.seconds) : 'Not finished'}</dd>
+          <dt>{t.time}</dt>
+          <dd>{finished ? formatSeconds(a.seconds, lang) : t.notFinished}</dd>
         </div>
         <div>
-          <dt>Hints</dt>
+          <dt>{t.hints}</dt>
           <dd>{a.hints}</dd>
         </div>
         <div>
-          <dt>Answers sent</dt>
+          <dt>{t.answersSent}</dt>
           <dd>{a.answers}</dd>
         </div>
         <div>
-          <dt>Controls used</dt>
+          <dt>{t.controlsUsed}</dt>
           <dd>{a.controls}</dd>
         </div>
         <div>
-          <dt>AI suggests</dt>
-          <dd>{a.ai_verdict ? AI_VERDICT[a.ai_verdict] ?? a.ai_verdict : '—'}</dd>
+          <dt>{t.aiSuggests}</dt>
+          <dd>{a.ai_verdict ? t.aiVerdict[a.ai_verdict] ?? a.ai_verdict : '—'}</dd>
         </div>
       </dl>
 
       {finished && (
         <>
           <p className="final-answer">
-            <strong>Final answer:</strong> {a.final_answer || <em>(empty)</em>}
+            <strong>{t.finalAnswer}</strong> {a.final_answer || <em>{t.empty}</em>}
           </p>
           <form className="marks" onSubmit={save}>
             <label>
-              <span>Named the right part of the graph?</span>
+              <span>{t.markRight}</span>
               <select value={right} onChange={(e) => setRight(e.target.value)}>
-                <option value="">Not marked</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
+                <option value="">{t.notMarked}</option>
+                <option value="yes">{t.yes}</option>
+                <option value="no">{t.no}</option>
               </select>
             </label>
             <label>
-              <span>Justified it with two readings?</span>
+              <span>{t.markTwo}</span>
               <select value={two} onChange={(e) => setTwo(e.target.value)}>
-                <option value="">Not marked</option>
-                <option value="yes">Yes</option>
-                <option value="no">No</option>
+                <option value="">{t.notMarked}</option>
+                <option value="yes">{t.yes}</option>
+                <option value="no">{t.no}</option>
               </select>
             </label>
             <label className="stack">
-              <span>Note (for example, which sound or instruction confused the learner)</span>
+              <span>{t.note}</span>
               <textarea rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
             </label>
             <button type="submit" className="primary" disabled={!changed}>
-              Save marks
+              {t.saveMarks}
             </button>
           </form>
         </>
@@ -232,41 +233,43 @@ function AttemptCard({ attempt: a, onChange }) {
 
       <div className="row-buttons">
         <button type="button" onClick={toggleEvents} aria-expanded={Boolean(events)}>
-          {events ? 'Hide what happened' : 'Show what happened'}
+          {events ? t.hideEvents : t.showEvents}
         </button>
         <button type="button" className={confirmDelete ? 'danger' : ''} onClick={remove}>
-          {confirmDelete ? 'Really delete this attempt?' : 'Delete attempt'}
+          {confirmDelete ? t.deleteSure : t.deleteAttempt}
         </button>
       </div>
       <p role="status" className="hint">
-        {status}
+        {status === 'saving' || status === 'savedMarks' ? t[status] : teacherMessage(status, lang)}
       </p>
-      {events && <EventList events={events} />}
+      {events && <EventList events={events} lang={lang} />}
     </article>
   )
 }
 
-function EventList({ events }) {
-  if (events.length === 0) return <p className="hint">Nothing logged yet.</p>
+function EventList({ events, lang }) {
+  const t = TEACHER[lang]
+  if (events.length === 0) return <p className="hint">{t.nothingLogged}</p>
   return (
     <ol className="events">
       {events.map((e, i) => (
         <li key={i}>
-          <span className="time">{(e.t / 1000).toFixed(1)} s</span> {describeEvent(e)}
+          <span className="time">{UI[lang].seconds((e.t / 1000).toFixed(1))}</span> {describeEvent(e, lang)}
         </li>
       ))}
     </ol>
   )
 }
 
-function DeleteAll({ onDone }) {
+function DeleteAll({ lang, onDone }) {
+  const t = TEACHER[lang]
   const [sure, setSure] = useState(false)
-  const [status, setStatus] = useState('')
+  const [status, setStatus] = useState('') // an error message, or how many were deleted
 
   async function run() {
     try {
       const { deleted } = await api.deleteAllAttempts()
-      setStatus(`Deleted ${deleted} attempts.`)
+      setStatus(deleted)
       setSure(false)
       onDone()
     } catch (err) {
@@ -276,17 +279,17 @@ function DeleteAll({ onDone }) {
 
   return (
     <section className="card danger-zone" aria-labelledby="delete-title">
-      <h3 id="delete-title">When the study ends</h3>
-      <p>Delete every attempt and everything logged with it. This cannot be undone.</p>
+      <h3 id="delete-title">{t.studyEnds}</h3>
+      <p>{t.deleteAllHelp}</p>
       <label className="confirm">
-        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} /> I have downloaded what I
-        need. Delete all pilot data.
+        <input type="checkbox" checked={sure} onChange={(e) => setSure(e.target.checked)} />{' '}
+        {t.deleteAllConfirm}
       </label>
       <button type="button" className="danger" disabled={!sure} onClick={run}>
-        Delete all pilot data
+        {t.deleteAll}
       </button>
       <p role="status" className="hint">
-        {status}
+        {typeof status === 'number' ? t.deletedAll(status) : teacherMessage(status, lang)}
       </p>
     </section>
   )

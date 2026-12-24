@@ -64,11 +64,12 @@ to the tracked demo database. Never commit learner data.
 | `GET /graphs` | All uploaded graphs, newest first |
 | `GET /graphs/{id}` | One graph |
 | `GET /graphs/{id}/image` | The cleaned image, to compare with the table |
-| `PUT /graphs/{id}` | Save the teacher's corrections and Hindi text; the table is checked again |
+| `PUT /graphs/{id}` | Save the teacher's corrections, Hindi and Kannada text; the table is checked again |
 | `POST /graphs/{id}/read-again` | Ask the AI again after a failed reading (for example Gemini busy); keeps the question |
 | `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
-| `GET /lessons` | **Students:** locked graphs only, in the sound player's format, Hindi falling back to English |
+| `POST /speech` | A text spoken in Kannada (WAV), when the optional voice is set up |
+| `GET /lessons` | **Students:** locked graphs only, in the sound player's format, missing Hindi or Kannada falling back to English |
 | `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or a sample (`bus-a`, `bus-b`); an empty answer asks for a hint, and a direct question (one reading, how a key works) gets a direct reply with `kind` set. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
 | `POST /attempts` | **Pilot:** start timing one learner (a code like `L3`, never a name) on one graph, in one condition (`drishti` or `table`) |
 | `POST /attempts/{id}/events` | **Pilot:** controls the learner pressed, in batches |
@@ -171,7 +172,7 @@ The tests use the mock extractor, so they run offline and use no quota.
 | `DRISHTI_EXTRACTOR` | `gemini` with a key, else `mock` | Force `mock` for offline demos |
 | `DRISHTI_TUTOR` | `gemini` with a key, else `offline` | `offline` uses fixed hints only: no student text leaves the computer |
 | `DRISHTI_KEEP_DAYS` | `90` | Pilot attempts older than this are deleted automatically |
-| `GEMINI_TUTOR_MODEL` | same as `GEMINI_MODEL` | The model the tutor uses (it falls back to `GEMINI_FALLBACK_MODEL`) |
+| `GEMINI_TUTOR_MODEL` | `gemini-3.5-flash-lite` | The model the tutor asks first, because a student is waiting. If it is busy the tutor asks once more, then tries `GEMINI_MODEL` |
 
 Free-tier note: Google may use free-tier requests to improve its products. Upload only textbook graph
 images, never anything about students. The tutor sends the student's answer text (never a name) to

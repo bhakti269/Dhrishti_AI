@@ -40,7 +40,7 @@ export function listen(lang, { onText, onEnd }) {
     return () => {}
   }
   const recognition = new R()
-  recognition.lang = lang === 'hi' ? 'hi-IN' : 'en-IN'
+  recognition.lang = `${lang}-IN`
   recognition.interimResults = true
   recognition.continuous = false
   recognition.maxAlternatives = 1
