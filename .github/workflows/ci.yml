@@ -1,0 +1,38 @@
+name: Submission checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  setup-and-test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install from a fresh checkout
+        run: python run.py --setup-only
+      - name: Backend tests
+        shell: bash
+        working-directory: backend
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            .venv/Scripts/python.exe -m pytest -q
+          else
+            .venv/bin/python -m pytest -q
+          fi
+      - name: Frontend tests, lint and build
+        working-directory: frontend
+        run: |
+          npm test
+          npm run lint
+          npm run build

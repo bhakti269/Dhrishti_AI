@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 
 from .schemas import Flag, GraphRecord, GraphTable, TeacherText
@@ -41,10 +42,15 @@ class GraphStore:
                 if name not in have:
                     conn.execute(f"ALTER TABLE graphs ADD COLUMN {name} {kind}")
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self):
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def insert(self, record: GraphRecord, image_file: str) -> None:
         with self._connect() as conn:

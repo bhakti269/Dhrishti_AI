@@ -115,7 +115,10 @@ export default function ReviewScreen({ id, lang }) {
         {t.review} {graphTitle(record, lang)}{' '}
         <span className={`badge ${record.status}`}>{t.status[record.status] ?? record.status}</span>
       </h2>
-      <p className="hint">{t.readByOn(record.extractor, teacherDate(record.created_at, lang))}</p>
+      <p className="hint">
+        {record.extractor === 'mock' ? 'Demo sample table (not AI-extracted from this image)' : `Read by ${record.extractor}`}.
+        {' '}Uploaded {new Date(record.created_at).toLocaleString()}.
+      </p>
       {record.error && (
         <div className="notice error">
           <p>

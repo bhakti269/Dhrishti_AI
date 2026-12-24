@@ -1,0 +1,59 @@
+"""Submission smoke tests: first boot, restart, and explicit no-key/live modes."""
+
+from fastapi.testclient import TestClient
+
+from app.config import Settings, get_settings
+from app.main import create_app
+
+
+def test_fresh_demo_has_locked_graphs_and_no_pilot_data(tmp_path):
+    settings = Settings(data_dir=tmp_path, seed_demo=True)
+    with TestClient(create_app(settings)) as client:
+        health = client.get("/health").json()
+        assert health["extractor"] == "mock"
+        assert health["tutor"] == "offline"
+        assert health["key_configured"] is False
+        graphs = client.get("/graphs").json()
+        assert len(graphs) == 2
+        assert all(graph["status"] == "LOCKED" for graph in graphs)
+        lesson_ids = {lesson["id"] for lesson in client.get("/lessons").json()}
+        assert lesson_ids == {graph["id"] for graph in graphs}
+        assert client.get("/attempts").json() == []
+        for graph in graphs:
+            assert client.get(f"/graphs/{graph['id']}/image").status_code == 200
+
+        # A teacher change survives restart; seeding must never reset a database.
+        assert client.post(f"/graphs/{graphs[0]['id']}/unlock").status_code == 200
+
+    with TestClient(create_app(settings)) as client:
+        assert len(client.get("/graphs").json()) == 2
+        assert len(client.get("/lessons").json()) == 1
+
+
+def test_existing_empty_database_is_not_reseeded(tmp_path):
+    create_app(Settings(data_dir=tmp_path))
+    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True))) as client:
+        assert client.get("/graphs").json() == []
+
+
+def test_modes_with_and_without_a_key(tmp_path, monkeypatch):
+    monkeypatch.setenv("DRISHTI_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("DRISHTI_SEED_DEMO", "0")
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("DRISHTI_EXTRACTOR", "mock")
+    monkeypatch.setenv("DRISHTI_TUTOR", "offline")
+    with TestClient(create_app(get_settings())) as client:
+        assert client.get("/health").json()["key_configured"] is False
+
+    # Construct the real Gemini clients but do not send external requests.
+    # A CI/sandbox proxy is irrelevant to this local construction test.
+    monkeypatch.setenv("NO_PROXY", "*")
+    monkeypatch.setenv("no_proxy", "*")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key-not-for-network-use")
+    monkeypatch.setenv("DRISHTI_EXTRACTOR", "gemini")
+    monkeypatch.setenv("DRISHTI_TUTOR", "gemini")
+    with TestClient(create_app(get_settings())) as client:
+        health = client.get("/health").json()
+        assert health["key_configured"] is True
+        assert health["extractor"] == health["tutor"] == "gemini"
+        assert "test-key-not-for-network-use" not in str(health)

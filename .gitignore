@@ -17,6 +17,8 @@ venv/
 # Local data. A first demo copy is in git (added with `git add -f`); these
 # rules keep any NEW uploads and photos on this computer.
 backend/data/
+backend/.runtime/
+.pytest_cache/
 backend/my-photos/
 *.db
 *.sqlite

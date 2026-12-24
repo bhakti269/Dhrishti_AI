@@ -11,6 +11,7 @@ The teacher marks accuracy, not the AI: the AI's verdict is shown only as a
 suggestion. Attempts older than `keep_days` (90 by default) are deleted
 automatically, and the teacher can delete everything when the study ends.
 """
+from __future__ import annotations
 
 import csv
 import io

@@ -137,7 +137,15 @@ function Upload({ health, lang }) {
             placeholder={t.questionExample}
           />
         </label>
-        <p className="hint">{t.readBy(health ? reader : '…')}</p>
+        <p className="hint">
+          Read by {health ? reader : '…'}. Upload textbook graphs only, never anything about students.
+        </p>
+        {health?.extractor === 'mock' && (
+          <p className="hint">
+            Demo mode: every upload returns the Bus A sample table, not an AI reading of the photo.
+            Use backend/samples/bus-a.png to try the workflow, or correct the table manually before locking.
+          </p>
+        )}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? t.uploadBusy : t.uploadButton}
         </button>

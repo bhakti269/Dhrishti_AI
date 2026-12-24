@@ -55,33 +55,101 @@ need the internet and the right time on the computer's clock. When a voice does 
 The Kannada text still needs a check by a Kannada reader.
 For where our data comes from and how it is processed, see [docs/data-source-and-processing.md](docs/data-source-and-processing.md).
 
-## Run it
+## Run it — GHCI Round 2 demo
 
-You need Node.js 20 or newer. The student page works on its own with the two sample graphs.
+**No Gemini key required.** From the repository root, use Python **3.13** (3.12+
+supported by the launcher), Node.js **22 LTS** recommended (20+ required), and Chrome or
+Edge. Python 3.13 and Node 25 were verified locally. Internet is needed for the first
+dependency installation; the demo itself needs no Gemini requests.
 
-```powershell
-cd frontend
-npm install
-npm run dev
+macOS / Linux:
+
+```bash
+python3.13 run.py
 ```
 
-Open the address it prints (usually http://localhost:5173) in Chrome or Edge.
-For the teacher page and teacher-locked graphs, also start the backend in a second terminal
-(set it up first as [backend/README.md](backend/README.md) says):
+Windows (PowerShell):
 
 ```powershell
+py -3.13 run.py
+```
+
+The launcher creates the virtual environment and installs pinned backend dependencies
+and the frontend lockfile when needed. It starts both servers, checks the backend and
+frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
+
+| Open | URL |
+|---|---|
+| Student | http://127.0.0.1:5173/#/ |
+| Teacher | http://127.0.0.1:5173/#/teacher |
+| API documentation | http://127.0.0.1:8000/docs |
+
+### Judge walkthrough
+
+1. Open the student page and select **Bus A**. Play the graph, step through the
+   readings, and ask the assistant a question. Try both languages and table mode.
+2. Open the teacher page. Two previously locked examples (cyclist distance-time
+   and enrollment rate) are ready on the first launch.
+3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock
+   it. Return to the student page to see the new lesson.
+4. Start a pilot attempt using a fictional learner code, finish the question, then
+   open the teacher's Pilot results and export the CSV.
+
+Demo mode always uses the **mock extractor** (which returns the Bus A table regardless
+of the image) and the fixed offline tutor. It tests the product workflow, not live
+AI extraction accuracy. Browser speech recognition may require internet and microphone
+permission; typing is always available.
+
+### Live Gemini demo (optional)
+
+Copy `backend/.env.example` to `backend/.env` and fill in your own
+`GEMINI_API_KEY`. The file is ignored by Git. Optional model overrides are documented
+in that file. Then run (use `py -3.13` on Windows):
+
+```bash
+python3.13 run.py --live
+python3.13 run.py --live --live-tutor
+```
+
+The first command enables live graph extraction and keeps the tutor offline.
+The second also enables Gemini tutoring. Use only fictional demo answers with a
+free-tier key; check privacy requirements before involving real learners.
+The health endpoint reports the mode but never the key. A configured key does not
+guarantee that the provider's model, quota or network is available.
+
+### Setup, troubleshooting and tests
+
+- `python3.13 run.py --setup-only`: install/check dependencies without starting.
+- `python3.13 run.py --skip-install`: validate existing dependencies and start without package downloads.
+- If ports 8000/5173 are busy, stop your earlier servers or run
+  `python3.13 run.py --backend-port 8001 --frontend-port 5174`.
+- If your default Python is too old, use the explicit Python 3.13 command above.
+  If an existing virtual environment uses an unsupported Python, recreate it with 3.13.
+- Demo and live data are independent and persisted under `backend/.runtime/demo`
+  and `backend/.runtime/live` (ignored by Git). The bundled examples are seeded only
+  on first startup; changes survive restarts. No pilot results are prepopulated.
+- Earlier versions stored local data under `backend/data`. That directory remains
+  untouched; existing data is not silently migrated. See the backend README for
+  manual startup and accessing existing data.
+
+Run backend tests (macOS/Linux; on Windows substitute `.venv\Scripts\python.exe`):
+
+```bash
 cd backend
-.venv\Scripts\python -m uvicorn app.main:app --reload
+.venv/bin/python -m pytest -q
 ```
 
-The frontend passes `/api/...` calls to the backend on port 8000.
+From the repository root, run frontend checks:
 
-Run the unit tests:
-
-```powershell
+```bash
 cd frontend
 npm test
+npm run lint
+npm run build
 ```
+
+For separate frontend/backend processes and API details, see the
+[backend README](backend/README.md) and [frontend README](frontend/README.md).
 
 ## Keyboard controls
 

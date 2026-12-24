@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field
 
 from .config import Settings, get_settings
 from .db import GraphStore
+from .demo import seed_demo
 from .extractors import ExtractionError, Extractor, make_extractor
 from .pilot import (
     Attempt,
@@ -126,6 +127,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         allow_headers=["*"],
     )
 
+    if settings.seed_demo:
+        seed_demo(settings)
     settings.upload_dir.mkdir(parents=True, exist_ok=True)
     store = GraphStore(settings.db_path)
     pilot = PilotStore(settings.db_path, settings.keep_days)
