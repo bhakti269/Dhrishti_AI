@@ -38,6 +38,7 @@ from .analysis import (
     foreign_numbers,
     allowed_numbers,
     matched_readings,
+    is_constant_rate,
     numbers_in,
     rate_unit,
     segments,
@@ -116,8 +117,10 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
     if lang == "hi":
         yl, xu, yu = ya.label.hi, unit_name(xa.unit, lang), unit_name(ya.unit, lang)
         hints = {
-            1: "Space से पूरा ग्राफ़ फिर से सुनिए। सुर कहाँ ऊपर जाता है, और कहाँ एक जैसा रहता है?",
-            2: f"इस ग्राफ़ में ऊँचे सुर का मतलब है ज़्यादा {yl}। तो एक जैसा सुर {yl} के बारे में क्या बताता है?",
+            1: "Space से पूरा ग्राफ़ फिर से सुनिए। सुर कैसे बदलता है या एक जैसा रहता है?",
+            2: f"इस ग्राफ़ में ऊँचे सुर का मतलब है ज़्यादा {yl}। "
+               + (f"एक जैसा सुर {yl} के बारे में क्या बताता है?" if s.kind == "flat"
+                  else f"समय के साथ बदलता सुर {yl} के बारे में क्या बताता है?"),
             3: f"तीर वाली कुंजियों से {x1} से {x2} {xu} तक जाइए। इन दो रीडिंग के बीच {yl} का क्या होता है?",
             4: (
                 f"{x1} {xu} पर {yl} {y1} {yu} है, और {x2} {xu} पर भी {y2} {yu} है। "
@@ -132,8 +135,10 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
         # unit names are only put where they need no ending.
         xl, yl, xu, yu = xa.label.kn, ya.label.kn, unit_name(xa.unit, lang), unit_name(ya.unit, lang)
         hints = {
-            1: "Space ಒತ್ತಿ ಇಡೀ ಗ್ರಾಫ್ ಅನ್ನು ಮತ್ತೆ ಕೇಳಿ. ಸ್ವರ ಎಲ್ಲಿ ಮೇಲೆ ಹೋಗುತ್ತದೆ, ಮತ್ತು ಎಲ್ಲಿ ಒಂದೇ ರೀತಿ ಇರುತ್ತದೆ?",
-            2: f"ಈ ಗ್ರಾಫ್‌ನಲ್ಲಿ ಎತ್ತರದ ಸ್ವರ ಎಂದರೆ ಹೆಚ್ಚು {yl}. ಹಾಗಾದರೆ ಸ್ವರ ಒಂದೇ ರೀತಿ ಇದ್ದಾಗ {yl} ಏನಾಗುತ್ತಿದೆ?",
+            1: "Space ಒತ್ತಿ ಇಡೀ ಗ್ರಾಫ್ ಅನ್ನು ಮತ್ತೆ ಕೇಳಿ. ಸ್ವರ ಹೇಗೆ ಬದಲಾಗುತ್ತದೆ ಅಥವಾ ಒಂದೇ ರೀತಿ ಇರುತ್ತದೆ?",
+            2: f"ಈ ಗ್ರಾಫ್‌ನಲ್ಲಿ ಎತ್ತರದ ಸ್ವರ ಎಂದರೆ ಹೆಚ್ಚು {yl}. "
+               + (f"ಸ್ವರ ಒಂದೇ ರೀತಿ ಇದ್ದಾಗ {yl} ಏನಾಗುತ್ತಿದೆ?" if s.kind == "flat"
+                  else f"ಸಮಯದೊಂದಿಗೆ ಸ್ವರ ಬದಲಾದಾಗ {yl} ಏನಾಗುತ್ತಿದೆ?"),
             3: (
                 f"ಬಾಣದ ಕೀಗಳಿಂದ ಈ ಎರಡು ರೀಡಿಂಗ್ ಕೇಳಿ: {x1} {xu} ಮತ್ತು {x2} {xu}. "
                 f"ಇವುಗಳ ನಡುವೆ {yl} ಏನಾಗುತ್ತದೆ?"
@@ -150,8 +155,10 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
         yl = ya.label.en.lower()
         xu, yu = xa.unit, ya.unit
         hints = {
-            1: "Play the whole graph again with Space. Where does the note go up, and where does it stay level?",
-            2: f"In this graph a higher note means more {yl}. So what does a steady note tell you about the {yl}?",
+            1: "Play the whole graph again with Space. How does the note change or stay level?",
+            2: f"In this graph a higher note means more {yl}. "
+               + (f"What does a steady note tell you about the {yl}?" if s.kind == "flat"
+                  else f"What does a changing note tell you about the {yl}?"),
             3: f"Use the arrow keys to step from {x1} to {x2} {xu}. What happens to the {yl} between these two readings?",
             4: (
                 f"At {x1} {xu} the {yl} is {y1} {yu}, and at {x2} {xu} it is still {y2} {yu}. "
@@ -162,6 +169,14 @@ def fixed_hint(lesson: Lesson, level: int, lang: str) -> str:
                 f"which is {fmt(abs(s.rate))} {rate_unit(lesson)}."
             ),
         }
+    # For a straight, non-flat line the first pair is evidence for an
+    # invariant rate over the entire graph, not just a single interval.
+    if level == 4 and s.kind != "flat" and is_constant_rate(lesson.points):
+        hints[4] += {
+            "en": " The rate is the same over every interval.",
+            "hi": " हर समयांतराल में परिवर्तन की दर समान है।",
+            "kn": " ಪ್ರತಿ ಅವಧಿಯಲ್ಲೂ ಬದಲಾವಣೆಯ ದರ ಒಂದೇ ಆಗಿದೆ.",
+        }[lang]
     return hints[level]
 
 

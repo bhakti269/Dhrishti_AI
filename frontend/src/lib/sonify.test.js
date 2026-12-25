@@ -84,8 +84,25 @@ describe('detectSegments', () => {
 })
 
 describe('validateTable', () => {
-  it('passes both sample graphs', () => {
+  it('passes all ten motion lessons', () => {
+    expect(GRAPHS).toHaveLength(10)
     GRAPHS.forEach((g) => expect(validateTable(g)).toEqual([]))
+  })
+
+  it.each(GRAPHS.map((g) => [g.id, g]))('can explore every reading and flat interval in %s', (_id, graph) => {
+    const notes = withFrequencies(graph.points)
+    for (const note of notes) {
+      expect(Number.isFinite(note.freq)).toBe(true)
+      expect(freqAtX(notes, note.x)).toBeCloseTo(note.freq, 6)
+      for (const lang of ['en', 'hi', 'kn']) {
+        expect(describePoint(note, graph, lang)).toBeTruthy()
+      }
+    }
+    for (const segment of detectSegments(graph.points)) {
+      if (segment.kind === 'flat') {
+        expect(freqAtX(notes, segment.fromX)).toBeCloseTo(freqAtX(notes, segment.toX), 6)
+      }
+    }
   })
 
   it('flags a value outside the axis', () => {

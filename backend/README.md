@@ -70,7 +70,8 @@ to the tracked demo database. Never commit learner data.
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
 | `POST /speech` | A text spoken in Kannada (WAV), when the optional voice is set up |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, missing Hindi or Kannada falling back to English |
-| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or a sample (`bus-a`, `bus-b`); an empty answer asks for a hint, and a direct question (one reading, how a key works) gets a direct reply with `kind` set. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
+| `GET /lessons/library` | **Students:** the ten immutable, reference-checked Class 9 Motion practice lessons (also bundled in the frontend) |
+| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or any of the ten built-in Motion lessons; an empty answer asks for a hint, and a direct question (one reading, how a key works) gets a direct reply with `kind` set. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
 | `POST /attempts` | **Pilot:** start timing one learner (a code like `L3`, never a name) on one graph, in one condition (`drishti` or `table`) |
 | `POST /attempts/{id}/events` | **Pilot:** controls the learner pressed, in batches |
 | `POST /attempts/{id}/finish` | **Pilot:** stop the clock and keep the final answer |
