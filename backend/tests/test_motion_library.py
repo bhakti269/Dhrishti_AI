@@ -77,6 +77,15 @@ def test_public_catalog_is_separate_from_teacher_published_graphs(client):
     assert client.get("/lessons").json() == []
 
 
+def test_local_onboarding_cannot_be_used_as_a_tutor_or_assessed_lesson(client):
+    assert client.post("/tutor/turn", json={"lesson_id": "local-practice", "lang": "en"}).status_code == 404
+    assert client.post("/attempts", json={
+        "learner": "L1", "lesson_id": "local-practice", "condition": "drishti",
+        "coaching": True, "lang": "en",
+    }).status_code == 404
+    assert client.get("/attempts").json() == []
+
+
 @pytest.mark.parametrize("lesson_id", SAMPLE_LESSONS)
 @pytest.mark.parametrize("lang", ["en", "hi", "kn"])
 def test_every_lesson_supports_four_offline_hints(client, lesson_id, lang):

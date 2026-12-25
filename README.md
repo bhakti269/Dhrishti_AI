@@ -85,7 +85,8 @@ frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
 
 ### Judge walkthrough
 
-1. Open the student page and select **Bus A** from the ten-lesson Class 9 Motion library. Play the graph, step through the
+1. Open the student page and start **Guided practice**, or skip directly to the lessons.
+   Practice does not create a learner attempt. Select **Bus A** from the ten-lesson Class 9 Motion library. Play the graph, step through the
    readings, and ask the assistant a question. Try all three languages and table mode.
 2. Open the teacher page. Two previously locked examples (cyclist distance-time
    and enrollment rate) are ready on the first launch.
@@ -162,6 +163,30 @@ players and the backend tutor/pilot. See [the teacher guide and reference eviden
 Teacher-published graphs remain separate from the immutable practice library.
 
 ## Keyboard controls
+
+### First-time guided practice
+
+On the first visit, choose **Start guided practice** or **Skip for now**. The four-step guide uses a
+separate practice graph (not one of the ten Motion lessons):
+
+1. Read the graph's title, axes and units with Graph info.
+2. Play the graph, or switch to Table mode and read the rows instead.
+3. Move to an individual time/distance reading.
+4. Review the accessibility controls and choose a lesson.
+
+The guide can be exited at any time and reopened with **Practice the controls**. It never starts a
+pilot attempt or sends the practice graph to the tutor. The selected lesson is restored on exit.
+The device remembers only whether the invitation was dismissed/completed and the language, app voice, table
+and speed preferences; no learner codes, answers or practice progress are saved. If local storage
+is blocked, the guide and graph player still work. A real screen-reader user can turn app voice
+off at the invitation or inside practice and use the native table and buttons.
+
+### Using shortcuts
+
+Shortcuts are active **only while the graph player itself has keyboard focus**, avoiding
+interference with navigation, forms and assistive technology outside it. Tab moves between
+native controls. In guided practice, **Go to graph player** moves focus to the player, and
+Escape or **Return to practice instructions** returns focus to the current step.
 
 | Key | Action |
 |---|---|

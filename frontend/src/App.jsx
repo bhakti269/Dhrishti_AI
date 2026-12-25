@@ -9,6 +9,12 @@ import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLangua
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
+import PracticeGuide from './components/PracticeGuide.jsx'
+import {
+  PRACTICE_GRAPH, PRACTICE_STEPS, PRACTICE_WORDS, newPractice, nextPractice,
+  previousPractice, practiceSeen, recordPracticeAction, rememberPractice,
+  loadPlayerPreferences, savePlayerPreferences,
+} from './lib/practice.js'
 import './App.css'
 
 // One second per grid step on the time axis (two when slow), so a graph
@@ -21,11 +27,12 @@ const MOTION_IDS = new Set(SAMPLES.map((g) => g.id))
 
 export default function App({ lang, setLang, studentChange }) {
   const [engine] = useState(() => new AudioEngine())
+  const [initialPreferences] = useState(loadPlayerPreferences)
   // The built-in Motion library always works offline. Teacher graphs are separate.
   const [graphs, setGraphs] = useState(SAMPLES)
   const [samplesOnly, setSamplesOnly] = useState(false)
   const [graphId, setGraphId] = useState(SAMPLES[0].id)
-  const [slow, setSlow] = useState(false)
+  const [slow, setSlow] = useState(initialPreferences.slow)
   const [index, setIndex] = useState(0)
   const [mark, setMark] = useState(NO_MARK)
   const [playing, setPlaying] = useState(false)
@@ -33,7 +40,7 @@ export default function App({ lang, setLang, studentChange }) {
   const [pausedX, setPausedX] = useState(null)
   const [playheadX, setPlayheadX] = useState(null)
   const [message, setMessage] = useState(UI[lang].welcome)
-  const [appVoice, setAppVoice] = useState(true)
+  const [appVoice, setAppVoice] = useState(initialPreferences.appVoice)
   const [contrastOn, setContrastOn] = useState(false)
   const [tutor, setTutor] = useState(NEW_TUTOR)
   const [answer, setAnswer] = useState('')
@@ -46,15 +53,21 @@ export default function App({ lang, setLang, studentChange }) {
   const stopListening = useRef(null)
   const tutorRequest = useRef(0) // replies for an older graph are ignored
   const contrastPending = useRef(null) // the steady version waiting for its introduction
-  const [tableMode, setTableMode] = useState(false)
+  const [tableMode, setTableMode] = useState(initialPreferences.tableMode)
   // A pilot attempt in progress: { id, learner, condition, coaching }. null when none.
   const [pilot, setPilot] = useState(null)
   const [pilotForm, setPilotForm] = useState({ learner: '', condition: 'drishti', coaching: true })
   const [pilotNote, setPilotNote] = useState('')
   const [pilotBusy, setPilotBusy] = useState(false)
   const eventLog = useRef(null)
+  const [seenPractice, setSeenPractice] = useState(practiceSeen)
+  const [practice, setPractice] = useState(null)
+  const practiceIntroRef = useRef(null)
+  const practiceHeadingRef = useRef(null)
+  const lessonSelectRef = useRef(null)
+  const focusAfterPractice = useRef(null)
 
-  const graph = graphs.find((g) => g.id === graphId) ?? graphs[0]
+  const graph = practice ? PRACTICE_GRAPH : graphs.find((g) => g.id === graphId) ?? graphs[0]
   const teacherGraphs = graphs.filter((g) => !MOTION_IDS.has(g.id))
   const notes = useMemo(() => withFrequencies(graph.points), [graph])
   const t = UI[lang]
@@ -62,10 +75,18 @@ export default function App({ lang, setLang, studentChange }) {
   const speedFor = (isSlow) => SECONDS_PER_STEP[isSlow ? 'slow' : 'normal'] / graph.x_axis.tick_step
   // During a pilot attempt the condition decides; otherwise the student does.
   const inTable = pilot ? pilot.condition === 'table' : tableMode
-  const coachingOn = !pilot || (pilot.condition === 'drishti' && pilot.coaching)
+  const coachingOn = !practice && (!pilot || (pilot.condition === 'drishti' && pilot.coaching))
+
+  useEffect(() => {
+    savePlayerPreferences({ appVoice, tableMode, slow })
+  }, [appVoice, tableMode, slow])
 
   // Pilot: note a control press (nothing is logged outside a pilot attempt).
   function logEvent(kind, detail = '') {
+    if (practice) {
+      setPractice((current) => recordPracticeAction(current, kind))
+      return
+    }
     eventLog.current?.add(kind, detail)
   }
 
@@ -147,7 +168,6 @@ export default function App({ lang, setLang, studentChange }) {
       announce((l) => UI[l].paused)
       return
     }
-    logEvent('play')
     const first = graph.points[0].x
     const end = graph.points[last].x
     let from = pausedX ?? first
@@ -157,12 +177,21 @@ export default function App({ lang, setLang, studentChange }) {
       to = end
     }
     setPausedX(null)
-    startPlayback(from, to, speedFor(slow))
+    try {
+      startPlayback(from, to, speedFor(slow))
+      logEvent('play')
+    } catch (error) {
+      if (!practice) throw error
+      engine.stop()
+      setPlaying(false)
+      setTableMode(true)
+      announce((l) => PRACTICE_WORDS[l].audioFallback)
+    }
   }
 
   function step(i) {
     const k = Math.min(Math.max(i, 0), last)
-    logEvent('step', k)
+    if (!practice || k !== index) logEvent('step', k)
     contrastPending.current = null
     engine.stop()
     setPlaying(false)
@@ -174,7 +203,14 @@ export default function App({ lang, setLang, studentChange }) {
       return
     }
     setPlayheadX(notes[k].x)
-    engine.playTone(notes[k].freq)
+    try {
+      engine.playTone(notes[k].freq)
+    } catch (error) {
+      if (!practice) throw error
+      setTableMode(true)
+      announce((l) => `${PRACTICE_WORDS[l].audioFallback} ${describePoint(graph.points[k], graph, l)}`)
+      return
+    }
     speakTimer.current = setTimeout(() => {
       announceRef.current((l) => describePoint(graph.points[k], graph, l))
     }, 400)
@@ -258,6 +294,7 @@ export default function App({ lang, setLang, studentChange }) {
   }
 
   function changeGraph(id) {
+    if (practice || pilot || pilotBusy) return
     const g = graphs.find((x) => x.id === id)
     engine.stop()
     clearTimeout(speakTimer.current)
@@ -313,8 +350,60 @@ export default function App({ lang, setLang, studentChange }) {
     setVoiceNote('')
   }
 
+  // Practice is a local activity, never the selected/assessed lesson.
+  function startPractice() {
+    if (pilot || pilotBusy || practice) return
+    resetQuestion()
+    stopSpeaking()
+    setPractice(newPractice())
+    setMessage(PRACTICE_WORDS[lang].steps[0].instruction)
+  }
+
+  function markPracticeSeen() {
+    rememberPractice()
+    setSeenPractice(true)
+  }
+
+  function dismissPractice() {
+    markPracticeSeen()
+    playerRef.current?.focus()
+  }
+
+  function leavePractice(finished = false) {
+    if (!practice) return
+    if (finished && practice.step !== PRACTICE_STEPS.length - 1) return
+    resetQuestion()
+    stopSpeaking()
+    focusAfterPractice.current = finished ? 'lesson' : 'player'
+    setPractice(null)
+    markPracticeSeen()
+    announce((l) => PRACTICE_WORDS[l][finished ? 'done' : 'exited'])
+  }
+
+  function stopPracticePlayback() {
+    engine.stop()
+    clearTimeout(speakTimer.current)
+    stopSpeaking()
+    setPlaying(false)
+    setPausedX(null)
+    setPlayheadX(null)
+    setPlayTo(null)
+  }
+
+  function movePractice(back = false) {
+    stopPracticePlayback()
+    setPractice((current) => back ? previousPractice(current) : nextPractice(current))
+  }
+
+  function tryPractice(action) {
+    if (action === 'info') info()
+    if (action === 'play') togglePlay()
+    if (action === 'step') step(index === last ? index - 1 : index + 1)
+  }
+
   async function startPilot(e) {
     e.preventDefault()
+    if (practice || pilot || pilotBusy) return
     const problem = learnerCodeProblem(pilotForm.learner)
     if (problem) {
       setPilotNote(t.codeProblems[problem])
@@ -378,6 +467,7 @@ export default function App({ lang, setLang, studentChange }) {
   }
 
   async function askTutor(text) {
+    if (practice) return
     const said = text.trim()
     const request = ++tutorRequest.current
     const turns = said ? [...tutor.turns, { role: 'student', text: said }] : tutor.turns
@@ -431,6 +521,7 @@ export default function App({ lang, setLang, studentChange }) {
   }
 
   function askHint() {
+    if (practice) return
     if (!coachingOn) {
       announce((l) => UI[l].noCoaching)
       return
@@ -439,6 +530,7 @@ export default function App({ lang, setLang, studentChange }) {
   }
 
   function toggleListening() {
+    if (practice) return
     if (listening) {
       stopListening.current?.()
       return
@@ -518,6 +610,11 @@ export default function App({ lang, setLang, studentChange }) {
   // work when the keyboard is set to a Hindi layout.
   function onKey(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return
+    if (practice && e.key === 'Escape') {
+      e.preventDefault()
+      practiceHeadingRef.current?.focus()
+      return
+    }
     const tag = e.target.tagName
     if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return
     if ((tag === 'BUTTON' || tag === 'SUMMARY') && (e.code === 'Space' || e.code === 'Enter')) return
@@ -536,10 +633,10 @@ export default function App({ lang, setLang, studentChange }) {
       KeyT: toggleTable,
       KeyL: () => changeLang(nextLanguage(lang)),
       KeyV: toggleVoice,
-      KeyA: () => answerRef.current?.focus(),
+      KeyA: () => !practice && answerRef.current?.focus(),
       KeyH: askHint,
       KeyC: playContrast,
-      KeyM: () => canListen() && !tutor.busy && toggleListening(),
+      KeyM: () => !practice && canListen() && !tutor.busy && toggleListening(),
     }
     // Fallback by typed character, for keyboards that report no key code.
     const byChar = {
@@ -563,17 +660,6 @@ export default function App({ lang, setLang, studentChange }) {
       action()
     }
   }
-  const onKeyRef = useRef(onKey)
-  useEffect(() => {
-    onKeyRef.current = onKey
-  })
-
-  useEffect(() => {
-    const handler = (e) => onKeyRef.current(e)
-    window.addEventListener('keydown', handler)
-    return () => window.removeEventListener('keydown', handler)
-  }, [])
-
   // Pilot: send logged key presses every 5 seconds, and when the page is hidden.
   useEffect(() => {
     if (!pilot) return undefined
@@ -632,9 +718,19 @@ export default function App({ lang, setLang, studentChange }) {
   }, [lang])
 
   useEffect(() => {
-    playerRef.current?.focus()
+    if (practice || !focusAfterPractice.current) return
+    const target = focusAfterPractice.current === 'lesson' ? lessonSelectRef.current : playerRef.current
+    focusAfterPractice.current = null
+    target?.focus()
+  }, [practice])
+
+  useEffect(() => {
+    const initialFocus = practiceSeen() ? playerRef.current : practiceIntroRef.current
+    initialFocus?.focus()
     return () => {
       engine.stop()
+      clearTimeout(speakTimer.current)
+      stopSpeaking()
       stopListening.current?.()
     }
   }, [engine])
@@ -647,10 +743,25 @@ export default function App({ lang, setLang, studentChange }) {
       </div>
 
       <main>
-        <div className="start">
+        {!pilot && (
+          <PracticeGuide
+            lang={lang} session={practice} seen={seenPractice} disabled={pilotBusy}
+            introRef={practiceIntroRef} headingRef={practiceHeadingRef}
+            appVoice={appVoice} inTable={inTable} playing={playing} atLast={index === last}
+            onStart={startPractice} onDismiss={dismissPractice}
+            onExit={() => leavePractice()} onFinish={() => leavePractice(true)}
+            onNext={() => movePractice()} onBack={() => movePractice(true)}
+            onRead={() => {
+              stopPracticePlayback()
+              announce((l) => PRACTICE_WORDS[l].steps[practice.step].instruction)
+            }}
+            onFocus={() => playerRef.current?.focus()} onTry={tryPractice} onVoice={toggleVoice}
+          />
+        )}
+        {!practice && <div className="start">
           <label className="field">
             <span>{t.graph}</span>
-            <select value={graphId} onChange={(e) => changeGraph(e.target.value)} disabled={Boolean(pilot)}>
+            <select ref={lessonSelectRef} value={graphId} onChange={(e) => changeGraph(e.target.value)} disabled={Boolean(pilot) || pilotBusy}>
               <optgroup label={t.motionLibrary}>
                 {SAMPLES.map((g) => (
                   <option key={g.id} value={g.id}>{g.title[lang] || g.title.en}</option>
@@ -724,25 +835,26 @@ export default function App({ lang, setLang, studentChange }) {
               </details>
             )
           )}
-        </div>
-        {samplesOnly && <p className="note">{t.samplesOnly}</p>}
-        <p className="note" role="status">
+        </div>}
+        {!practice && samplesOnly && <p className="note">{t.samplesOnly}</p>}
+        {!practice && <p className="note" role="status">
           {pilotNote}
-        </p>
+        </p>}
 
         <section className="question" aria-label={t.question}>
           <h2>{t.question}</h2>
           <p>{graph.question[lang]}</p>
         </section>
 
-        <div className="workspace">
+        <div className={practice ? 'workspace practice-workspace' : 'workspace'}>
           <div className="listen-side">
             <div
               ref={playerRef}
               className="player"
-              role="application"
+              role={inTable ? 'region' : 'application'}
               tabIndex={0}
-              aria-label={t.playerLabel}
+              onKeyDown={onKey}
+              aria-label={practice ? PRACTICE_WORDS[lang].playerLabel : t.playerLabel}
             >
               {inTable ? (
                 <ReadingsTable graph={graph} lang={lang} index={index} />
@@ -761,7 +873,8 @@ export default function App({ lang, setLang, studentChange }) {
               </p>
             </div>
 
-            <div className="controls player-controls" role="toolbar" aria-label={t.keysTitle}>
+            <div className="controls player-controls" role="group" aria-label={t.keysTitle}>
+              {practice && <button type="button" onClick={() => practiceHeadingRef.current?.focus()}>{PRACTICE_WORDS[lang].returnToGuide} <kbd>Esc</kbd></button>}
               <div className="group" role="group" aria-labelledby="group-listen">
                 <p className="group-title" id="group-listen">{t.groupListen}</p>
                 <div className="group-buttons">
@@ -805,7 +918,7 @@ export default function App({ lang, setLang, studentChange }) {
 
           </div>
 
-          <section className="tutor" aria-labelledby="tutor-title">
+          {!practice && <section className="tutor" aria-labelledby="tutor-title">
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
             <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
 
@@ -891,11 +1004,12 @@ export default function App({ lang, setLang, studentChange }) {
               {coachingOn && (tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini)}{' '}
               {pilot && t.privacyPilot} {canListen() && t.privacyVoice}
             </p>
-          </section>
+          </section>}
         </div>
 
         <details className="help">
           <summary>{t.keysTitle}</summary>
+          <p className="shortcut-note">{PRACTICE_WORDS[lang].shortcutHelp}</p>
           <div className="key-groups">
             {KEY_GROUPS.map(({ title, from, to }) => (
               <section key={title} aria-labelledby={`keys-${title}`}>
