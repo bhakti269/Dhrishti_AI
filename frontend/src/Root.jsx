@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
 import TeacherPage from './components/TeacherPage.jsx'
 import { LANGUAGES, UI } from './lib/words.js'
+import { loadPreferredLanguage, savePreferredLanguage } from './lib/practice.js'
 import './Teacher.css'
 
 // Two pages, chosen by the address:
@@ -17,7 +18,7 @@ function readHash() {
 export default function Root() {
   const [route, setRoute] = useState(readHash)
   // One language for both pages, so it stays the same when you switch page.
-  const [lang, setLang] = useState('en')
+  const [lang, setLang] = useState(loadPreferredLanguage)
   // While the student page is open it changes the language itself, because it
   // also says the new language aloud (and logs it in a pilot session).
   const studentChange = useRef(null)
@@ -35,6 +36,7 @@ export default function Root() {
 
   useEffect(() => {
     document.documentElement.lang = lang // so a screen reader uses the right voice
+    savePreferredLanguage(lang)
   }, [lang])
 
   return (
@@ -57,7 +59,7 @@ export default function Root() {
           </nav>
           <label className="field language">
             <span>
-              {t.language} {route.page === 'student' && <kbd>L</kbd>}
+              {t.language}
             </span>
             <select value={lang} onChange={(e) => changeLang(e.target.value)}>
               {LANGUAGES.map((l) => (
