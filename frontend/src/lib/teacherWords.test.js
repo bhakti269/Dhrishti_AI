@@ -30,6 +30,16 @@ describe('the teacher page in three languages', () => {
     }
   })
 
+  // English written straight into a page never changes with the language.
+  it('keeps all its text in this file, not in the pages', () => {
+    for (const page of ['TeacherPage', 'ReviewScreen', 'ResultsPage']) {
+      const source = readFileSync(new URL(`../components/${page}.jsx`, import.meta.url), 'utf8')
+      const code = source.replace(/^\s*\/\/.*$|\s\/\/ .*$|\{\/\*[^]*?\*\/\}/gm, '')
+      // Two words like "Read by", but not a component such as <Upload health
+      expect(code.match(/(?<![\w<])[A-Z][a-z]+ [a-z]+.*/g) ?? [], page).toEqual([])
+    }
+  })
+
   it('shows the title in the chosen language when there is one', () => {
     const record = { table: { title: 'A cyclist' }, hindi: { title: 'साइकिल सवार' }, kannada: { title: 'ಸೈಕಲ್ ಸವಾರ' } }
     expect(graphTitle(record, 'kn')).toBe('ಸೈಕಲ್ ಸವಾರ')

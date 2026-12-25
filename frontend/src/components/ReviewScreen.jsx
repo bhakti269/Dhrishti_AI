@@ -47,6 +47,7 @@ export default function ReviewScreen({ id, lang }) {
     return error ? <p role="alert" className="notice error">{teacherMessage(error, lang)}</p> : <p>{t.loading}</p>
   }
 
+  const uploaded = teacherDate(record.created_at, lang)
   const locked = record.status === 'LOCKED'
   const dirty = !sameForm(form, saved)
   const general = record.warnings.filter((w) => w.point === null)
@@ -116,8 +117,7 @@ export default function ReviewScreen({ id, lang }) {
         <span className={`badge ${record.status}`}>{t.status[record.status] ?? record.status}</span>
       </h2>
       <p className="hint">
-        {record.extractor === 'mock' ? 'Demo sample table (not AI-extracted from this image)' : `Read by ${record.extractor}`}.
-        {' '}Uploaded {new Date(record.created_at).toLocaleString()}.
+        {record.extractor === 'mock' ? t.demoTableOn(uploaded) : t.readByOn(record.extractor, uploaded)}
       </p>
       {record.error && (
         <div className="notice error">
