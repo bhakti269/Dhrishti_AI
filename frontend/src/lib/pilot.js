@@ -30,6 +30,7 @@ export class EventLog {
     this.start = now()
     this.pending = []
     this.sending = null
+    this.batch = null
   }
 
   add(kind, detail = '') {
@@ -38,19 +39,21 @@ export class EventLog {
   }
 
   async flush() {
-    if (this.sending) await this.sending.catch(() => {})
-    if (this.pending.length === 0) return
-    const batch = this.pending.splice(0, 200)
-    this.sending = this.send(batch)
+    // One queue consumer; a retried request reuses its batch identifier.
+    if (this.sending) return this.sending
+    const drain = async () => {
+      while (this.batch || this.pending.length) {
+        if (!this.batch) this.batch = { id: globalThis.crypto.randomUUID(), events: this.pending.splice(0, 200) }
+        await this.send(this.batch.events, this.batch.id)
+        this.batch = null
+      }
+    }
+    this.sending = drain()
     try {
       await this.sending
-    } catch (err) {
-      this.pending.unshift(...batch) // try again next time
-      throw err
     } finally {
       this.sending = null
     }
-    if (this.pending.length) await this.flush()
   }
 }
 

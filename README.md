@@ -104,9 +104,9 @@ password unless you set `DRISHTI_TEACHER_PASSWORD` (12–256 characters) in your
    and enrollment rate) are ready on the first launch.
 3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock
    it. Return to the student page to see the new lesson.
-4. Start a pilot attempt while signed in as teacher in the same browser, using a fictional learner code.
+4. Start a **Rehearsal / demo** pilot attempt while signed in as teacher in the same browser, using a fictional learner code.
    Sign out in the teacher tab, finish the question as a student, sign back in, then
-   open the teacher's Pilot results and export the CSV.
+   open the teacher's Pilot results, select Rehearsal / demo, and export the CSV. Participant evidence remains empty.
 
 Demo mode always uses the **mock extractor** (which returns the Bus A table regardless
 of the image) and the local grounded tutor. It tests the product workflow, not live
@@ -269,23 +269,31 @@ The tutor first helps the learner reason. Each hint goes one step further (the h
 
 ## The pilot study
 
-The plan from our proposal: 10 Class 9 motion graphs and 5 blind or low-vision learners. Each learner
-answers one set of questions with a **spoken table** and a matched set with **Drishti AI** (order varied),
-then a new graph with **coaching off**. Target: at least 4 of 5 learners name the stop and justify it
-with two readings.
+The proposal targets five blind or low-vision learners and the Class 9 Motion
+library. The participant study uses a fixed three-task sequence per learner:
+spoken-table baseline, coached Drishti (order alternated for L1–L5), and an
+unseen coaching-off transfer graph. Target: at least 4 of 5 identify a stop
+and justify it with two readings. **Real participant testing is pending.**
 
-1. **Student page → "Pilot session"** (for the signed-in teacher or helper): type the learner's code (like `L3`,
-   never a name; a code without a number is refused), pick the condition, and untick "Coaching on" for
-   the final task. Then **Start timing this question**. The graph is fixed until the question is finished.
-   - *Spoken table*: the readings as a table; arrows read each one, Space reads them all. No sound graph, no tutor.
-   - *Drishti AI*: the sound graph and the tutor (no tutor when coaching is off).
-2. The backend times the attempt and logs every control pressed, every answer and every tutor reply.
-3. **Teacher page → "Pilot results"**: the measures for both conditions, one card per attempt with
-   the final answer, time, hints and what happened, and two marks to set: *right part of the graph?* and
-   *justified with two readings?* **Accuracy comes from these marks**; the tutor's feedback is only a suggestion.
-   Download everything as a CSV spreadsheet.
-4. Attempts are deleted automatically after 90 days (`DRISHTI_KEEP_DAYS`), and "Delete all pilot data"
-   removes everything when the study ends.
+- Open **Student → Pilot session** while signed in as teacher/helper in another
+  tab. The default **Rehearsal / demo** source records practice without counting
+  it toward study evidence. For authorized participants only, choose
+  **Participant study**, use L1–L5 and confirm required permission/consent.
+  The next task is assigned automatically, and the server prevents repeats.
+- Participant attempts require offline tutoring and disable browser voice typing.
+  Sign out from the teacher tab before the learner works. A helper may transcribe
+  verbatim; never supply the answer.
+- **Teacher → Pilot results** separates rehearsal and participant data, shows
+  progress out of 15 tasks, matched-pair measures and the transfer target.
+  Mark both criteria using the scoring rubric. The target stays pending until all
+  15 tasks are finished and marked. Export the selected dataset as CSV.
+- Data expires after 90 days by default (DRISHTI_KEEP_DAYS); withdrawing a
+  participant deletes all their study attempts. Keep real data private.
+
+Read the [participant protocol and scoring rubric](docs/pilot-study-protocol.md)
+before real testing. [Accessibility validation](docs/accessibility-validation.md)
+contains the verified software checks, manual test checklist, observation template
+and reproducible browser smoke command (cd frontend && npm run test:accessibility).
 
 For the complete access boundary, publication revisions, and deployment limitations,
 see [Teacher protection and safe publication](docs/teacher-publication.md).

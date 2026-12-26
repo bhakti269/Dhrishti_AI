@@ -457,3 +457,7 @@ button.danger {
   gap: 1rem;
   padding: .75rem 1.5rem;
 }
+
+.table-scroll { overflow-x: auto; max-width: 100%; }
+.table-scroll table { min-width: 28rem; }
+.evidence-card .facts { margin-block: 1rem; }

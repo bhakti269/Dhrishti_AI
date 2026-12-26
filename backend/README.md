@@ -88,6 +88,8 @@ to the tracked demo database. Never commit learner data.
 
 All graph routes and teacher pilot routes require a teacher session; edit, retry, lock and unlock require the current `revision` in the JSON body. Uploaded student lessons return their revision, which tutor and pilot-start requests send as `lesson_revision`.
 
+Participant attempts are constrained to the [predeclared study protocol](../docs/pilot-study-protocol.md). Existing attempts migrate to rehearsal; real pilot results are never preseeded. GET /attempts/plan/{learner} returns the next assigned task for L1–L5. GET /attempts/summary defaults to participant evidence; pass source=rehearsal for demo data. CSV export accepts the same source filter; omitting it exports both with explicit source columns. Log batches may carry a retry-stable UUID; identical final-answer retries return the original completion. Withdrawing a participant deletes all of their study tasks.
+
 Status of a graph: `NEEDS_REVIEW` → (teacher locks) → `LOCKED` → (teacher unlocks) → `NEEDS_REVIEW`.
 `EXTRACTION_FAILED` graphs can be read again or typed in by hand; either makes them `NEEDS_REVIEW`.
 A database made by Phase 2 gets the new columns automatically.

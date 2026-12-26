@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { describeEvent, formatSeconds } from '../lib/pilot.js'
 import { TEACHER, teacherDate, teacherMessage } from '../lib/teacherWords.js'
@@ -10,21 +10,28 @@ import { UI } from '../lib/words.js'
 
 export default function ResultsPage({ lang }) {
   const t = TEACHER[lang]
+  const [source, setSource] = useState('participant')
   const [attempts, setAttempts] = useState(null)
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState('')
+  const loadVersion = useRef(0)
 
   const load = useCallback(() => {
-    Promise.all([api.attempts(), api.summary()])
+    const version = ++loadVersion.current
+    Promise.all([api.attempts(), api.summary(source)])
       .then(([a, s]) => {
+        if (version !== loadVersion.current) return
         setAttempts(a)
         setSummary(s)
         setError('')
       })
-      .catch((e) => setError(e.message))
-  }, [])
+      .catch((e) => { if (version === loadVersion.current) setError(e.message) })
+  }, [source])
 
-  useEffect(load, [load])
+  useEffect(() => {
+    load()
+    return () => { loadVersion.current += 1 }
+  }, [load])
 
   if (error) {
     return (
@@ -34,6 +41,8 @@ export default function ResultsPage({ lang }) {
     )
   }
   if (!attempts) return <p>{t.loading}</p>
+  const visible = attempts.filter((a) => a.source === source)
+  const ready = summary?.source === source
 
   return (
     <>
@@ -41,18 +50,27 @@ export default function ResultsPage({ lang }) {
         <a href="#/teacher">{t.backToGraphs}</a>
       </p>
       <h2>{t.resultsTitle}</h2>
-      <Measures summary={summary} lang={lang} />
+      <label className="field">
+        <span>{t.evidenceSource}</span>
+        <select value={source} onChange={(e) => setSource(e.target.value)}>
+          {['participant', 'rehearsal'].map((value) => <option key={value} value={value}>{t.studySource[value]}</option>)}
+        </select>
+      </label>
+      {ready ? <>
+        {source === 'participant' ? <Evidence summary={summary.evidence} lang={lang} /> : <p className="notice">{t.rehearsalOnly}</p>}
+        <Measures summary={summary} lang={lang} />
+      </> : <p role="status">{t.loading}</p>}
 
       <section aria-labelledby="attempts-title">
-        <h2 id="attempts-title">{t.attemptsTitle(attempts.length)}</h2>
+        <h2 id="attempts-title">{t.attemptsTitle(visible.length)}</h2>
         <p className="hint">{t.attemptsHelp}</p>
         <p>
-          <a className="button-link" href={api.exportUrl} download>
+          <a className="button-link" href={api.exportUrl(source)} download>
             {t.download}
           </a>
         </p>
-        {attempts.length === 0 && <p>{t.noAttempts}</p>}
-        {attempts.map((a) => (
+        {visible.length === 0 && <p>{t.noAttempts}</p>}
+        {visible.map((a) => (
           <AttemptCard key={a.id} attempt={a} lang={lang} onChange={load} />
         ))}
       </section>
@@ -71,14 +89,14 @@ function Measures({ summary, lang }) {
   return (
     <section className="card" aria-labelledby="measures-title">
       <h3 id="measures-title">{t.measures}</h3>
-      <p className="target">
+      {summary.source === 'participant' && <p className="target">
         <strong>{t.finalTask}</strong> {t.finalTaskMet(summary.final_task_met, summary.final_task_learners)}
         <br />
         <span className="hint">
           {t.target} {teacherMessage(summary.target, lang)}
         </span>
-      </p>
-      <table className="graph-list">
+      </p>}
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t.comparison}><table className="graph-list">
         <caption>{t.comparison}</caption>
         <thead>
           <tr>
@@ -102,8 +120,40 @@ function Measures({ summary, lang }) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
       <p className="hint">{t.correctMeans}</p>
+    </section>
+  )
+}
+
+function Evidence({ summary: e, lang }) {
+  const t = TEACHER[lang]
+  return (
+    <section className="card evidence-card" aria-labelledby="evidence-title">
+      <h3 id="evidence-title">{t.evidenceTitle}</h3>
+      <p role="status" className="notice"><strong>{t.evidenceStatus[e.target_status]}</strong> · {t.evidenceExplain}</p>
+      <dl className="facts">
+        <div><dt>{t.enrolled}</dt><dd>{e.enrolled}/{e.expected_learners}</dd></div>
+        <div><dt>{t.tasksCompleted}</dt><dd>{e.completed}/{e.expected_attempts}</dd></div>
+        <div><dt>{t.tasksMarked}</dt><dd>{e.marked}/{e.expected_attempts}</dd></div>
+        <div><dt>{t.pairedMarked}</dt><dd>{e.paired_marked}/{e.expected_learners}</dd></div>
+        <div><dt>{t.transferMarked}</dt><dd>{e.transfer_assessed}/{e.expected_learners}</dd></div>
+        <div><dt>{t.transferMet}</dt><dd>{e.transfer_met}/{e.expected_learners}</dd></div>
+      </dl>
+      <h4>{t.pairedTitle}</h4>
+      <dl className="facts">
+        <div><dt>{t.rowTable}</dt><dd>{e.paired_marked ? `${e.paired_baseline_correct}/${e.paired_marked}` : '—'}</dd></div>
+        <div><dt>{t.rowDrishti}</dt><dd>{e.paired_marked ? `${e.paired_assisted_correct}/${e.paired_marked}` : '—'}</dd></div>
+        <div><dt>{t.pairedDelta}</dt><dd>{e.paired_median_seconds_delta === null ? '—' : `${e.paired_median_seconds_delta > 0 ? '+' : ''}${e.paired_median_seconds_delta}`}</dd></div>
+      </dl>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t.cohortTitle}>
+        <table className="graph-list">
+          <caption>{t.cohortTitle}</caption>
+          <thead><tr><th scope="col">{t.participantCode}</th><th scope="col">{t.tasksCompleted}</th><th scope="col">{t.tasksMarked}</th><th scope="col">{t.transferMet}</th></tr></thead>
+          <tbody>{e.participants.map((p) => <tr key={p.learner}><th scope="row">{p.learner}</th><td>{p.completed}/3</td><td>{p.marked}/3</td><td>{p.transfer_met === null ? t.notMarked : p.transfer_met ? t.yes : t.no}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="hint">{t.evidenceLimit}</p>
     </section>
   )
 }
@@ -171,7 +221,7 @@ function AttemptCard({ attempt: a, lang, onChange }) {
         {a.learner} · {a.lesson_title}
       </h3>
       <p className="hint">
-        {t.condition[a.condition]}
+        {t.studySource[a.source]} · {t.studyStage[a.stage]} · {t.condition[a.condition]}
         {a.condition === 'drishti' && `, ${a.coaching ? t.coachingOn : t.coachingOff}`} · {t.langName[a.lang]} ·{' '}
         {t.started(teacherDate(a.started_at, lang))}
       </p>
@@ -236,7 +286,7 @@ function AttemptCard({ attempt: a, lang, onChange }) {
           {events ? t.hideEvents : t.showEvents}
         </button>
         <button type="button" className={confirmDelete ? 'danger' : ''} onClick={remove}>
-          {confirmDelete ? t.deleteSure : t.deleteAttempt}
+          {a.source === 'participant' ? (confirmDelete ? t.withdrawSure : t.withdrawParticipant) : (confirmDelete ? t.deleteSure : t.deleteAttempt)}
         </button>
       </div>
       <p role="status" className="hint">

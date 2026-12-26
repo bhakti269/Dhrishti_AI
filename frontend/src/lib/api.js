@@ -73,14 +73,15 @@ api.tutorTurn = ({ lessonId, lessonRevision = null, lang, answer, level, attempt
 api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })
 
 // Pilot study. A learner is a code like "L3", never a name.
-api.startAttempt = ({ learner, lessonId, lessonRevision = null, condition, coaching, lang }) =>
-  sendJson('POST', '/attempts', { learner, lesson_id: lessonId, lesson_revision: lessonRevision, condition, coaching, lang })
-api.logEvents = (id, events) => sendJson('POST', `/attempts/${id}/events`, { events })
+api.startAttempt = ({ learner, lessonId, lessonRevision = null, condition, coaching, lang, source = "rehearsal", consentConfirmed = false }) =>
+  sendJson('POST', '/attempts', { learner, lesson_id: lessonId, lesson_revision: lessonRevision, condition, coaching, lang, source, consent_confirmed: consentConfirmed })
+api.studyPlan = (learner) => request(`/attempts/plan/${encodeURIComponent(learner)}`)
+api.logEvents = (id, events, batchId) => sendJson('POST', `/attempts/${id}/events`, { events, batch_id: batchId })
 api.finishAttempt = (id, finalAnswer) => sendJson('POST', `/attempts/${id}/finish`, { final_answer: finalAnswer })
 api.attempts = () => request('/attempts')
-api.summary = () => request('/attempts/summary')
+api.summary = (source = 'participant') => request(`/attempts/summary?source=${source}`)
 api.attemptEvents = (id) => request(`/attempts/${id}/events`)
 api.markAttempt = (id, mark) => sendJson('PUT', `/attempts/${id}/mark`, mark)
 api.deleteAttempt = (id) => request(`/attempts/${id}`, { method: 'DELETE', raw: true })
 api.deleteAllAttempts = () => sendJson('POST', '/attempts/delete-all', { confirmed: true })
-api.exportUrl = `${BASE}/attempts/export.csv`
+api.exportUrl = (source) => `${BASE}/attempts/export.csv?source=${source}`

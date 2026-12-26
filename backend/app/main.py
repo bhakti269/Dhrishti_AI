@@ -38,6 +38,7 @@ from .pilot import (
     to_csv,
 )
 from .samples import SAMPLE_LESSONS
+from .study import Source, StudyPlan, plan_for
 from .tutor import TOP_LEVEL, Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import (
@@ -381,6 +382,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             attempt = find_attempt(request.attempt_id, open_only=True)
             if attempt.lesson_id != request.lesson_id:
                 raise HTTPException(status_code=409, detail="This attempt is for another graph.")
+            if attempt.source == "participant" and settings.tutor != "offline":
+                raise HTTPException(409, detail="Participant sessions require offline tutoring.")
             if not attempt.coaching:
                 raise HTTPException(status_code=409, detail="Coaching is off for this attempt.")
             # A client cannot skip directly to the worked explanation during a
@@ -388,18 +391,33 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             request = request.model_copy(update={"level": min(attempt.hints, TOP_LEVEL)})
         reply = coach.turn(lesson, request)
         if attempt:
-            pilot.add_tutor_turn(
-                attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply, reply.kind,
-                misconception=reply.misconception, evidence_status=reply.evidence_status,
-            )
+            try:
+                pilot.add_tutor_turn(
+                    attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply, reply.kind,
+                    misconception=reply.misconception, evidence_status=reply.evidence_status,
+                )
+            except ValueError as exc:
+                raise HTTPException(409, detail=str(exc)) from exc
         return reply
 
     # ----- Pilot study -----
+
+    @app.get("/attempts/plan/{learner}", dependencies=teacher_only)
+    def study_plan(learner: str) -> StudyPlan:
+        try:
+            return plan_for(learner, pilot.list())
+        except ValueError as exc:
+            raise HTTPException(400, detail=str(exc)) from exc
 
     @app.post("/attempts", status_code=201, dependencies=teacher_only)
     def start_attempt(request: AttemptStart) -> Attempt:
         """Start timing one learner on one graph. The learner is a code like
         "L3", never a name. The spoken-table condition always has coaching off."""
+        if request.source == "participant":
+            if settings.tutor != "offline":
+                raise HTTPException(409, detail="Participant sessions require offline tutoring.")
+            if not request.consent_confirmed:
+                raise HTTPException(400, detail="Confirm participant consent before starting.")
         revision = None
         if request.lesson_id in SAMPLE_LESSONS:
             lesson = SAMPLE_LESSONS[request.lesson_id]
@@ -411,7 +429,10 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             revision = found[0].revision
             if request.lesson_revision != revision:
                 raise HTTPException(409, detail="This graph changed. Reload it before continuing.")
-        attempt = pilot.start(uuid.uuid4().hex, request, lesson.title.en, lesson_revision=revision)
+        try:
+            attempt = pilot.start(uuid.uuid4().hex, request, lesson.title.en, lesson_revision=revision)
+        except ValueError as exc:
+            raise HTTPException(409, detail=str(exc)) from exc
         if attempt is None:
             raise HTTPException(409, detail="This graph changed. Reload it before continuing.")
         return attempt
@@ -419,15 +440,35 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     @app.post("/attempts/{attempt_id}/events")
     def log_events(batch: EventBatch, attempt_id: str = ATTEMPT_ID) -> dict:
         """Controls the learner pressed (play, step, replay ...), sent in batches."""
-        find_attempt(attempt_id, open_only=True)
-        pilot.add_controls(attempt_id, batch.events)
+        attempt = find_attempt(attempt_id, open_only=True)
+        if attempt.source == "participant" and batch.batch_id is None:
+            raise HTTPException(400, detail="Participant event batches require a retry identifier.")
+        try:
+            pilot.add_controls(attempt_id, batch.events, batch.batch_id)
+        except ValueError as exc:
+            raise HTTPException(409, detail=str(exc)) from exc
         return {"logged": len(batch.events)}
 
     @app.post("/attempts/{attempt_id}/finish")
     def finish_attempt(request: FinishRequest, attempt_id: str = ATTEMPT_ID) -> Attempt:
         """Stop the clock and keep the final answer."""
-        attempt = find_attempt(attempt_id, open_only=True)
-        return pilot.finish(attempt, request.final_answer.strip())
+        attempt = find_attempt(attempt_id)
+        final_answer = request.final_answer.strip()
+        if attempt.ended_at:
+            if attempt.final_answer == final_answer:
+                # A learner's retry must never disclose later private teacher marks.
+                return attempt.model_copy(update={"right_answer": None, "two_readings": None, "note": ""})
+            raise HTTPException(409, detail="This attempt is already finished.")
+        if attempt.source == "participant" and not final_answer:
+            raise HTTPException(400, detail="Enter a final answer or record that the learner could not answer.")
+        try:
+            result = pilot.finish(attempt, final_answer)
+            return result.model_copy(update={"right_answer": None, "two_readings": None, "note": ""})
+        except ValueError as exc:
+            current = pilot.get(attempt_id)
+            if current and current.ended_at and current.final_answer == final_answer:
+                return current.model_copy(update={"right_answer": None, "two_readings": None, "note": ""})
+            raise HTTPException(409, detail=str(exc)) from exc
 
     @app.get("/attempts", dependencies=teacher_only)
     def list_attempts() -> list[Attempt]:
@@ -435,15 +476,15 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         return pilot.list()
 
     @app.get("/attempts/summary", dependencies=teacher_only)
-    def attempts_summary() -> Summary:
+    def attempts_summary(source: Source = "participant") -> Summary:
         """Teacher: the pilot measures, from the teacher's marks."""
-        return summarize(pilot.list())
+        return summarize(pilot.list(), source)
 
     @app.get("/attempts/export.csv", dependencies=teacher_only)
-    def export_attempts() -> Response:
+    def export_attempts(source: Source | None = None) -> Response:
         """Teacher: every attempt as a spreadsheet."""
         return Response(
-            to_csv(pilot.list()),
+            to_csv([a for a in pilot.list() if source is None or a.source == source]),
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="drishti-pilot.csv"'},
         )
@@ -464,8 +505,11 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     @app.delete("/attempts/{attempt_id}", status_code=204, dependencies=teacher_only)
     def delete_attempt(attempt_id: str = ATTEMPT_ID) -> Response:
-        find_attempt(attempt_id)
-        pilot.delete(attempt_id)
+        attempt = find_attempt(attempt_id)
+        if attempt.source == "participant":
+            pilot.delete_participant(attempt.learner)
+        else:
+            pilot.delete(attempt_id)
         return Response(status_code=204)
 
     @app.post("/attempts/delete-all", dependencies=teacher_only)
