@@ -193,6 +193,14 @@ def test_a_correct_answer_is_never_brushed_off():
 
 
 def test_an_unknown_kind_is_treated_as_an_answer():
-    tutor = fake_tutor(answer(asks="something else"))
+    tutor = fake_tutor(ValueError("invalid kind"), ValueError("invalid kind"), ValueError("invalid kind"), ValueError("invalid kind"))
     assert tutor.turn(BUS_A, req("x")).kind == "tutor"
-    assert OfflineTutor().turn(BUS_A, req("What is photosynthesis?")).reply == fixed_hint(BUS_A, 1, "en")
+    from app.tutor import UNCLEAR
+    assert OfflineTutor().turn(BUS_A, req("What is photosynthesis?")).reply == UNCLEAR["en"] + fixed_hint(BUS_A, 1, "en")
+
+
+
+def test_a_number_in_wrong_time_units_is_not_a_direct_lookup():
+    assert quick_reply(BUS_A, "What is the distance at 4 seconds?", "en") is None
+    reply = fake_tutor(answer(asks="reading")).turn(BUS_A, req("What is the distance at 4 seconds?"))
+    assert "At 4 minutes" not in reply.reply

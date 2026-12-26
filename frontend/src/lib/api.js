@@ -56,10 +56,10 @@ export const api = {
   unlock: (id) => request(`/graphs/${id}/unlock`, { method: 'POST' }),
 }
 
-// One tutor turn. An empty answer asks for a hint. Nothing that names the
-// student is sent: only the lesson id, the answer text and the conversation.
-api.tutorTurn = ({ lessonId, lang, answer, history, level, attemptId = null }) =>
-  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, history, level, attempt_id: attemptId })
+// One tutor turn. An empty answer asks for a hint. Send only the latest text,
+// not prior turns. The attempt id is only used by the school backend.
+api.tutorTurn = ({ lessonId, lang, answer, level, attemptId = null }) =>
+  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, level, attempt_id: attemptId })
 
 // A text spoken by the backend's own voice, for languages the browser cannot speak.
 api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })

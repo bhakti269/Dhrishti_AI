@@ -7,7 +7,7 @@ One *attempt* is one learner answering one graph's question. It records:
 - every control pressed, every answer sent and every tutor reply;
 - the final answer, and the teacher's marks for it.
 
-The teacher marks accuracy, not the AI: the AI's verdict is shown only as a
+The teacher marks accuracy, not the tutor: tutor feedback is shown only as a
 suggestion. Attempts older than `keep_days` (90 by default) are deleted
 automatically, and the teacher can delete everything when the study ends.
 """
@@ -237,12 +237,13 @@ class PilotStore:
 
     def add_tutor_turn(
         self, attempt: Attempt, answer: str, verdict: str | None, level: int, source: str, reply: str,
-        kind: str = "tutor",
+        kind: str = "tutor", *, misconception: str = "none", evidence_status: str = "not_checked",
     ) -> None:
         """Log one tutor turn: the answer, hint request or direct question, and the reply.
         A direct question ("How do I play it?") is logged, but does not count as an answer."""
         t = self.ms_since_start(attempt)
-        asked = json.dumps({"verdict": verdict, "level": level, "source": source, "reply": reply}, ensure_ascii=False)
+        asked = json.dumps({"verdict": verdict, "level": level, "source": source, "reply": reply,
+                            "misconception": misconception, "evidence_status": evidence_status}, ensure_ascii=False)
         with self._connect() as conn:
             if kind != "tutor":
                 conn.execute("INSERT INTO events VALUES (?, ?, 'question', ?)", (attempt.id, t, answer))
@@ -253,8 +254,9 @@ class PilotStore:
             conn.execute("INSERT INTO events VALUES (?, ?, 'tutor', ?)", (attempt.id, t, asked))
             conn.execute(
                 "UPDATE attempts SET answers = answers + ?, hints = MAX(hints, ?),"
-                " ai_verdict = COALESCE(?, ai_verdict) WHERE id = ?",
-                (1 if answer and kind == "tutor" else 0, level, verdict, attempt.id),
+                " ai_verdict = CASE WHEN ? THEN ? ELSE ai_verdict END WHERE id = ?",
+                (1 if answer and kind == "tutor" else 0, level,
+                 bool(answer and kind == "tutor"), verdict, attempt.id),
             )
 
     def finish(self, attempt: Attempt, final_answer: str) -> Attempt:

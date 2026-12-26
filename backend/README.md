@@ -71,7 +71,7 @@ to the tracked demo database. Never commit learner data.
 | `POST /speech` | A text spoken in Kannada (WAV), when the optional voice is set up |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, missing Hindi or Kannada falling back to English |
 | `GET /lessons/library` | **Students:** the ten immutable, reference-checked Class 9 Motion practice lessons (also bundled in the frontend) |
-| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or any of the ten built-in Motion lessons; an empty answer asks for a hint, and a direct question (one reading, how a key works) gets a direct reply with `kind` set. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
+| `POST /tutor/turn` | **Students:** one tutor turn for a locked graph or any of the ten built-in Motion lessons; an empty answer asks for a hint, direct questions use no hint, and supported answers are checked against paired graph readings. The response includes `misconception` and `evidence_status`. Logged only with an `attempt_id` (a pilot attempt); refused when its coaching is off |
 | `POST /attempts` | **Pilot:** start timing one learner (a code like `L3`, never a name) on one graph, in one condition (`drishti` or `table`) |
 | `POST /attempts/{id}/events` | **Pilot:** controls the learner pressed, in batches |
 | `POST /attempts/{id}/finish` | **Pilot:** stop the clock and keep the final answer |
@@ -171,14 +171,15 @@ The tests use the mock extractor, so they run offline and use no quota.
 | `GEMINI_MODEL` | `gemini-3.8-flash` | The model that reads graphs |
 | `GEMINI_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Tried once if the main model's limit is used up |
 | `DRISHTI_EXTRACTOR` | `gemini` with a key, else `mock` | Force `mock` for offline demos |
-| `DRISHTI_TUTOR` | `gemini` with a key, else `offline` | `offline` uses fixed hints only: no student text leaves the computer |
+| `DRISHTI_TUTOR` | `gemini` with a key, else `offline` | `offline` checks evidence and chooses local hints: no student text is sent to Gemini |
 | `DRISHTI_KEEP_DAYS` | `90` | Pilot attempts older than this are deleted automatically |
 | `GEMINI_TUTOR_MODEL` | `gemini-3.5-flash-lite` | The model the tutor asks first, because a student is waiting. If it is busy the tutor asks once more, then tries `GEMINI_MODEL` |
 
 Free-tier note: Google may use free-tier requests to improve its products. Upload only textbook graph
-images, never anything about students. The tutor sends the student's answer text (never a name) to
-Gemini: fine for demos with the team, but before real students use it, switch the key to a paid tier
-or set `DRISHTI_TUTOR=offline`.
+images, never anything about students. The tutor can send ambiguous latest answer text and
+verified graph context to Gemini for classification; no learner code, history or pilot ID is
+included. Use fictional demo text only and review privacy requirements before involving learners.
+Use `DRISHTI_TUTOR=offline` to keep answers local.
 
 ### Extraction reliability benchmark
 
@@ -186,3 +187,9 @@ Run `.venv/bin/python scripts/benchmark_extraction.py --mode mock --views all`
 for an offline diagnostic, or `--mode live --views diffuse` with a configured
 Gemini key for the 10-view live baseline. Use `--views all` for all 50 simulated
 views. See [evaluation methodology and report format](../docs/extraction-evaluation.md).
+
+### Grounded tutoring
+
+Run `.venv/bin/python -m pytest -q tests/test_grounding.py tests/test_tutor.py tests/test_assistant.py`
+for the local, multilingual evidence checks and simulated Gemini classifications/failures. See
+[grounded tutoring architecture and limitations](../docs/grounded-tutoring.md).

@@ -2,7 +2,7 @@
 
 Drishti AI does **not train its own AI model**, so it does not need a large training dataset.
 It uses Google's Gemini, an already-trained model, for two jobs only: to **read** a graph image into
-a table, and to word the tutor's hints from the student's answer. The numbers, the checks and the
+a table, and to classify ambiguous learner wording so code selects a grounded hint. The numbers, the checks and the
 sound are plain code, and a teacher checks every table.
 
 This page explains where our data comes from and what we do with it, step by step.
@@ -164,14 +164,14 @@ This is ordinary code, not AI, so it is exact and the same every time.
 - Direct questions (one reading, or how a key works) are answered by plain code from the locked table
   ([`assistant.py`](../backend/app/assistant.py)) and use no hint. Clear ones are not sent to Gemini. For
   the rest, Gemini may only name the kind of question; code still writes the reply.
-- Plain code ([`analysis.py`](../backend/app/analysis.py)) works out the facts from the locked table: each
-  part of the line, its rate, and a steady version to compare. It also notes which readings the answer
-  mentions.
-- Gemini gets the table, the facts, the conversation and the hint level (1 to 4, set by code). It judges
-  the answer and words one hint.
-- The backend checks the reply: any number that is not in the table, or a reading named too early,
-  and the reply is replaced by a fixed hint. If Gemini is busy, the tutor asks again, then tries a
-  backup model; if that fails too, it says it could not check the answer and gives a fixed hint.
+- Plain code ([`analysis.py`](../backend/app/analysis.py)) works out the facts from the locked table.
+  Question-specific rubrics and paired readings ([`grounding.py`](../backend/app/grounding.py))
+  verify clear answers against the relevant interval, units and values.
+- Gemini receives only the latest ambiguous answer and verified graph context and returns a
+  question type and suggested misconception. It cannot write the reply or determine correctness.
+- All hints and worked explanations are produced by local templates backed by the stored table.
+  If a classification is unavailable or unclear, the tutor gives a local hint and abstains from grading.
+  The server keeps the hint ladder for recorded pilot attempts.
 - Outside a pilot attempt, nothing about the student is stored. Inside one, the answers and replies
   are logged under the learner's code (step 8).
 
@@ -219,13 +219,14 @@ same script. We will report how many values Gemini reads exactly and how many wr
 
 ## 4. Privacy and safety
 
-- **No student personal data** goes to the AI: no name, no id, no photo. Graph reading sends only
-  textbook graph images.
-- **The tutor sends the student's answer text** and the conversation to Gemini, to choose the next
-  hint. The screen tells the student this. It is stored only during a pilot attempt (under a code).
+- **Graph reading** sends only textbook graph images. No learner code, pilot ID or conversation
+  history is passed to Gemini by the tutor.
+- **Ambiguous latest answer text** may be sent to Gemini for classification with the verified
+  graph context. Free text may contain personal information; do not include it. The screen explains
+  this and text is stored by the school backend only during a pilot attempt (under a code).
 - On Gemini's free tier, Google may use requests to improve its products. That is acceptable for our
-  team demos only. Before real students use it, we switch to a paid tier (not used for training) or set
-  `DRISHTI_TUTOR=offline`, which uses fixed hints and sends nothing.
+  team demos only. Before real learners use it, review privacy requirements or set
+  `DRISHTI_TUTOR=offline`, which checks evidence and provides local hints.
 - **Voice typing** uses the browser's speech service, which may send the audio to Google or Microsoft.
   The screen says so, and typing always works instead.
 - Photo details (location, camera, time) are removed before anything is saved or sent.
@@ -233,6 +234,6 @@ same script. We will report how many values Gemini reads exactly and how many wr
 - Pilot logs use learner codes, never names, and keep only what the pilot measures need. They are
   deleted after 90 days, or at once with "Delete all pilot data". In coaching-off and spoken-table
   attempts nothing is sent to Gemini at all.
-- The AI never just gives the student the answer: the hint ladder is kept by code, and every number
-  in a hint is checked against the table. Everything the student hears comes from a table a teacher
-  has checked.
+- Tutoring responses come from local code and the teacher-locked or reference-checked table,
+  not generated model prose. Worked explanations are reserved for the final hint. Unrecognized
+  questions and statements may require a teacher's judgment.
