@@ -641,7 +641,52 @@ button.danger {
   border-radius: 1rem;
 }
 .teacher-login form { display: grid; gap: 1rem; }
-.teacher-login input { width: 100%; }
+.login-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.login-title h1 { margin: 0; font-size: 1.6rem; }
+.login-lock,
+.password-row svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.login-lock {
+  width: 44px;
+  height: 44px;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: var(--on-brand);
+}
+.password-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 700;
+}
+.password-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.password-row input {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.password-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.password-row svg {
+  width: 24px;
+  height: 24px;
+}
 .teacher-session {
   display: flex;
   justify-content: flex-end;
