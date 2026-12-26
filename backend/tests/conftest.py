@@ -17,6 +17,8 @@ def pytest_configure(config):
         "DRISHTI_DATA_DIR": config.drishti_test_data.name,
         "DRISHTI_SEED_DEMO": "0",
         "DRISHTI_KEEP_DAYS": "90",
+        "DRISHTI_TEACHER_PASSWORD": "",
+        "DRISHTI_TEMP_TEACHER_PASSWORD": "",
         "NO_PROXY": "*",
         "no_proxy": "*",
     }.items():

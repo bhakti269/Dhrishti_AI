@@ -4,6 +4,7 @@
 import argparse
 import json
 import os
+import secrets
 from pathlib import Path
 import shutil
 import socket
@@ -173,6 +174,12 @@ def main():
         if args.setup_only:
             return 0
         env = app_environment(args.live, args.live_tutor)
+        # Respect a configured password; otherwise generate a local, per-run code.
+        env["DRISHTI_TEMP_TEACHER_PASSWORD"] = secrets.token_urlsafe(18)
+        configured = run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_TEACHER_PASSWORD')))"],
+                         BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
+        env["DRISHTI_ALLOWED_ORIGINS"] = f"http://localhost:{args.frontend_port},{frontend_url}"
+        frontend_env = {k: v for k, v in env.items() if k not in {"DRISHTI_TEACHER_PASSWORD", "DRISHTI_TEMP_TEACHER_PASSWORD", "GEMINI_API_KEY"}}
         if args.live:
             result = run([PYTHON, "-c", "from app.config import get_settings; print(bool(get_settings().gemini_api_key))"],
                          BACKEND, env=env, capture_output=True, text=True)
@@ -191,7 +198,7 @@ def main():
         # Start Vite directly to avoid leaving an npm child process running on exit.
         frontend = subprocess.Popen(
             [node, str(FRONTEND / "node_modules/vite/bin/vite.js"), "--strictPort", "--port", str(args.frontend_port)],
-            cwd=FRONTEND, env=env | {"GEMINI_API_KEY": "", "DRISHTI_BACKEND_PORT": str(args.backend_port)},
+            cwd=FRONTEND, env=frontend_env | {"GEMINI_API_KEY": "", "DRISHTI_BACKEND_PORT": str(args.backend_port)},
         )
         processes.append(frontend)
         wait_until_ready(frontend, frontend_url + "/")
@@ -201,6 +208,10 @@ def main():
         print("\nDrishti AI is ready!", flush=True)
         print(f"Mode: {'Gemini extraction' if args.live else 'Demo (mock extraction, no Gemini key)'}; tutor: {health['tutor']}")
         print(f"Student: {frontend_url}/#/\nTeacher: {frontend_url}/#/teacher\nAPI:     {backend_url}/docs")
+        if not configured:
+            print(f"Temporary teacher password (private, valid for this run): {env['DRISHTI_TEMP_TEACHER_PASSWORD']}")
+        else:
+            print("Teacher password: use your configured DRISHTI_TEACHER_PASSWORD (at least 12 characters).")
         print("Press Ctrl+C to stop both servers.", flush=True)
         while all(process.poll() is None for process in processes):
             time.sleep(0.5)

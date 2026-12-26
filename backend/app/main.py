@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from threading import Thread
 from typing import Literal
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi import Path as ApiPath
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
@@ -44,16 +44,23 @@ from .schemas import (
     GraphRecord,
     Lesson,
     LessonAxis,
+    PublishedLesson,
     LockRequest,
     ReviewEdit,
+    RevisionRequest,
     Words,
 )
-from .validation import MAX_POINTS
+from .validation import MAX_POINTS, validate_table
+from .teacher_auth import TeacherAuth
 from .voice import MAX_CHARS, KannadaVoice, VoiceError
 
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 ATTEMPT_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The attempt's id")
+
+
+class TeacherLogin(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
 
 
 class SpeechRequest(BaseModel):
@@ -75,7 +82,7 @@ def lock_blockers(record: GraphRecord) -> list[str]:
     return blockers
 
 
-def to_lesson(record: GraphRecord) -> Lesson:
+def to_lesson(record: GraphRecord) -> PublishedLesson:
     """A locked graph in the sound player's format. Missing Hindi or Kannada falls back to English."""
     table = record.table
 
@@ -85,8 +92,9 @@ def to_lesson(record: GraphRecord) -> Lesson:
     def axis(a, field: str) -> LessonAxis:
         return LessonAxis(label=words(a.label, field), unit=a.unit, min=a.min, max=a.max, tick_step=a.tick_step)
 
-    return Lesson(
+    return PublishedLesson(
         id=record.id,
+        revision=record.revision,
         title=words(table.title, "title"),
         question=words(record.question, "question"),
         x_axis=axis(table.x_axis, "x_label"),
@@ -109,10 +117,35 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     app = FastAPI(title="Drishti AI backend", version="0.5.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.allowed_origins,
+        allow_origins=[o for o in settings.allowed_origins if o != "*"],
+        allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "DELETE"],
         allow_headers=["*"],
     )
+
+    auth = TeacherAuth(settings.teacher_password, settings.teacher_cookie_secure, settings.allowed_origins)
+    teacher_only = [Depends(auth.require_teacher)]
+
+    @app.middleware("http")
+    async def no_cache(request: Request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith(("/teacher", "/graphs", "/attempts", "/lessons", "/tutor")):
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.get("/teacher/session")
+    def teacher_session(request: Request):
+        return {"configured": auth.configured, "authenticated": auth.authenticated(request)}
+
+    @app.post("/teacher/login")
+    def teacher_login(body: TeacherLogin, request: Request, response: Response):
+        auth.login(request, response, body.password)
+        return {"configured": True, "authenticated": True}
+
+    @app.post("/teacher/logout")
+    def teacher_logout(request: Request, response: Response):
+        auth.logout(request, response)
+        return {"configured": auth.configured, "authenticated": False}
 
     if settings.seed_demo:
         seed_demo(settings)
@@ -143,12 +176,27 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(status_code=404, detail="No graph with this id.")
         return found
 
+    def published(record: GraphRecord) -> bool:
+        if record.status != "LOCKED" or not record.locked_at or lock_blockers(record):
+            return False
+        problems, _ = validate_table(record.table)
+        return not problems
+
+    def require_revision(record: GraphRecord, request: RevisionRequest):
+        if record.revision != request.revision:
+            raise HTTPException(409, "This graph changed. Reload it before continuing.")
+
+    def save_change(record: GraphRecord, expected_status: str) -> GraphRecord:
+        if not store.update(record, expected_status):
+            raise HTTPException(409, "This graph changed. Reload it before continuing.")
+        return record.model_copy(update={"revision": record.revision + 1})
+
     def find_lesson(lesson_id: str) -> Lesson:
         """A built-in sample or a LOCKED graph; anything else is 404."""
         if lesson_id in SAMPLE_LESSONS:
             return SAMPLE_LESSONS[lesson_id]
         found = store.get(lesson_id) if GRAPH_ID_RE.fullmatch(lesson_id) else None
-        if found is None or found[0].status != "LOCKED":
+        if found is None or not published(found[0]):
             raise HTTPException(status_code=404, detail="No lesson with this id.")
         return to_lesson(found[0])
 
@@ -185,7 +233,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     # ----- Teacher -----
 
-    @app.post("/graphs", status_code=201)
+    @app.post("/graphs", status_code=201, dependencies=teacher_only)
     def upload_graph(
         file: UploadFile = File(..., description="A photo or scan of the graph (JPEG, PNG or WEBP)"),
         question: str = Form("", max_length=500, description="The teacher's question about the graph"),
@@ -218,21 +266,21 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         store.insert(record, image_file)
         return record
 
-    @app.get("/graphs")
+    @app.get("/graphs", dependencies=teacher_only)
     def list_graphs() -> list[GraphRecord]:
         """All uploaded graphs, newest first."""
         return store.list()
 
-    @app.get("/graphs/{graph_id}")
+    @app.get("/graphs/{graph_id}", dependencies=teacher_only)
     def get_graph(graph_id: str = GRAPH_ID) -> GraphRecord:
         return find(graph_id)[0]
 
-    @app.get("/graphs/{graph_id}/image")
+    @app.get("/graphs/{graph_id}/image", dependencies=teacher_only)
     def get_graph_image(graph_id: str = GRAPH_ID) -> FileResponse:
         """The cleaned image, so the teacher can compare it with the table."""
         return FileResponse(settings.upload_dir / find(graph_id)[1], media_type="image/png")
 
-    @app.put("/graphs/{graph_id}")
+    @app.put("/graphs/{graph_id}", dependencies=teacher_only)
     def save_review(edit: ReviewEdit, graph_id: str = GRAPH_ID) -> GraphRecord:
         """Save the teacher's corrections. The table is checked again.
 
@@ -240,6 +288,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         table that is half-way through being changed.
         """
         record, _ = find(graph_id)
+        require_revision(record, edit)
+        previous_status = record.status
         if record.status == "LOCKED":
             raise HTTPException(status_code=409, detail="This graph is locked. Unlock it before changing it.")
         if record.status == "UNSUPPORTED":
@@ -259,26 +309,27 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
                 "error": None,
             }
         )
-        store.update(record)
-        return record
+        return save_change(record, previous_status)
 
-    @app.post("/graphs/{graph_id}/read-again")
-    def read_again(graph_id: str = GRAPH_ID) -> GraphRecord:
+    @app.post("/graphs/{graph_id}/read-again", dependencies=teacher_only)
+    def read_again(request: RevisionRequest, graph_id: str = GRAPH_ID) -> GraphRecord:
         """Ask the AI to read a graph again after it failed (for example
         because Gemini was busy). The question and Hindi text are kept."""
         record, image_file = find(graph_id)
+        require_revision(record, request)
+        previous_status = record.status
         if record.status not in {"EXTRACTION_FAILED", "REVIEW_REQUIRED"}:
             raise HTTPException(status_code=409, detail="Only a graph that could not be read can be read again.")
         png = (settings.upload_dir / image_file).read_bytes()
         record = record.model_copy(update=read(png, record.rotated_by))
-        store.update(record)
-        return record
+        return save_change(record, previous_status)
 
-    @app.post("/graphs/{graph_id}/lock")
+    @app.post("/graphs/{graph_id}/lock", dependencies=teacher_only)
     def lock_graph(request: LockRequest, graph_id: str = GRAPH_ID) -> GraphRecord:
         """Lock a checked graph. From now on students can hear it, and nobody
         can change it without unlocking it first."""
         record, _ = find(graph_id)
+        require_revision(record, request)
         if record.status != "NEEDS_REVIEW":
             raise HTTPException(status_code=409, detail=f"Only a graph waiting for review can be locked ({record.status}).")
         if not request.confirmed:
@@ -289,25 +340,26 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         if blockers := lock_blockers(record):
             raise HTTPException(status_code=400, detail=" ".join(blockers))
         record = record.model_copy(update={"status": "LOCKED", "locked_at": now()})
-        store.update(record)
-        return record
+        return save_change(record, "NEEDS_REVIEW")
 
-    @app.post("/graphs/{graph_id}/unlock")
-    def unlock_graph(graph_id: str = GRAPH_ID) -> GraphRecord:
+    @app.post("/graphs/{graph_id}/unlock", dependencies=teacher_only)
+    def unlock_graph(request: RevisionRequest, graph_id: str = GRAPH_ID) -> GraphRecord:
         """Take a graph away from students so it can be corrected."""
         record, _ = find(graph_id)
+        require_revision(record, request)
         if record.status != "LOCKED":
             raise HTTPException(status_code=409, detail="This graph is not locked.")
         record = record.model_copy(update={"status": "NEEDS_REVIEW", "locked_at": None})
-        store.update(record)
-        return record
+        if not store.update(record, "LOCKED"):
+            raise HTTPException(409, detail="This graph changed or has an active pilot attempt. Finish or delete the attempt and reload.")
+        return record.model_copy(update={"revision": record.revision + 1})
 
     # ----- Student -----
 
     @app.get("/lessons")
-    def list_lessons() -> list[Lesson]:
+    def list_lessons() -> list[PublishedLesson]:
         """Teacher-locked graphs in the sound player's format, without photos or warnings."""
-        return [to_lesson(r) for r in store.list(status="LOCKED")]
+        return [to_lesson(r) for r in store.list(status="LOCKED") if published(r)]
 
     @app.get("/lessons/library")
     def list_library() -> list[Lesson]:
@@ -322,6 +374,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         Works only for locked graphs and the built-in samples. Student text
         is logged only for a recorded pilot attempt."""
         lesson = find_lesson(request.lesson_id)
+        if isinstance(lesson, PublishedLesson) and request.lesson_revision != lesson.revision:
+            raise HTTPException(409, detail="This graph changed. Reload it before continuing.")
         attempt = None
         if request.attempt_id:  # a pilot session: check the rules, then log the turn
             attempt = find_attempt(request.attempt_id, open_only=True)
@@ -342,12 +396,25 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     # ----- Pilot study -----
 
-    @app.post("/attempts", status_code=201)
+    @app.post("/attempts", status_code=201, dependencies=teacher_only)
     def start_attempt(request: AttemptStart) -> Attempt:
         """Start timing one learner on one graph. The learner is a code like
         "L3", never a name. The spoken-table condition always has coaching off."""
-        lesson = find_lesson(request.lesson_id)
-        return pilot.start(uuid.uuid4().hex, request, lesson.title.en)
+        revision = None
+        if request.lesson_id in SAMPLE_LESSONS:
+            lesson = SAMPLE_LESSONS[request.lesson_id]
+        else:
+            found = store.get(request.lesson_id) if GRAPH_ID_RE.fullmatch(request.lesson_id) else None
+            if found is None or not published(found[0]):
+                raise HTTPException(404, detail="No lesson with this id.")
+            lesson = to_lesson(found[0])
+            revision = found[0].revision
+            if request.lesson_revision != revision:
+                raise HTTPException(409, detail="This graph changed. Reload it before continuing.")
+        attempt = pilot.start(uuid.uuid4().hex, request, lesson.title.en, lesson_revision=revision)
+        if attempt is None:
+            raise HTTPException(409, detail="This graph changed. Reload it before continuing.")
+        return attempt
 
     @app.post("/attempts/{attempt_id}/events")
     def log_events(batch: EventBatch, attempt_id: str = ATTEMPT_ID) -> dict:
@@ -362,17 +429,17 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         attempt = find_attempt(attempt_id, open_only=True)
         return pilot.finish(attempt, request.final_answer.strip())
 
-    @app.get("/attempts")
+    @app.get("/attempts", dependencies=teacher_only)
     def list_attempts() -> list[Attempt]:
         """Teacher: every attempt, newest first."""
         return pilot.list()
 
-    @app.get("/attempts/summary")
+    @app.get("/attempts/summary", dependencies=teacher_only)
     def attempts_summary() -> Summary:
         """Teacher: the pilot measures, from the teacher's marks."""
         return summarize(pilot.list())
 
-    @app.get("/attempts/export.csv")
+    @app.get("/attempts/export.csv", dependencies=teacher_only)
     def export_attempts() -> Response:
         """Teacher: every attempt as a spreadsheet."""
         return Response(
@@ -381,13 +448,13 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             headers={"Content-Disposition": 'attachment; filename="drishti-pilot.csv"'},
         )
 
-    @app.get("/attempts/{attempt_id}/events")
+    @app.get("/attempts/{attempt_id}/events", dependencies=teacher_only)
     def attempt_events(attempt_id: str = ATTEMPT_ID) -> list[LoggedEvent]:
         """Teacher: everything that happened in one attempt, in order."""
         find_attempt(attempt_id)
         return pilot.events(attempt_id)
 
-    @app.put("/attempts/{attempt_id}/mark")
+    @app.put("/attempts/{attempt_id}/mark", dependencies=teacher_only)
     def mark_attempt(mark: Mark, attempt_id: str = ATTEMPT_ID) -> Attempt:
         """Teacher: mark the final answer. This, not the tutor's feedback, is the accuracy measure."""
         attempt = find_attempt(attempt_id)
@@ -395,13 +462,13 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(status_code=409, detail="The learner has not finished this attempt yet.")
         return pilot.mark(attempt_id, mark)
 
-    @app.delete("/attempts/{attempt_id}", status_code=204)
+    @app.delete("/attempts/{attempt_id}", status_code=204, dependencies=teacher_only)
     def delete_attempt(attempt_id: str = ATTEMPT_ID) -> Response:
         find_attempt(attempt_id)
         pilot.delete(attempt_id)
         return Response(status_code=204)
 
-    @app.post("/attempts/delete-all")
+    @app.post("/attempts/delete-all", dependencies=teacher_only)
     def delete_all_attempts(request: DeleteAll) -> dict:
         """Teacher: delete all pilot data, for example when the study ends."""
         if not request.confirmed:

@@ -15,7 +15,7 @@ KANNADA = {"title": "ಬಸ್‌ನ ದೂರ-ಸಮಯ ಗ್ರಾಫ್", "q
 
 
 def review_body(record, **changes):
-    body = {"table": record["table"], "question": record["question"], "hindi": HINDI, "kannada": KANNADA}
+    body = {"revision": record["revision"], "table": record["table"], "question": record["question"], "hindi": HINDI, "kannada": KANNADA}
     body.update(changes)
     return body
 
@@ -38,7 +38,7 @@ def test_full_review_flow(tmp_path):
     assert saved.json()["hindi"]["title"] == HINDI["title"]
     assert saved.json()["status"] == "NEEDS_REVIEW"
 
-    locked = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True})
+    locked = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": saved.json()["revision"]})
     assert locked.status_code == 200
     assert locked.json()["status"] == "LOCKED"
     assert locked.json()["locked_at"]
@@ -50,7 +50,7 @@ def test_full_review_flow(tmp_path):
     assert lesson["x_axis"]["label"] == {"en": "Time", "hi": "समय", "kn": "Time"}
     assert lesson["x_axis"]["unit"] == "minutes"
     assert [(p["x"], p["y"]) for p in lesson["points"]] == [(0, 0), (2, 1), (4, 2), (7, 2), (9, 3)]
-    assert set(lesson) == {"id", "title", "question", "x_axis", "y_axis", "points", "status"}
+    assert set(lesson) == {"id", "title", "question", "x_axis", "y_axis", "points", "status", "revision"}
 
 
 def test_edit_is_checked_again(tmp_path):
@@ -67,8 +67,8 @@ def test_problems_block_locking(tmp_path):
     record = upload(client).json()
     table = record["table"]
     table["points"][2]["y"] = 9
-    client.put(f"/graphs/{record['id']}", json=review_body(record, table=table))
-    response = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True})
+    saved = client.put(f"/graphs/{record['id']}", json=review_body(record, table=table)).json()
+    response = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": saved["revision"]})
     assert response.status_code == 400
     assert "outside the y axis" in response.json()["detail"]
     assert client.get("/lessons").json() == []
@@ -77,10 +77,10 @@ def test_problems_block_locking(tmp_path):
 def test_lock_needs_confirmation_and_a_question(tmp_path):
     client = make_client(tmp_path)
     record = upload(client, question="").json()
-    no_confirm = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": False})
+    no_confirm = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": False, "revision": record["revision"]})
     assert no_confirm.status_code == 400
     assert "compared every reading" in no_confirm.json()["detail"]
-    no_question = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True})
+    no_question = client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": record["revision"]})
     assert no_question.status_code == 400
     assert "question" in no_question.json()["detail"]
 
@@ -88,22 +88,22 @@ def test_lock_needs_confirmation_and_a_question(tmp_path):
 def test_locked_graph_cannot_be_changed_until_unlocked(tmp_path):
     client = make_client(tmp_path)
     record = upload(client).json()
-    client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True})
+    client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": record["revision"]})
     assert client.put(f"/graphs/{record['id']}", json=review_body(record)).status_code == 409
-    assert client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True}).status_code == 409
+    assert client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": record["revision"]}).status_code == 409
 
-    unlocked = client.post(f"/graphs/{record['id']}/unlock")
+    unlocked = client.post(f"/graphs/{record['id']}/unlock", json={"revision": record["revision"] + 1})
     assert unlocked.json()["status"] == "NEEDS_REVIEW"
     assert unlocked.json()["locked_at"] is None
     assert client.get("/lessons").json() == []  # students lose it at once
-    assert client.put(f"/graphs/{record['id']}", json=review_body(record)).status_code == 200
-    assert client.post(f"/graphs/{record['id']}/unlock").status_code == 409
+    assert client.put(f"/graphs/{record['id']}", json=review_body(unlocked.json())).status_code == 200
+    assert client.post(f"/graphs/{record['id']}/unlock", json={"revision": record["revision"] + 3}).status_code == 409
 
 
 def test_missing_hindi_falls_back_to_english(tmp_path):
     client = make_client(tmp_path)
     record = upload(client).json()
-    client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True})
+    client.post(f"/graphs/{record['id']}/lock", json={"confirmed": True, "revision": record["revision"]})
     lesson = client.get("/lessons").json()[0]
     assert lesson["title"]["hi"] == lesson["title"]["en"]
     assert lesson["question"]["hi"] == lesson["question"]["en"]
@@ -114,11 +114,11 @@ def test_failed_extraction_can_be_typed_in_by_hand(tmp_path):
     client = make_client(tmp_path / "b", FailingExtractor())
     failed = upload(client).json()
     assert failed["status"] == "EXTRACTION_FAILED"
-    assert client.post(f"/graphs/{failed['id']}/lock", json={"confirmed": True}).status_code == 409
+    assert client.post(f"/graphs/{failed['id']}/lock", json={"confirmed": True, "revision": failed["revision"]}).status_code == 409
     saved = client.put(f"/graphs/{failed['id']}", json=review_body(failed, table=good["table"])).json()
     assert saved["status"] == "NEEDS_REVIEW"
     assert saved["error"] is None
-    assert client.post(f"/graphs/{failed['id']}/lock", json={"confirmed": True}).status_code == 200
+    assert client.post(f"/graphs/{failed['id']}/lock", json={"confirmed": True, "revision": saved["revision"]}).status_code == 200
 
 
 def test_too_many_readings_are_refused(tmp_path):
@@ -171,7 +171,7 @@ def test_failed_graph_can_be_read_again(tmp_path):
     client = make_client(tmp_path, FlakyExtractor())
     failed = upload(client, question="Calculate the speed of the cyclist between 0 and 10 seconds.").json()
     assert failed["status"] == "EXTRACTION_FAILED"
-    again = client.post(f"/graphs/{failed['id']}/read-again")
+    again = client.post(f"/graphs/{failed['id']}/read-again", json={"revision": failed["revision"]})
     assert again.status_code == 200
     record = again.json()
     assert record["status"] == "NEEDS_REVIEW"
@@ -184,7 +184,7 @@ def test_failed_graph_can_be_read_again(tmp_path):
 def test_only_failed_graphs_can_be_read_again(tmp_path):
     client = make_client(tmp_path)
     record = upload(client).json()
-    assert client.post(f"/graphs/{record['id']}/read-again").status_code == 409
+    assert client.post(f"/graphs/{record['id']}/read-again", json={"revision": record["revision"]}).status_code == 409
 
 
 def test_typing_a_failed_graph_in_clears_the_stored_error(tmp_path):

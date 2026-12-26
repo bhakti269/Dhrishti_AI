@@ -44,7 +44,11 @@ Windows:
 .venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
-Open http://127.0.0.1:8000/docs to try every endpoint in the browser.
+Open http://127.0.0.1:8000/docs to try the endpoints in the browser.
+For manual startup configure `DRISHTI_TEACHER_PASSWORD` (12–256 characters) in
+private `.env` or the environment. Without it, teacher routes are disabled.
+Use `POST /teacher/login` to establish the HttpOnly cookie before calling teacher
+routes. See [publication and access details](../docs/teacher-publication.md).
 
 You do not need to activate the virtual environment to run these commands.
 If you prefer activation, use `source .venv/bin/activate` on macOS/Linux or
@@ -60,13 +64,14 @@ to the tracked demo database. Never commit learner data.
 | Endpoint | What it does |
 |---|---|
 | `GET /health` | Is the backend up, which extractor and model it uses, whether a key is set (never the key itself) |
+| `GET /teacher/session`, `POST /teacher/login`, `POST /teacher/logout` | Teacher session status, login with password, revoke session |
 | `POST /graphs` | Upload a photo (`file`) and the teacher's `question`; returns the extracted table, problems and warnings |
 | `GET /graphs` | All uploaded graphs, newest first |
 | `GET /graphs/{id}` | One graph |
 | `GET /graphs/{id}/image` | The cleaned image, to compare with the table |
 | `PUT /graphs/{id}` | Save the teacher's corrections, Hindi and Kannada text; the table is checked again |
 | `POST /graphs/{id}/read-again` | Ask the AI again after a failed reading (for example Gemini busy); keeps the question |
-| `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true}`, no problems and a question) |
+| `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true, "revision": current_revision}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
 | `POST /speech` | A text spoken in Kannada (WAV), when the optional voice is set up |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, missing Hindi or Kannada falling back to English |
@@ -80,6 +85,8 @@ to the tracked demo database. Never commit learner data.
 | `PUT /attempts/{id}/mark` | **Teacher:** mark the final answer (right part of the graph; two readings as evidence; a note) |
 | `GET /attempts/export.csv` | **Teacher:** every attempt as a spreadsheet |
 | `DELETE /attempts/{id}`, `POST /attempts/delete-all` | **Teacher:** delete one attempt, or all pilot data (needs `{"confirmed": true}`) |
+
+All graph routes and teacher pilot routes require a teacher session; edit, retry, lock and unlock require the current `revision` in the JSON body. Uploaded student lessons return their revision, which tutor and pilot-start requests send as `lesson_revision`.
 
 Status of a graph: `NEEDS_REVIEW` → (teacher locks) → `LOCKED` → (teacher unlocks) → `NEEDS_REVIEW`.
 `EXTRACTION_FAILED` graphs can be read again or typed in by hand; either makes them `NEEDS_REVIEW`.

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
-import TeacherPage from './components/TeacherPage.jsx'
+import TeacherGate from './components/TeacherGate.jsx'
 import { LANGUAGES, UI } from './lib/words.js'
 import { loadPreferredLanguage, savePreferredLanguage } from './lib/practice.js'
 import './Teacher.css'
@@ -72,7 +72,7 @@ export default function Root() {
         </div>
       </header>
       {route.page === 'teacher' ? (
-        <TeacherPage key={route.id ?? 'list'} id={route.id} lang={lang} />
+        <TeacherGate id={route.id} lang={lang} />
       ) : (
         <App lang={lang} setLang={setLang} studentChange={studentChange} />
       )}

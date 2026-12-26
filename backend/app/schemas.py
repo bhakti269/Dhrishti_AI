@@ -6,7 +6,7 @@ backend validates the same table shape for manual review and extraction.
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, FiniteFloat, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, StrictBool, model_validator
 
 Lang = Literal["en", "hi", "kn"]  # English, Hindi, Kannada
 
@@ -67,9 +67,14 @@ class GraphRecord(BaseModel):
     kannada: TeacherText = TeacherText()
     rotated_by: float = 0.0  # degrees the photo was turned to straighten it
     locked_at: str | None = None
+    revision: int = Field(1, ge=1)
 
 
-class ReviewEdit(BaseModel):
+class RevisionRequest(BaseModel):
+    revision: int = Field(ge=1, strict=True)
+
+
+class ReviewEdit(RevisionRequest):
     """What the teacher saves from the review screen."""
 
     table: GraphTable
@@ -78,8 +83,8 @@ class ReviewEdit(BaseModel):
     kannada: TeacherText = TeacherText()
 
 
-class LockRequest(BaseModel):
-    confirmed: bool  # "I compared every reading with the photo"
+class LockRequest(RevisionRequest):
+    confirmed: StrictBool  # "I compared every reading with the photo"
 
 
 # What students receive: locked graphs only, in the sound player's format.
@@ -118,3 +123,9 @@ class Lesson(BaseModel):
     y_axis: LessonAxis
     points: list[Point]
     status: str
+
+
+class PublishedLesson(Lesson):
+    """A teacher-published snapshot; built-in lessons remain immutable."""
+
+    revision: int = Field(ge=1)

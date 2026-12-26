@@ -51,6 +51,7 @@ class Turn(BaseModel):
 
 class TutorRequest(BaseModel):
     lesson_id: str = Field(max_length=40)
+    lesson_revision: int | None = Field(None, ge=1, strict=True)
     lang: Lang = "en"
     answer: str = Field("", max_length=600)  # empty: the student asked for a hint
     history: list[Turn] = Field(default_factory=list, max_length=12)  # legacy client field; ignored

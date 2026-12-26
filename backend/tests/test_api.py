@@ -7,6 +7,14 @@ from app.config import Settings
 from app.extractors import ExtractionError, MockExtractor
 from app.main import create_app
 
+TEST_PASSWORD = "test-teacher-password"
+
+
+def sign_in(client):
+    assert client.post("/teacher/login", json={"password": TEST_PASSWORD}).status_code == 200
+    return client
+
+
 SAMPLE = Path(__file__).resolve().parent.parent / "samples" / "bus-a.png"
 
 
@@ -16,8 +24,8 @@ class FailingExtractor:
 
 
 def make_client(tmp_path, extractor=None) -> TestClient:
-    settings = Settings(extractor="mock", data_dir=tmp_path, voice_dir=tmp_path / "no-voice")
-    return TestClient(create_app(settings, extractor or MockExtractor()))
+    settings = Settings(extractor="mock", data_dir=tmp_path, voice_dir=tmp_path / "no-voice", teacher_password=TEST_PASSWORD)
+    return sign_in(TestClient(create_app(settings, extractor or MockExtractor())))
 
 
 @pytest.fixture
@@ -109,8 +117,8 @@ def test_non_extractable_graph_is_not_a_lesson(tmp_path, kind, status, retryable
     assert record["status"] == status
     assert record["table"] is None
     assert record["extractor"] == "test-model"
-    assert client.post(url + "/lock", json={"confirmed": True}).status_code == 409
+    assert client.post(url + "/lock", json={"confirmed": True, "revision": record["revision"]}).status_code == 409
     assert client.get(f"/lessons/{record['id']}").status_code == 404
-    assert client.post(url + "/read-again").status_code == (200 if retryable else 409)
-    edit = {"table": MockExtractor().extract(b"")[0].model_dump(), "question": "test?"}
+    assert client.post(url + "/read-again", json={"revision": record["revision"]}).status_code == (200 if retryable else 409)
+    edit = {"revision": record["revision"] + int(retryable), "table": MockExtractor().extract(b"")[0].model_dump(), "question": "test?"}
     assert client.put(url, json=edit).status_code == (200 if retryable else 409)

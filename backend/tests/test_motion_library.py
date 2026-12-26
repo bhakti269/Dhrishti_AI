@@ -5,11 +5,9 @@ import math
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.analysis import allowed_numbers, foreign_numbers, segments
-from app.config import Settings
-from app.main import create_app
+from tests.test_api import make_client
 from app.samples import CATALOG_PATH, SAMPLE_LESSONS
 from app.schemas import GraphTable
 from app.validation import validate_table
@@ -27,7 +25,7 @@ REFERENCE_IDS = {
 
 @pytest.fixture
 def client(tmp_path):
-    return TestClient(create_app(Settings(data_dir=tmp_path)))
+    return make_client(tmp_path)
 
 
 def test_library_contains_ten_distinct_locked_lessons():
