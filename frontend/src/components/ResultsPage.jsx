@@ -8,9 +8,10 @@ import { UI } from '../lib/words.js'
 // card per attempt to mark. Accuracy comes from the teacher's marks; the AI's
 // verdict is shown only as a suggestion.
 
-export default function ResultsPage({ lang }) {
+export default function ResultsPage({ lang, judgeMode }) {
   const t = TEACHER[lang]
-  const [source, setSource] = useState('participant')
+  const [selectedSource, setSource] = useState(null)
+  const source = selectedSource ?? (judgeMode ? 'rehearsal' : 'participant')
   const [attempts, setAttempts] = useState(null)
   const [summary, setSummary] = useState(null)
   const [error, setError] = useState('')

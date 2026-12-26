@@ -30,6 +30,7 @@ class Settings:
     tutor: str = "offline"  # "gemini" or "offline" (local evidence checks and hints)
     data_dir: Path = BACKEND_DIR / ".runtime" / "local"
     seed_demo: bool = False
+    judge_mode: bool = False
     voice_dir: Path = BACKEND_DIR / "voices" / "kannada"  # optional, see voice.py
     keep_days: int = 90  # pilot logs older than this are deleted automatically
     teacher_password: str = field(default="", repr=False)
@@ -70,5 +71,6 @@ def get_settings() -> Settings:
         allowed_origins=[origin.strip() for origin in os.environ.get(
             "DRISHTI_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
         ).split(",") if origin.strip()],
+        judge_mode=os.environ.get("DRISHTI_JUDGE_MODE", "0") == "1",
         seed_demo=os.environ.get("DRISHTI_SEED_DEMO", "0") == "1",
     )

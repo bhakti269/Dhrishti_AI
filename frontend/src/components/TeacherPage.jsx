@@ -9,7 +9,7 @@ const VENV_PYTHON = navigator.userAgent.includes('Windows') ? '.venv\\Scripts\\p
 
 // The teacher's pages: upload a photo, see every graph, open one to review,
 // and see the pilot results (#/teacher/results).
-export default function TeacherPage({ id, lang }) {
+export default function TeacherPage({ id, lang, judgeMode }) {
   const t = TEACHER[lang]
   return (
     <div className="app teacher">
@@ -19,7 +19,7 @@ export default function TeacherPage({ id, lang }) {
       </div>
       <main id="main-content" tabIndex={-1}>
         {id === 'results' ? (
-          <ResultsPage lang={lang} />
+          <ResultsPage lang={lang} judgeMode={judgeMode} />
         ) : id ? (
           <ReviewScreen id={id} lang={lang} />
         ) : (

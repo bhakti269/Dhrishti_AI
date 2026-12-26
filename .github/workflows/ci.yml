@@ -43,20 +43,15 @@ jobs:
           npm test
           npm run lint
           npm run build
-      - name: "Mac: Kannada voice, and the app started with one command"
+      - name: "Mac: Kannada voice"
         if: runner.os == 'macOS'
         timeout-minutes: 8
         shell: bash
         run: |
           backend/.venv/bin/python -m pip install -r backend/requirements-voice.txt
           backend/.venv/bin/python backend/scripts/get_kannada_voice.py
+          (cd backend && .venv/bin/python -c "from app.config import Settings; from app.voice import KannadaVoice; assert KannadaVoice(Settings().voice_dir).ready")
           (cd backend && .venv/bin/python -m pytest -q tests/test_voice.py)
-          # The app keeps running, so its messages go to a file and it is stopped at the end.
-          python run.py --skip-install > app.log 2>&1 &
-          trap 'cat app.log; pkill -f "run.py|uvicorn|vite.js" || true' EXIT
-          curl -sf --retry 60 --retry-delay 1 --retry-all-errors -o health.json http://127.0.0.1:5173/api/health
-          grep '"voices":\["kn"\]' health.json
-          curl -sf http://127.0.0.1:5173/api/lessons | grep -c '"kn"'
-          curl -sf -X POST http://127.0.0.1:5173/api/speech -H 'Content-Type: application/json' \
-            -d '{"lang": "kn", "text": "\u0ca6\u0cc2\u0cb0"}' -o voice.wav
-          file voice.wav | grep WAVE
+      - name: Verify the built judge demo end to end
+        timeout-minutes: 8
+        run: python run.py --verify --skip-install

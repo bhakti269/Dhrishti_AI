@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
+import { api } from './lib/api.js'
+import RuntimeStatus from './components/RuntimeStatus.jsx'
 import TeacherGate from './components/TeacherGate.jsx'
 import { LANGUAGES, UI } from './lib/words.js'
 import { TEACHER } from './lib/teacherWords.js'
@@ -17,6 +19,7 @@ function readHash() {
 }
 
 export default function Root() {
+  const [health, setHealth] = useState(undefined)
   const [route, setRoute] = useState(readHash)
   const previousRoute = useRef(route)
   // One language for both pages, so it stays the same when you switch page.
@@ -26,6 +29,26 @@ export default function Root() {
   const studentChange = useRef(null)
   const changeLang = (next) => (studentChange.current ?? setLang)(next)
   const t = UI[lang]
+
+  useEffect(() => {
+    let live = true
+    let generation = 0
+    const refresh = () => {
+      const current = ++generation
+      api.health().then(
+        (value) => { if (live && current === generation) setHealth(value) },
+        () => { if (live && current === generation) setHealth(null) },
+      )
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 15000)
+    window.addEventListener('focus', refresh)
+    return () => {
+      live = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
 
   useEffect(() => {
     const update = () => {
@@ -81,10 +104,11 @@ export default function Root() {
           </label>
         </div>
       </header>
+      <RuntimeStatus health={health} lang={lang} />
       {route.page === 'teacher' ? (
-        <TeacherGate id={route.id} lang={lang} />
+        <TeacherGate id={route.id} lang={lang} judgeMode={health?.judge_mode} />
       ) : (
-        <App lang={lang} setLang={setLang} studentChange={studentChange} />
+        <App lang={lang} setLang={setLang} studentChange={studentChange} health={health} />
       )}
     </>
   )

@@ -25,7 +25,7 @@ const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
 const MOTION_IDS = new Set(SAMPLES.map((g) => g.id))
 
-export default function App({ lang, setLang, studentChange }) {
+export default function App({ lang, setLang, studentChange, health }) {
   const [engine] = useState(() => new AudioEngine())
   const [initialPreferences] = useState(loadPlayerPreferences)
   // The built-in Motion library always works offline. Teacher graphs are separate.
@@ -44,7 +44,8 @@ export default function App({ lang, setLang, studentChange }) {
   const [contrastOn, setContrastOn] = useState(false)
   const [tutor, setTutor] = useState(NEW_TUTOR)
   const [answer, setAnswer] = useState('')
-  const [tutorMode, setTutorMode] = useState(null) // 'gemini', 'offline', or null when unknown
+  const tutorMode = health?.tutor ?? null
+  const judgeMode = health?.judge_mode === true
   const [listening, setListening] = useState(false)
   const [voiceNote, setVoiceNote] = useState('')
   const speakTimer = useRef(null)
@@ -418,6 +419,10 @@ export default function App({ lang, setLang, studentChange }) {
       let condition = pilotForm.condition
       let coaching = pilotForm.coaching
       if (pilotForm.source === 'participant') {
+        if (judgeMode) {
+          setPilotNote(TEACHER[lang].judgeParticipantBlocked)
+          return
+        }
         if (!pilotForm.consent) {
           setPilotNote(TEACHER[lang].consentRequired)
           return
@@ -735,17 +740,13 @@ export default function App({ lang, setLang, studentChange }) {
     }
   })
 
+  useEffect(() => {
+    setBackendVoices(health?.voices ?? [])
+  }, [health])
+
   // Load the graphs the teacher has locked. Without the backend, the samples still work.
   useEffect(() => {
     let live = true
-    api.health().then(
-      (h) => {
-        if (!live) return
-        setTutorMode(h.tutor ?? null)
-        setBackendVoices(h.voices ?? [])
-      },
-      () => {},
-    )
     let version = 0
     const refresh = () => {
       const current = ++version
@@ -872,9 +873,10 @@ export default function App({ lang, setLang, studentChange }) {
                     <span>{TEACHER[lang].evidenceSource}</span>
                     <select value={pilotForm.source} disabled={pilotBusy}
                       onChange={(e) => setPilotForm((f) => ({ ...f, source: e.target.value, consent: false }))}>
-                      {['rehearsal', 'participant'].map((source) => <option key={source} value={source}>{TEACHER[lang].studySource[source]}</option>)}
+                      {['rehearsal', 'participant'].map((source) => <option key={source} value={source} disabled={judgeMode && source === 'participant'}>{TEACHER[lang].studySource[source]}</option>)}
                     </select>
                   </label>
+                  {judgeMode && <p className="hint-text">{TEACHER[lang].judgeParticipantBlocked}</p>}
                   {pilotForm.source === 'participant' ? (
                     <>
                       <p className="hint-text">{TEACHER[lang].participantPlanHelp}</p>
@@ -911,7 +913,7 @@ export default function App({ lang, setLang, studentChange }) {
                     {t.coachingLabel}
                   </label>
                   </>}
-                  <button type="submit" className="primary" disabled={pilotBusy || (pilotForm.source === 'participant' && (!pilotForm.consent || tutorMode !== 'offline'))}>
+                  <button type="submit" className="primary" disabled={pilotBusy || (pilotForm.source === 'participant' && (judgeMode || !pilotForm.consent || tutorMode !== 'offline'))}>
                     {t.startPilot}
                   </button>
                 </form>
