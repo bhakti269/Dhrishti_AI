@@ -3,3 +3,4 @@
 sherpa-onnx==2.0.4
 sherpa-onnx-core==2.0.4
 espeakng-loader==0.2.4
+certifi

@@ -38,14 +38,24 @@ The student page and the teacher page work in English, Hindi and Kannada, warnin
 Choose the language once in the top bar; it applies to both pages.
 
 **Kannada voice for Chrome (optional):** Chrome has no Kannada voice, so the backend can speak instead. Set it up once in the
-`backend` folder (about 107 MB in all), then restart the backend. After that it works without internet and sends nothing out:
+`backend` folder (about 107 MB in all), then restart the app. After that it works without internet and sends nothing out.
+Run `run.py` once before this, because it creates `.venv`.
+
+macOS / Linux:
+
+```bash
+.venv/bin/python -m pip install -r requirements-voice.txt
+.venv/bin/python scripts/get_kannada_voice.py
+```
+
+Windows (PowerShell):
 
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-voice.txt
 .venv\Scripts\python scripts\get_kannada_voice.py
 ```
 
-On a Mac, use `.venv/bin/python` instead. The voice is `kn_IN-google-medium` from
+The voice is `kn_IN-google-medium` from
 [Piper voices](https://huggingface.co/rhasspy/piper-voices), made from Google's Kannada recordings (CC BY-SA 4.0);
 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3.0) turns the text into sounds.
 

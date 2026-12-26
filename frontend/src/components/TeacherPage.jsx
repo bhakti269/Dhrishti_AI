@@ -4,6 +4,9 @@ import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacher
 import ResultsPage from './ResultsPage.jsx'
 import ReviewScreen from './ReviewScreen.jsx'
 
+// Windows keeps the backend's Python in another place than a Mac or Linux.
+const VENV_PYTHON = navigator.userAgent.includes('Windows') ? '.venv\\Scripts\\python' : '.venv/bin/python'
+
 // The teacher's pages: upload a photo, see every graph, open one to review,
 // and see the pilot results (#/teacher/results).
 export default function TeacherPage({ id, lang }) {
@@ -48,7 +51,7 @@ function GraphList({ lang }) {
         <p>{teacherMessage(error, lang)}</p>
         <p>
           {t.startBackend[0]} <code>backend</code> {t.startBackend[1]}{' '}
-          <code>.venv\Scripts\python -m uvicorn app.main:app --reload</code>
+          <code>{VENV_PYTHON} -m uvicorn app.main:app --reload</code>
           {t.startBackend[2]}
         </p>
       </div>

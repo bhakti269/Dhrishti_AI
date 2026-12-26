@@ -12,10 +12,14 @@ Each file is checked against the checksum below before it is used.
 import argparse
 import hashlib
 import json
+import shutil
+import ssl
 import sys
 import tempfile
 import urllib.request
 from pathlib import Path
+
+import certifi
 
 FOLDER = Path(__file__).resolve().parent.parent / "voices" / "kannada"
 PIPER = "https://huggingface.co/rhasspy/piper-voices/resolve/main/kn/kn_IN/google/medium/"
@@ -56,9 +60,12 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         if source is None:
             source = Path(temporary)
+            # Python from python.org on a Mac has no list of trusted certificates.
+            trusted = ssl.create_default_context(cafile=certifi.where())
             for name, (url, _) in FILES.items():
-                print("Downloading", name, "...")
-                urllib.request.urlretrieve(url, source / name)
+                print("Downloading", name, "...", flush=True)
+                with urllib.request.urlopen(url, context=trusted, timeout=60) as reply, open(source / name, "wb") as file:
+                    shutil.copyfileobj(reply, file)
         voice, config = (checked(source / name, sha256) for name, (_, sha256) in FILES.items())
         config = json.loads(config)
 
