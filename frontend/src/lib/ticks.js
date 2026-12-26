@@ -4,7 +4,12 @@
 
 export function ticks(min, max, step) {
   const out = []
-  for (let v = min; v <= max + 1e-9; v += step) out.push(Math.round(v * 1e6) / 1e6)
+  if (![min, max, step].every(Number.isFinite) || step <= 0 || min + step <= min) return out
+  for (let i = 0; i <= 200; i += 1) {
+    const v = min + i * step
+    if (v > max + 1e-9) break
+    out.push(Math.round(v * 1e6) / 1e6)
+  }
   return out
 }
 

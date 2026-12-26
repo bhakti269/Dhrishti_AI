@@ -10,6 +10,8 @@ export const TEACHER = {
       NEEDS_REVIEW: 'Needs review',
       LOCKED: 'Locked: students can hear it',
       EXTRACTION_FAILED: 'Could not be read',
+      REVIEW_REQUIRED: 'Manual review required',
+      UNSUPPORTED: 'Unsupported graph',
     },
     untitled: 'Untitled graph',
 
@@ -22,6 +24,9 @@ export const TEACHER = {
     colStatus: 'Status',
     colUploaded: 'Uploaded',
     uploadTitle: 'Upload a graph',
+    supportedHelp: 'Use one line made of straight segments with numeric linear axes. Curves and multiple lines are not supported.',
+    unsupportedHelp: 'This graph cannot be represented by the player. Upload a single straight-segment line graph instead.',
+    uncertainHelp: 'The AI is unsure. Try a clearer photo or enter readings only if you can verify a supported single-line graph.',
     photoLabel: 'Photo or scan of the graph (JPEG, PNG or WEBP, up to 10 MB)',
     questionLabel: 'Question for your students',
     questionExample: 'When did the bus stop, and how do you know?',
@@ -30,7 +35,7 @@ export const TEACHER = {
     demoMode:
       'Demo mode: every upload gives the Bus A sample table, not an AI reading of the photo. Use backend/samples/bus-a.png to try it, or correct the table yourself before locking.',
     uploadButton: 'Upload and read',
-    uploadBusy: 'Reading the graph… (up to 30 seconds)',
+    uploadBusy: 'Reading the graph… (this may take a few minutes)',
     chooseFirst: 'Choose a photo of the graph first.',
 
     // Review
@@ -39,7 +44,7 @@ export const TEACHER = {
     readByOn: (reader, when) => `Read by ${reader}. Uploaded ${when}.`,
     demoTableOn: (when) => `Demo sample table, not read from this image. Uploaded ${when}.`,
     couldNotRead: 'The AI could not read this image:',
-    tryAgainHelp: 'This often happens when Gemini is busy. Try again in a minute, or type the table in by hand.',
+    tryAgainHelp: 'This often happens when Gemini is busy. Try again in a minute, or type the table by hand only after verifying a supported single-line graph.',
     readAgain: 'Try reading again',
     readingGraph: 'Reading the graph…',
     readAgainDone: 'Read again. Please check the table.',
@@ -91,7 +96,7 @@ export const TEACHER = {
     noTable: 'There is no table yet. Type the readings in and save.',
     noQuestion: 'Add the question for your students and save.',
     unsaved: 'You have unsaved changes. Save them first.',
-    confirm: 'I compared every reading, both axes and the units with the photo.',
+    confirm: 'I verified one straight-segment line and compared every reading, both axes and the units with the photo.',
     lock: 'Lock for students',
     lockDone: 'Locked. Students can now hear this graph.',
 
@@ -187,6 +192,8 @@ export const TEACHER = {
       NEEDS_REVIEW: 'जाँच बाकी है',
       LOCKED: 'लॉक है: विद्यार्थी सुन सकते हैं',
       EXTRACTION_FAILED: 'पढ़ा नहीं जा सका',
+      REVIEW_REQUIRED: 'हाथ से जाँच ज़रूरी',
+      UNSUPPORTED: 'असमर्थित ग्राफ़',
     },
     untitled: 'बिना शीर्षक का ग्राफ़',
 
@@ -198,6 +205,9 @@ export const TEACHER = {
     colStatus: 'स्थिति',
     colUploaded: 'अपलोड का समय',
     uploadTitle: 'ग्राफ़ अपलोड करें',
+    supportedHelp: 'संख्यात्मक रैखिक अक्षों और सीधे खंडों वाली एक रेखा का ग्राफ़ चुनें। वक्र और कई रेखाएँ समर्थित नहीं हैं।',
+    unsupportedHelp: 'यह ग्राफ़ प्लेयर में नहीं चल सकता। सीधे खंडों वाली एक रेखा का ग्राफ़ अपलोड करें।',
+    uncertainHelp: 'AI निश्चित नहीं है। स्पष्ट फ़ोटो आज़माएँ या एक समर्थित रेखा की पुष्टि करके रीडिंग लिखें।',
     photoLabel: 'ग्राफ़ की फ़ोटो या स्कैन (JPEG, PNG या WEBP, 10 MB तक)',
     questionLabel: 'विद्यार्थियों के लिए प्रश्न',
     questionExample: 'बस कब रुकी, और आपको कैसे पता चला?',
@@ -207,7 +217,7 @@ export const TEACHER = {
     demoMode:
       'डेमो मोड: हर अपलोड पर बस A की नमूना तालिका मिलती है, AI फ़ोटो को नहीं पढ़ता। आज़माने के लिए backend/samples/bus-a.png इस्तेमाल करें, या लॉक करने से पहले तालिका खुद ठीक करें।',
     uploadButton: 'अपलोड करें और पढ़ें',
-    uploadBusy: 'ग्राफ़ पढ़ा जा रहा है… (30 सेकंड तक)',
+    uploadBusy: 'ग्राफ़ पढ़ा जा रहा है… (कुछ मिनट लग सकते हैं)',
     chooseFirst: 'पहले ग्राफ़ की फ़ोटो चुनें।',
 
     allGraphs: '← सभी ग्राफ़',
@@ -215,7 +225,7 @@ export const TEACHER = {
     readByOn: (reader, when) => `पढ़ने वाला: ${reader}। अपलोड: ${when}।`,
     demoTableOn: (when) => `डेमो की नमूना तालिका, इस चित्र से नहीं पढ़ी गई। अपलोड: ${when}।`,
     couldNotRead: 'AI यह चित्र नहीं पढ़ सका:',
-    tryAgainHelp: 'ऐसा अक्सर तब होता है जब Gemini व्यस्त हो। एक मिनट बाद फिर कोशिश करें, या तालिका हाथ से लिखें।',
+    tryAgainHelp: 'ऐसा अक्सर तब होता है जब Gemini व्यस्त हो। एक मिनट बाद फिर कोशिश करें, या समर्थित एक रेखा की पुष्टि करके तालिका हाथ से लिखें।',
     readAgain: 'फिर से पढ़ने की कोशिश करें',
     readingGraph: 'ग्राफ़ पढ़ा जा रहा है…',
     readAgainDone: 'फिर से पढ़ लिया गया। कृपया तालिका जाँचें।',
@@ -267,7 +277,7 @@ export const TEACHER = {
     noTable: 'अभी कोई तालिका नहीं है। रीडिंग लिखें और सहेजें।',
     noQuestion: 'विद्यार्थियों के लिए प्रश्न लिखें और सहेजें।',
     unsaved: 'कुछ बदलाव सहेजे नहीं गए हैं। पहले उन्हें सहेजें।',
-    confirm: 'मैंने हर रीडिंग, दोनों अक्ष और इकाइयाँ फ़ोटो से मिला ली हैं।',
+    confirm: 'मैंने सीधे खंडों वाली एक रेखा की पुष्टि की और हर रीडिंग, दोनों अक्ष और इकाइयाँ फ़ोटो से मिला ली हैं।',
     lock: 'विद्यार्थियों के लिए लॉक करें',
     lockDone: 'लॉक हो गया। अब विद्यार्थी यह ग्राफ़ सुन सकते हैं।',
 
@@ -368,6 +378,8 @@ export const TEACHER = {
       NEEDS_REVIEW: 'ಪರಿಶೀಲನೆ ಬಾಕಿ ಇದೆ',
       LOCKED: 'ಲಾಕ್ ಆಗಿದೆ: ವಿದ್ಯಾರ್ಥಿಗಳು ಕೇಳಬಹುದು',
       EXTRACTION_FAILED: 'ಓದಲು ಆಗಲಿಲ್ಲ',
+      REVIEW_REQUIRED: 'ಕೈಯಾರೆ ಪರಿಶೀಲನೆ ಅಗತ್ಯ',
+      UNSUPPORTED: 'ಬೆಂಬಲಿಸದ ಗ್ರಾಫ್',
     },
     untitled: 'ಶೀರ್ಷಿಕೆ ಇಲ್ಲದ ಗ್ರಾಫ್',
 
@@ -379,6 +391,9 @@ export const TEACHER = {
     colStatus: 'ಸ್ಥಿತಿ',
     colUploaded: 'ಅಪ್‌ಲೋಡ್ ಸಮಯ',
     uploadTitle: 'ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ',
+    supportedHelp: 'ಸಂಖ್ಯಾತ್ಮಕ ರೇಖೀಯ ಅಕ್ಷಗಳೊಂದಿಗೆ ನೇರ ಭಾಗಗಳಿಂದ ಮಾಡಿದ ಒಂದೇ ರೇಖೆಯನ್ನು ಬಳಸಿ. ವಕ್ರಗಳು ಮತ್ತು ಹಲವು ರೇಖೆಗಳಿಗೆ ಬೆಂಬಲವಿಲ್ಲ.',
+    unsupportedHelp: 'ಈ ಗ್ರಾಫ್ ಅನ್ನು ಪ್ಲೇಯರ್‌ನಲ್ಲಿ ತೋರಿಸಲಾಗುವುದಿಲ್ಲ. ನೇರ ಭಾಗಗಳ ಒಂದೇ ರೇಖೆಯ ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+    uncertainHelp: 'AI ಖಚಿತವಾಗಿಲ್ಲ. ಸ್ಪಷ್ಟ ಫೋಟೋ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೆಂಬಲಿತ ಒಂದೇ ರೇಖೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ರೀಡಿಂಗ್ ನಮೂದಿಸಿ.',
     photoLabel: 'ಗ್ರಾಫ್‌ನ ಫೋಟೋ ಅಥವಾ ಸ್ಕ್ಯಾನ್ (JPEG, PNG ಅಥವಾ WEBP, 10 MB ವರೆಗೆ)',
     questionLabel: 'ನಿಮ್ಮ ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಪ್ರಶ್ನೆ',
     questionExample: 'ಬಸ್ ಯಾವಾಗ ನಿಂತಿತು, ಮತ್ತು ಅದು ನಿಮಗೆ ಹೇಗೆ ತಿಳಿಯಿತು?',
@@ -388,7 +403,7 @@ export const TEACHER = {
     demoMode:
       'ಡೆಮೊ ಮೋಡ್: ಪ್ರತಿ ಅಪ್‌ಲೋಡ್‌ಗೆ ಬಸ್ A ಯ ಮಾದರಿ ಕೋಷ್ಟಕ ಸಿಗುತ್ತದೆ, AI ಫೋಟೋವನ್ನು ಓದುವುದಿಲ್ಲ. ಪ್ರಯತ್ನಿಸಲು backend/samples/bus-a.png ಬಳಸಿ, ಅಥವಾ ಲಾಕ್ ಮಾಡುವ ಮೊದಲು ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಸರಿಪಡಿಸಿ.',
     uploadButton: 'ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಓದಿ',
-    uploadBusy: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ… (30 ಸೆಕೆಂಡ್ ವರೆಗೆ)',
+    uploadBusy: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ… (ಕೆಲವು ನಿಮಿಷಗಳು ಬೇಕಾಗಬಹುದು)',
     chooseFirst: 'ಮೊದಲು ಗ್ರಾಫ್‌ನ ಫೋಟೋ ಆಯ್ಕೆ ಮಾಡಿ.',
 
     allGraphs: '← ಎಲ್ಲಾ ಗ್ರಾಫ್‌ಗಳು',
@@ -397,7 +412,7 @@ export const TEACHER = {
     demoTableOn: (when) => `ಡೆಮೊ ಮಾದರಿ ಕೋಷ್ಟಕ, ಈ ಚಿತ್ರದಿಂದ ಓದಿದ್ದಲ್ಲ. ಅಪ್‌ಲೋಡ್: ${when}.`,
     couldNotRead: 'AI ಈ ಚಿತ್ರವನ್ನು ಓದಲು ಆಗಲಿಲ್ಲ:',
     tryAgainHelp:
-      'Gemini ಮೇಲೆ ಹೆಚ್ಚು ಒತ್ತಡ ಇದ್ದಾಗ ಹೀಗೆ ಆಗುತ್ತದೆ. ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಬರೆಯಿರಿ.',
+      'Gemini ಮೇಲೆ ಹೆಚ್ಚು ಒತ್ತಡ ಇದ್ದಾಗ ಹೀಗೆ ಆಗುತ್ತದೆ. ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಬೆಂಬಲಿತ ಒಂದೇ ರೇಖೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಕೋಷ್ಟಕವನ್ನು ನೀವೇ ಬರೆಯಿರಿ.',
     readAgain: 'ಮತ್ತೆ ಓದಲು ಪ್ರಯತ್ನಿಸಿ',
     readingGraph: 'ಗ್ರಾಫ್ ಓದಲಾಗುತ್ತಿದೆ…',
     readAgainDone: 'ಮತ್ತೆ ಓದಲಾಗಿದೆ. ದಯವಿಟ್ಟು ಕೋಷ್ಟಕ ಪರಿಶೀಲಿಸಿ.',
@@ -449,7 +464,7 @@ export const TEACHER = {
     noTable: 'ಇನ್ನೂ ಕೋಷ್ಟಕ ಇಲ್ಲ. ರೀಡಿಂಗ್‌ಗಳನ್ನು ಬರೆದು ಉಳಿಸಿ.',
     noQuestion: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಪ್ರಶ್ನೆ ಬರೆದು ಉಳಿಸಿ.',
     unsaved: 'ಕೆಲವು ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿಲ್ಲ. ಮೊದಲು ಅವುಗಳನ್ನು ಉಳಿಸಿ.',
-    confirm: 'ಪ್ರತಿ ರೀಡಿಂಗ್, ಎರಡೂ ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೇನೆ.',
+    confirm: 'ನೇರ ಭಾಗಗಳ ಒಂದೇ ರೇಖೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪ್ರತಿ ರೀಡಿಂಗ್, ಎರಡೂ ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೇನೆ.',
     lock: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗಾಗಿ ಲಾಕ್ ಮಾಡಿ',
     lockDone: 'ಲಾಕ್ ಆಗಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳು ಈ ಗ್ರಾಫ್ ಕೇಳಬಹುದು.',
 
@@ -562,6 +577,16 @@ const MESSAGES = [
     /^The Kannada voice is not set up\.$/,
     () => 'कन्नड़ आवाज़ अभी तैयार नहीं की गई है।',
     () => 'ಕನ್ನಡ ಧ್ವನಿಯನ್ನು ಇನ್ನೂ ಸಿದ್ಧಪಡಿಸಿಲ್ಲ.',
+  ],
+  [
+    /^Upload a supported single-line graph instead\.$/,
+    () => 'इसके बजाय समर्थित एक रेखा का ग्राफ़ अपलोड करें।',
+    () => 'ಬದಲಿಗೆ ಬೆಂಬಲಿತ ಒಂದೇ ರೇಖೆಯ ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
+  ],
+  [
+    /^The (x|y) axis scale is too large or its tick step is too small\.$/,
+    (m) => `${AXIS.hi[m[1]]} का पैमाना बहुत बड़ा है या अंतराल बहुत छोटा है।`,
+    (m) => `${AXIS.kn[m[1]]} ಪ್ರಮಾಣ ತುಂಬಾ ದೊಡ್ಡದು ಅಥವಾ ಅಂತರ ತುಂಬಾ ಚಿಕ್ಕದು.`,
   ],
   // validation.py
   [
@@ -738,7 +763,12 @@ const MESSAGES = [
 
   // extractors.py
   [
-    /^unknown error$/,
+    /^(\S+) refused the request \(HTTP (\d+)\)\.$/,
+    (m) => `${m[1]} ने अनुरोध पूरा नहीं किया (HTTP ${m[2]})।`,
+    (m) => `${m[1]} ವಿನಂತಿಯನ್ನು ನಿರಾಕರಿಸಿತು (HTTP ${m[2]}).`,
+  ],
+  [
+    /^(?:unknown error|Unknown extraction error\.)$/,
     () => 'अज्ञात गड़बड़ी',
     () => 'ಗೊತ್ತಿಲ್ಲದ ದೋಷ',
   ],

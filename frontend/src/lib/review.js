@@ -89,9 +89,11 @@ export function formToEdit(form) {
 export function previewGraph(form) {
   const { edit, errors } = formToEdit(form)
   const { x_axis: xa, y_axis: ya, points } = edit.table
-  if (errors.length || points.length < 2) return null
+  if (errors.length || points.length < 2 || points.length > 100) return null
   if (!(xa.max > xa.min && ya.max > ya.min && xa.tick_step > 0 && ya.tick_step > 0)) return null
-  if ((xa.max - xa.min) / xa.tick_step > 200 || (ya.max - ya.min) / ya.tick_step > 200) return null
+  if ([xa, ya].some((a) => a.tick_step < 1e-6 || Math.max(Math.abs(a.min), Math.abs(a.max), a.tick_step) > 1e12 ||
+    a.min + a.tick_step <= a.min || a.max - a.tick_step >= a.max || (a.max - a.min) / a.tick_step > 200)) return null
+  if (points.some((p) => p.x < xa.min || p.x > xa.max || p.y < ya.min || p.y > ya.max)) return null
   for (let i = 1; i < points.length; i += 1) if (points[i].x <= points[i - 1].x) return null
   const words = (en, field) => ({ en, hi: edit.hindi[field] || en, kn: edit.kannada[field] || en })
   return {

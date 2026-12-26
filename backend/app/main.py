@@ -6,7 +6,6 @@ Run it from the backend folder:
 Then open http://127.0.0.1:8000/docs to try the endpoints.
 """
 
-import logging
 import re
 import uuid
 from contextlib import asynccontextmanager
@@ -23,7 +22,8 @@ from pydantic import BaseModel, Field
 from .config import Settings, get_settings
 from .db import GraphStore
 from .demo import seed_demo
-from .extractors import ExtractionError, Extractor, make_extractor
+from .extractors import Extractor, make_extractor
+from .extraction_pipeline import check_table as check, read_graph
 from .pilot import (
     Attempt,
     AttemptStart,
@@ -41,23 +41,19 @@ from .samples import SAMPLE_LESSONS
 from .tutor import Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import (
-    Flag,
     GraphRecord,
-    GraphTable,
     Lesson,
     LessonAxis,
     LockRequest,
     ReviewEdit,
     Words,
 )
-from .validation import normalize_table, tilt_flag, validate_table
+from .validation import MAX_POINTS
 from .voice import MAX_CHARS, KannadaVoice, VoiceError
 
-log = logging.getLogger("drishti")
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
 GRAPH_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The graph's id")
 ATTEMPT_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The attempt's id")
-MAX_POINTS = 100
 
 
 class SpeechRequest(BaseModel):
@@ -67,15 +63,6 @@ class SpeechRequest(BaseModel):
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
-
-
-def check(table: GraphTable, rotated_by: float) -> tuple[GraphTable, list[str], list[Flag]]:
-    """Tidy a table and run the plain-rule checks on it."""
-    table = normalize_table(table)
-    problems, warnings = validate_table(table)
-    if flag := tilt_flag(rotated_by):
-        warnings.insert(0, flag)
-    return table, problems, warnings
 
 
 def lock_blockers(record: GraphRecord) -> list[str]:
@@ -147,20 +134,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     )
 
     def read(png: bytes, rotated_by: float) -> dict:
-        """Ask the extractor to read a cleaned image. Never raises: a failure
-        becomes status EXTRACTION_FAILED with the reason in `error`."""
         source = settings.gemini_model if settings.extractor == "gemini" else settings.extractor
-        failed = {"status": "EXTRACTION_FAILED", "table": None, "problems": [], "warnings": [], "extractor": source}
-        try:
-            raw, source = reader.extract(png)
-        except ExtractionError as exc:
-            return failed | {"error": str(exc)}
-        except Exception:  # a bug or an error we did not expect: never crash the upload
-            log.exception("Unexpected error while reading a graph")
-            return failed | {"error": "Something unexpected went wrong while reading the graph. Please try again."}
-        table, problems, warnings = check(raw, rotated_by)
-        return {"status": "NEEDS_REVIEW", "table": table, "problems": problems, "warnings": warnings,
-                "extractor": source, "error": None}
+        return read_graph(reader, png, rotated_by, source).record_fields()
 
     def find(graph_id: str) -> tuple[GraphRecord, str]:
         found = store.get(graph_id)
@@ -219,8 +194,9 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
         The result has status NEEDS_REVIEW: a teacher must check and lock it
         before any student can hear it. If the image could not be read, the
-        status is EXTRACTION_FAILED and `error` says why; the teacher can
-        still type the table in by hand.
+        status is EXTRACTION_FAILED; uncertain readings need REVIEW_REQUIRED.
+        The teacher can enter a supported graph manually. An UNSUPPORTED
+        graph cannot be edited or locked.
         """
         data = file.file.read(MAX_BYTES + 1)
         try:
@@ -266,6 +242,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         record, _ = find(graph_id)
         if record.status == "LOCKED":
             raise HTTPException(status_code=409, detail="This graph is locked. Unlock it before changing it.")
+        if record.status == "UNSUPPORTED":
+            raise HTTPException(status_code=409, detail="Upload a supported single-line graph instead.")
         if len(edit.table.points) > MAX_POINTS:
             raise HTTPException(status_code=422, detail=f"A graph can have at most {MAX_POINTS} readings.")
         table, problems, warnings = check(edit.table, record.rotated_by)
@@ -289,7 +267,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """Ask the AI to read a graph again after it failed (for example
         because Gemini was busy). The question and Hindi text are kept."""
         record, image_file = find(graph_id)
-        if record.status != "EXTRACTION_FAILED":
+        if record.status not in {"EXTRACTION_FAILED", "REVIEW_REQUIRED"}:
             raise HTTPException(status_code=409, detail="Only a graph that could not be read can be read again.")
         png = (settings.upload_dir / image_file).read_bytes()
         record = record.model_copy(update=read(png, record.rotated_by))

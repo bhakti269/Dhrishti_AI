@@ -8,6 +8,11 @@ import math
 
 from .schemas import Flag, GraphTable
 
+MAX_POINTS = 100
+MAX_TICKS = 200
+MAX_AXIS_MAGNITUDE = 1e12
+MIN_TICK = 1e-6
+
 # Units written in different ways on graphs, mapped to the names the
 # sound player knows (frontend/src/lib/words.js).
 UNIT_ALIASES = {
@@ -100,6 +105,7 @@ def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
     if not table.title.strip():
         problems.append("The graph has no title.")
 
+    grid_ok = set()
     for name, axis in (("x", xa), ("y", ya)):
         if not axis.unit.strip():
             problems.append(f"The {name} axis has no unit.")
@@ -110,6 +116,19 @@ def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
         if axis.min >= axis.max:
             problems.append(f"The {name} axis minimum must be smaller than its maximum.")
 
+        if axis.min < axis.max and axis.tick_step > 0:
+            span = axis.max - axis.min
+            if (not math.isfinite(span) or span / axis.tick_step > MAX_TICKS
+                    or max(abs(axis.min), abs(axis.max), axis.tick_step) > MAX_AXIS_MAGNITUDE
+                    or axis.tick_step < MIN_TICK
+                    or axis.min + axis.tick_step <= axis.min
+                    or axis.max - axis.tick_step >= axis.max):
+                problems.append(f"The {name} axis scale is too large or its tick step is too small.")
+            else:
+                grid_ok.add(name)
+
+    if len(points) > MAX_POINTS:
+        problems.append(f"A graph can have at most {MAX_POINTS} readings.")
     if len(points) < 2:
         problems.append("The table needs at least two readings.")
 
@@ -120,9 +139,9 @@ def validate_table(table: GraphTable) -> tuple[list[str], list[Flag]]:
             problems.append(f"Reading {i}: x = {p.x:g} is outside the x axis ({xa.min:g} to {xa.max:g}).")
         if not ya.min <= p.y <= ya.max:
             problems.append(f"Reading {i}: y = {p.y:g} is outside the y axis ({ya.min:g} to {ya.max:g}).")
-        if not _on_grid(p.x, xa.min, xa.tick_step):
+        if "x" in grid_ok and xa.min <= p.x <= xa.max and not _on_grid(p.x, xa.min, xa.tick_step):
             warnings.append(_off_grid_flag(i, "x", p.x, xa.min, xa.tick_step))
-        if not _on_grid(p.y, ya.min, ya.tick_step):
+        if "y" in grid_ok and ya.min <= p.y <= ya.max and not _on_grid(p.y, ya.min, ya.tick_step):
             warnings.append(_off_grid_flag(i, "y", p.y, ya.min, ya.tick_step))
 
     if table.confidence_notes.strip():

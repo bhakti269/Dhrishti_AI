@@ -48,6 +48,18 @@ export default function ReviewScreen({ id, lang }) {
   }
 
   const uploaded = teacherDate(record.created_at, lang)
+  if (record.status === 'UNSUPPORTED') {
+    return (
+      <div className="review">
+        <p><a href="#/teacher">{t.allGraphs}</a></p>
+        <h2>{t.review} <span className="badge UNSUPPORTED">{t.status.UNSUPPORTED}</span></h2>
+        <p role="alert" className="notice error">{t.unsupportedHelp}</p>
+        <figure className="photo">
+          <img src={api.imageUrl(id)} alt={t.photoAlt} />
+        </figure>
+      </div>
+    )
+  }
   const locked = record.status === 'LOCKED'
   const dirty = !sameForm(form, saved)
   const general = record.warnings.filter((w) => w.point === null)
@@ -65,12 +77,15 @@ export default function ReviewScreen({ id, lang }) {
     setForm((f) => ({ ...f, points: f.points.map((p, k) => (k === i ? { ...p, [key]: value } : p)) }))
 
   async function run(action, done) {
+    engine.stop()
+    setListening(false)
     setBusy(true)
     setError('')
     setNotice(null)
     try {
-      show(await action())
-      setNotice(done)
+      const result = await action()
+      show(result)
+      setNotice(done === 'readAgainDone' && result.status !== 'NEEDS_REVIEW' ? null : done)
       setConfirmed(false)
     } catch (e) {
       setError(e.message)
@@ -122,9 +137,9 @@ export default function ReviewScreen({ id, lang }) {
       {record.error && (
         <div className="notice error">
           <p>
-            {t.couldNotRead} {teacherMessage(record.error, lang)}
+            {record.status === 'REVIEW_REQUIRED' ? t.uncertainHelp : <>{t.couldNotRead} {teacherMessage(record.error, lang)}</>}
           </p>
-          <p>{t.tryAgainHelp}</p>
+          {record.status !== 'REVIEW_REQUIRED' && <p>{t.tryAgainHelp}</p>}
           <button type="button" disabled={busy} onClick={() => run(() => api.readAgain(id), 'readAgainDone')}>
             {busy ? t.readingGraph : t.readAgain}
           </button>

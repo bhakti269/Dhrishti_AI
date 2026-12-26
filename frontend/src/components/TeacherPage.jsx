@@ -122,6 +122,7 @@ function Upload({ health, lang }) {
   return (
     <section className="card" aria-labelledby="upload-title">
       <h2 id="upload-title">{t.uploadTitle}</h2>
+      <p className="hint">{t.supportedHelp}</p>
       <form onSubmit={submit}>
         <label className="stack">
           <span>{t.photoLabel}</span>

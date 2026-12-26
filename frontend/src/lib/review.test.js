@@ -96,5 +96,11 @@ describe('preview', () => {
     const tinyStep = recordToForm(RECORD)
     tinyStep.x.tick_step = '0.001'
     expect(previewGraph(tinyStep)).toBeNull()
+    const outOfRange = recordToForm(RECORD)
+    outOfRange.points[0].y = '1000'
+    expect(previewGraph(outOfRange)).toBeNull()
+    const tooMany = recordToForm(RECORD)
+    tooMany.points = Array.from({ length: 101 }, (_, i) => ({ x: String(i), y: '0' }))
+    expect(previewGraph(tooMany)).toBeNull()
   })
 })

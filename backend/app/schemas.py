@@ -1,12 +1,12 @@
 """The graph table format (see docs/graph-table-format.md).
 
-The same model is given to Gemini as the response schema, so the model
-must answer in exactly this shape.
+The table is nested in Gemini's classification response schema. The
+backend validates the same table shape for manual review and extraction.
 """
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
 Lang = Literal["en", "hi", "kn"]  # English, Hindi, Kannada
 
@@ -14,14 +14,14 @@ Lang = Literal["en", "hi", "kn"]  # English, Hindi, Kannada
 class Axis(BaseModel):
     label: str  # the axis name as printed, e.g. "Time"
     unit: str  # e.g. "minutes", "km"
-    min: float
-    max: float
-    tick_step: float  # the gap between labelled ticks
+    min: FiniteFloat
+    max: FiniteFloat
+    tick_step: FiniteFloat  # the gap between labelled ticks
 
 
 class Point(BaseModel):
-    x: float
-    y: float
+    x: FiniteFloat
+    y: FiniteFloat
 
 
 class GraphTable(BaseModel):
@@ -53,7 +53,8 @@ class TeacherText(BaseModel):
 class GraphRecord(BaseModel):
     id: str
     # NEEDS_REVIEW: waiting for the teacher. LOCKED: checked; students can hear it.
-    # EXTRACTION_FAILED: the image could not be read.
+    # EXTRACTION_FAILED: technical failure; REVIEW_REQUIRED: uncertain image;
+    # UNSUPPORTED: the player cannot represent this graph.
     status: str
     question: str
     table: GraphTable | None
@@ -104,9 +105,9 @@ class Words(BaseModel):
 class LessonAxis(BaseModel):
     label: Words
     unit: str
-    min: float
-    max: float
-    tick_step: float
+    min: FiniteFloat
+    max: FiniteFloat
+    tick_step: FiniteFloat
 
 
 class Lesson(BaseModel):

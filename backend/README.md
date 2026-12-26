@@ -179,3 +179,10 @@ Free-tier note: Google may use free-tier requests to improve its products. Uploa
 images, never anything about students. The tutor sends the student's answer text (never a name) to
 Gemini: fine for demos with the team, but before real students use it, switch the key to a paid tier
 or set `DRISHTI_TUTOR=offline`.
+
+### Extraction reliability benchmark
+
+Run `.venv/bin/python scripts/benchmark_extraction.py --mode mock --views all`
+for an offline diagnostic, or `--mode live --views diffuse` with a configured
+Gemini key for the 10-view live baseline. Use `--views all` for all 50 simulated
+views. See [evaluation methodology and report format](../docs/extraction-evaluation.md).

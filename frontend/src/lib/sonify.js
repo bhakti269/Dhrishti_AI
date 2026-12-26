@@ -45,10 +45,12 @@ export function freqAtX(notes, x) {
 
 // Positions of the soft clicks that mark each unit on the time axis.
 export function tickXs(fromX, toX, step) {
-  if (!(step > 0)) return []
+  if (![fromX, toX, step].every(Number.isFinite) || !(step > 0) || fromX + step <= fromX) return []
   const ticks = []
   const first = Math.ceil(fromX / step - 1e-9) * step
-  for (let x = first; x <= toX + 1e-9; x += step) {
+  for (let i = 0; i <= 200; i += 1) {
+    const x = first + i * step
+    if (x > toX + 1e-9) break
     ticks.push(Math.round(x * 1e6) / 1e6 + 0) // + 0 turns -0 into 0
   }
   return ticks

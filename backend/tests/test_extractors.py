@@ -82,3 +82,57 @@ def test_sdk_retries_are_off_and_a_timeout_is_set():
     options = reader.client._api_client._http_options
     assert options.timeout == 40_000
     assert options.retry_options.attempts == 1
+
+
+@pytest.mark.parametrize("kind,action,exception", [
+    ("curve", "extract", "UnsupportedGraph"),
+    ("multiple_lines", "reject", "UnsupportedGraph"),
+    ("unsupported_axis", "reject", "UnsupportedGraph"),
+    ("not_line_graph", "reject", "UnsupportedGraph"),
+    ("uncertain", "extract", "UncertainGraph"),
+    ("single_line", "review", "UncertainGraph"),
+])
+def test_classification_discards_even_contradictory_table(monkeypatch, kind, action, exception):
+    from types import SimpleNamespace
+    from app.extractors import ReadingResponse
+    reader = GeminiExtractor("not-a-real-key", "main-model", "fallback-model")
+    calls = []
+    def reply(**kwargs):
+        calls.append(kwargs["model"])
+        return SimpleNamespace(parsed=ReadingResponse(kind=kind, action=action, table=TABLE, reason="test"))
+    monkeypatch.setattr(reader.client.models, "generate_content", reply)
+    with pytest.raises(ExtractionError) as caught:
+        reader.extract(b"png")
+    assert type(caught.value).__name__ == exception
+    assert caught.value.model == "main-model"
+    assert calls == ["main-model"]
+
+
+def test_structured_success_json_fallback(monkeypatch):
+    from types import SimpleNamespace
+    from app.extractors import ReadingResponse
+    reader = GeminiExtractor("not-a-real-key", "main-model")
+    answer = ReadingResponse(kind="single_line", action="extract", table=TABLE, reason="readable")
+    monkeypatch.setattr(reader.client.models, "generate_content",
+                        lambda **kwargs: SimpleNamespace(parsed=None, text=answer.model_dump_json()))
+    assert reader.extract(b"png") == (TABLE, "main-model")
+
+
+def test_missing_table_is_invalid_response(monkeypatch):
+    from types import SimpleNamespace
+    from app.extractors import ReadingResponse
+    reader = GeminiExtractor("not-a-real-key", "main-model")
+    answer = ReadingResponse(kind="single_line", action="extract", table=None, reason="")
+    monkeypatch.setattr(reader.client.models, "generate_content", lambda **kwargs: SimpleNamespace(parsed=answer))
+    with pytest.raises(ExtractionError) as caught:
+        reader.extract(b"png")
+    assert caught.value.code == "invalid_response"
+
+
+def test_quota_error_redacts_provider_message():
+    reader, _ = extractor_with({"main-model": api_error(429), "fallback-model": api_error(429)})
+    with pytest.raises(ExtractionError) as caught:
+        reader.extract(b"png")
+    assert caught.value.code == "quota"
+    assert caught.value.model == "fallback-model"
+    assert ": test" not in str(caught.value)
