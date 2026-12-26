@@ -3,6 +3,17 @@
 
 export const TEACHER = {
   en: {
+    signInTitle: "Teacher sign-in",
+    signInHelp: "Teacher access protects graph review, publishing and pilot results. Use the private password from the launcher or backend configuration.",
+    passwordLabel: "Teacher password",
+    signIn: "Sign in",
+    signOut: "Sign out",
+    signedIn: "Teacher session active",
+    authNotConfigured: "Teacher access is not configured. Start with run.py or configure a password of at least 12 characters.",
+    backStudent: "Return to student",
+    reloadReview: "Reload latest review (discard unsaved changes)",
+    pilotAuthHelp: "Teacher sign-in is required to start a recorded pilot. Open the teacher page in another tab, sign in, then return here. Sign out in that tab after starting the attempt.",
+    lessonWithdrawn: "This lesson is no longer available or has changed. Choose a current lesson.",
     heading: 'Drishti AI: teacher',
     tagline: 'Upload a graph, check what the AI read, and lock it for your students.',
     loading: 'Loading…',
@@ -96,7 +107,7 @@ export const TEACHER = {
     noTable: 'There is no table yet. Type the readings in and save.',
     noQuestion: 'Add the question for your students and save.',
     unsaved: 'You have unsaved changes. Save them first.',
-    confirm: 'I verified one straight-segment line and compared every reading, both axes and the units with the photo.',
+    confirm: 'I verified one straight-segment line, compared every reading, both axes and the units with the photo, and checked all warning flags (including any demo sample values).',
     lock: 'Lock for students',
     lockDone: 'Locked. Students can now hear this graph.',
 
@@ -187,6 +198,17 @@ export const TEACHER = {
   },
 
   hi: {
+    signInTitle: "शिक्षक लॉगिन",
+    signInHelp: "ग्राफ़ की समीक्षा, प्रकाशन और पायलट परिणाम सुरक्षित हैं। लॉन्चर या बैकएंड में निर्धारित निजी पासवर्ड का उपयोग करें।",
+    passwordLabel: "शिक्षक पासवर्ड",
+    signIn: "लॉगिन करें",
+    signOut: "लॉगआउट करें",
+    signedIn: "शिक्षक सत्र सक्रिय है",
+    authNotConfigured: "शिक्षक पहुँच कॉन्फ़िगर नहीं है। run.py से शुरू करें या कम से कम 12 अक्षरों का पासवर्ड सेट करें।",
+    backStudent: "विद्यार्थी पेज पर लौटें",
+    reloadReview: "नवीनतम समीक्षा लोड करें (बिना सहेजे बदलाव हटेंगे)",
+    pilotAuthHelp: "पायलट शुरू करने के लिए शिक्षक लॉगिन आवश्यक है। शिक्षक पेज दूसरे टैब में खोलें, लॉगिन करें और यहाँ लौटें। प्रयास शुरू करने के बाद उस टैब में लॉगआउट करें।",
+    lessonWithdrawn: "यह पाठ अब उपलब्ध नहीं है या बदल गया है। वर्तमान पाठ चुनें।",
     heading: 'दृष्टि AI: शिक्षक',
     tagline: 'ग्राफ़ अपलोड करें, AI ने जो पढ़ा उसे जाँचें, और अपने विद्यार्थियों के लिए लॉक करें।',
     loading: 'लोड हो रहा है…',
@@ -279,7 +301,7 @@ export const TEACHER = {
     noTable: 'अभी कोई तालिका नहीं है। रीडिंग लिखें और सहेजें।',
     noQuestion: 'विद्यार्थियों के लिए प्रश्न लिखें और सहेजें।',
     unsaved: 'कुछ बदलाव सहेजे नहीं गए हैं। पहले उन्हें सहेजें।',
-    confirm: 'मैंने सीधे खंडों वाली एक रेखा की पुष्टि की और हर रीडिंग, दोनों अक्ष और इकाइयाँ फ़ोटो से मिला ली हैं।',
+    confirm: 'मैंने सीधे खंडों वाली एक रेखा की पुष्टि की, हर रीडिंग, दोनों अक्ष और इकाइयाँ फ़ोटो से मिलाईं और सभी चेतावनियाँ (डेमो के मान सहित) जाँची हैं।',
     lock: 'विद्यार्थियों के लिए लॉक करें',
     lockDone: 'लॉक हो गया। अब विद्यार्थी यह ग्राफ़ सुन सकते हैं।',
 
@@ -375,6 +397,17 @@ export const TEACHER = {
 
   // Written by Claude; a Kannada reader should check it before teachers use it.
   kn: {
+    signInTitle: "ಶಿಕ್ಷಕರ ಲಾಗಿನ್",
+    signInHelp: "ಗ್ರಾಫ್ ಪರಿಶೀಲನೆ, ಪ್ರಕಟಣೆ ಮತ್ತು ಪೈಲಟ್ ಫಲಿತಾಂಶಗಳು ಸುರಕ್ಷಿತವಾಗಿವೆ. ಲಾಂಚರ್ ಅಥವಾ ಬ್ಯಾಕೆಂಡ್‌ನಲ್ಲಿ ಹೊಂದಿಸಿದ ಖಾಸಗಿ ಪಾಸ್‌ವರ್ಡ್ ಬಳಸಿ.",
+    passwordLabel: "ಶಿಕ್ಷಕರ ಪಾಸ್‌ವರ್ಡ್",
+    signIn: "ಲಾಗಿನ್ ಮಾಡಿ",
+    signOut: "ಲಾಗ್ ಔಟ್ ಮಾಡಿ",
+    signedIn: "ಶಿಕ್ಷಕರ ಸೆಷನ್ ಸಕ್ರಿಯವಾಗಿದೆ",
+    authNotConfigured: "ಶಿಕ್ಷಕರ ಪ್ರವೇಶ ಹೊಂದಿಸಿಲ್ಲ. run.py ಬಳಸಿ ಅಥವಾ ಕನಿಷ್ಠ 12 ಅಕ್ಷರಗಳ ಪಾಸ್‌ವರ್ಡ್ ಹೊಂದಿಸಿ.",
+    backStudent: "ವಿದ್ಯಾರ್ಥಿ ಪುಟಕ್ಕೆ ಹಿಂತಿರುಗಿ",
+    reloadReview: "ಇತ್ತೀಚಿನ ಪರಿಶೀಲನೆ ಲೋಡ್ ಮಾಡಿ (ಉಳಿಸದ ಬದಲಾವಣೆಗಳು ಅಳಿಯುತ್ತವೆ)",
+    pilotAuthHelp: "ಪೈಲಟ್ ಆರಂಭಿಸಲು ಶಿಕ್ಷಕರ ಲಾಗಿನ್ ಬೇಕು. ಶಿಕ್ಷಕರ ಪುಟವನ್ನು ಬೇರೆ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ತೆರೆದು ಲಾಗಿನ್ ಮಾಡಿ, ಇಲ್ಲಿ ಹಿಂತಿರುಗಿ. ಪ್ರಯತ್ನ ಆರಂಭಿಸಿದ ನಂತರ ಆ ಟ್ಯಾಬ್‌ನಲ್ಲಿ ಲಾಗ್ ಔಟ್ ಮಾಡಿ.",
+    lessonWithdrawn: "ಈ ಪಾಠ ಈಗ ಲಭ್ಯವಿಲ್ಲ ಅಥವಾ ಬದಲಾಗಿದೆ. ಪ್ರಸ್ತುತ ಪಾಠವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ.",
     heading: 'ದೃಷ್ಟಿ AI: ಶಿಕ್ಷಕರು',
     tagline: 'ಗ್ರಾಫ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ, AI ಓದಿದ್ದನ್ನು ಪರಿಶೀಲಿಸಿ, ಮತ್ತು ನಿಮ್ಮ ವಿದ್ಯಾರ್ಥಿಗಳಿಗಾಗಿ ಲಾಕ್ ಮಾಡಿ.',
     loading: 'ಲೋಡ್ ಆಗುತ್ತಿದೆ…',
@@ -468,7 +501,7 @@ export const TEACHER = {
     noTable: 'ಇನ್ನೂ ಕೋಷ್ಟಕ ಇಲ್ಲ. ರೀಡಿಂಗ್‌ಗಳನ್ನು ಬರೆದು ಉಳಿಸಿ.',
     noQuestion: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗೆ ಪ್ರಶ್ನೆ ಬರೆದು ಉಳಿಸಿ.',
     unsaved: 'ಕೆಲವು ಬದಲಾವಣೆಗಳನ್ನು ಉಳಿಸಿಲ್ಲ. ಮೊದಲು ಅವುಗಳನ್ನು ಉಳಿಸಿ.',
-    confirm: 'ನೇರ ಭಾಗಗಳ ಒಂದೇ ರೇಖೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪ್ರತಿ ರೀಡಿಂಗ್, ಎರಡೂ ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೇನೆ.',
+    confirm: 'ನೇರ ಭಾಗಗಳ ಒಂದೇ ರೇಖೆಯನ್ನು ಪರಿಶೀಲಿಸಿ ಪ್ರತಿ ರೀಡಿಂಗ್, ಎರಡೂ ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಫೋಟೋ ಜೊತೆ ಹೋಲಿಸಿದ್ದೇನೆ ಹಾಗೂ ಎಲ್ಲಾ ಎಚ್ಚರಿಕೆಗಳನ್ನು (ಡೆಮೊ ಮೌಲ್ಯಗಳನ್ನೂ) ಪರಿಶೀಲಿಸಿದ್ದೇನೆ.',
     lock: 'ವಿದ್ಯಾರ್ಥಿಗಳಿಗಾಗಿ ಲಾಕ್ ಮಾಡಿ',
     lockDone: 'ಲಾಕ್ ಆಗಿದೆ. ಈಗ ವಿದ್ಯಾರ್ಥಿಗಳು ಈ ಗ್ರಾಫ್ ಕೇಳಬಹುದು.',
 
@@ -579,6 +612,14 @@ const N = '(-?[\\d.e+-]+)'
 // English, so they are translated when shown. teacherWords.test.js reads the
 // backend's source and fails when a message there is missing here.
 const MESSAGES = [
+  [/^This graph changed\. Reload it before continuing\.$/, () => "यह ग्राफ़ बदल गया है। आगे बढ़ने से पहले इसे फिर लोड करें।", () => "ಈ ಗ್ರಾಫ್ ಬದಲಾಗಿದೆ. ಮುಂದುವರಿಯುವ ಮೊದಲು ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ."],
+  [/^This graph changed or has an active pilot attempt\. Finish or delete the attempt and reload\.$/, () => "ग्राफ़ बदल गया है या पायलट प्रयास सक्रिय है। प्रयास पूरा करें या हटाएँ और फिर लोड करें।", () => "ಗ್ರಾಫ್ ಬದಲಾಗಿದೆ ಅಥವಾ ಪೈಲಟ್ ಪ್ರಯತ್ನ ಸಕ್ರಿಯವಾಗಿದೆ. ಪ್ರಯತ್ನ ಮುಗಿಸಿ ಅಥವಾ ಅಳಿಸಿ ಮತ್ತೆ ಲೋಡ್ ಮಾಡಿ."],
+  [/^Sign in as a teacher first\.$/, () => "पहले शिक्षक के रूप में लॉगिन करें।", () => "ಮೊದಲು ಶಿಕ್ಷಕರಾಗಿ ಲಾಗಿನ್ ಮಾಡಿ."],
+  [/^Incorrect teacher password\.$/, () => "शिक्षक पासवर्ड गलत है।", () => "ಶಿಕ್ಷಕರ ಪಾಸ್‌ವರ್ಡ್ ತಪ್ಪಾಗಿದೆ."],
+  [/^Teacher access is not configured\.$/, () => "शिक्षक पहुँच कॉन्फ़िगर नहीं है।", () => "ಶಿಕ್ಷಕರ ಪ್ರವೇಶ ಹೊಂದಿಸಿಲ್ಲ."],
+  [/^Too many sign-in attempts\. Try again in a minute\.$/, () => "लॉगिन के बहुत अधिक प्रयास। एक मिनट बाद फिर प्रयास करें।", () => "ಹಲವು ಲಾಗಿನ್ ಪ್ರಯತ್ನಗಳು. ಒಂದು ನಿಮಿಷದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ."],
+  [/^This request came from an untrusted origin\.$/, () => "यह अनुरोध अविश्वसनीय स्रोत से आया है।", () => "ಈ ವಿನಂತಿ ನಂಬಲಾಗದ ಮೂಲದಿಂದ ಬಂದಿದೆ."],
+
   [
     /^The Kannada voice is not set up\.$/,
     () => 'कन्नड़ आवाज़ अभी तैयार नहीं की गई है।',

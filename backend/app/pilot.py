@@ -74,6 +74,7 @@ CREATE INDEX IF NOT EXISTS events_by_attempt ON events (attempt_id);
 class AttemptStart(BaseModel):
     learner: str = Field(pattern=LEARNER_PATTERN, description='A code like "L3". Never a name.')
     lesson_id: str = Field(max_length=40)
+    lesson_revision: int | None = Field(None, ge=1, strict=True)
     condition: Literal["drishti", "table"]
     coaching: bool = True
     lang: Lang = "en"
@@ -194,9 +195,15 @@ class PilotStore:
         with self._connect() as conn:
             return conn.execute("DELETE FROM attempts WHERE started_at < ?", (cutoff,)).rowcount
 
-    def start(self, attempt_id: str, request: AttemptStart, lesson_title: str) -> Attempt:
+    def start(self, attempt_id: str, request: AttemptStart, lesson_title: str, *, lesson_revision: int | None = None) -> Attempt | None:
         self.purge_old()
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if lesson_revision is not None and not conn.execute(
+                "SELECT 1 FROM graphs WHERE id = ? AND status = 'LOCKED' AND revision = ?",
+                (request.lesson_id, lesson_revision),
+            ).fetchone():
+                return None
             conn.execute(
                 "INSERT INTO attempts (id, learner, lesson_id, lesson_title, condition, coaching, lang, started_at)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",

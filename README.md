@@ -85,7 +85,9 @@ py -3.13 run.py
 
 The launcher creates the virtual environment and installs pinned backend dependencies
 and the frontend lockfile when needed. It starts both servers, checks the backend and
-frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
+frontend API proxy, and prints the URLs once ready. It also prints a temporary private teacher
+password unless you set `DRISHTI_TEACHER_PASSWORD` (12–256 characters) in your private
+`backend/.env` or environment. Students need no password. Press Ctrl+C to stop both.
 
 | Open | URL |
 |---|---|
@@ -98,11 +100,12 @@ frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
 1. Open the student page and start **Guided practice**, or skip directly to the lessons.
    Practice does not create a learner attempt. Select **Bus A** from the ten-lesson Class 9 Motion library. Play the graph, step through the
    readings, and ask the assistant a question. Try all three languages and table mode.
-2. Open the teacher page. Two previously locked examples (cyclist distance-time
+2. Open the teacher page and sign in using the private launcher/configured password. Two previously locked examples (cyclist distance-time
    and enrollment rate) are ready on the first launch.
 3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock
    it. Return to the student page to see the new lesson.
-4. Start a pilot attempt using a fictional learner code, finish the question, then
+4. Start a pilot attempt while signed in as teacher in the same browser, using a fictional learner code.
+   Sign out in the teacher tab, finish the question as a student, sign back in, then
    open the teacher's Pilot results and export the CSV.
 
 Demo mode always uses the **mock extractor** (which returns the Bus A table regardless
@@ -271,7 +274,7 @@ answers one set of questions with a **spoken table** and a matched set with **Dr
 then a new graph with **coaching off**. Target: at least 4 of 5 learners name the stop and justify it
 with two readings.
 
-1. **Student page → "Pilot session"** (for the teacher or helper): type the learner's code (like `L3`,
+1. **Student page → "Pilot session"** (for the signed-in teacher or helper): type the learner's code (like `L3`,
    never a name; a code without a number is refused), pick the condition, and untick "Coaching on" for
    the final task. Then **Start timing this question**. The graph is fixed until the question is finished.
    - *Spoken table*: the readings as a table; arrows read each one, Space reads them all. No sound graph, no tutor.
@@ -283,6 +286,9 @@ with two readings.
    Download everything as a CSV spreadsheet.
 4. Attempts are deleted automatically after 90 days (`DRISHTI_KEEP_DAYS`), and "Delete all pilot data"
    removes everything when the study ends.
+
+For the complete access boundary, publication revisions, and deployment limitations,
+see [Teacher protection and safe publication](docs/teacher-publication.md).
 
 ## Project layout
 

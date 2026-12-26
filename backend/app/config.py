@@ -32,6 +32,8 @@ class Settings:
     seed_demo: bool = False
     voice_dir: Path = BACKEND_DIR / "voices" / "kannada"  # optional, see voice.py
     keep_days: int = 90  # pilot logs older than this are deleted automatically
+    teacher_password: str = field(default="", repr=False)
+    teacher_cookie_secure: bool = False
     allowed_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
     )
@@ -63,5 +65,10 @@ def get_settings() -> Settings:
         tutor=tutor,
         keep_days=int(os.environ.get("DRISHTI_KEEP_DAYS", "90")),
         data_dir=Path(os.environ.get("DRISHTI_DATA_DIR", BACKEND_DIR / ".runtime" / "local")),
+        teacher_password=(os.environ.get("DRISHTI_TEACHER_PASSWORD") or os.environ.get("DRISHTI_TEMP_TEACHER_PASSWORD", "")),
+        teacher_cookie_secure=os.environ.get("DRISHTI_TEACHER_COOKIE_SECURE", "0") == "1",
+        allowed_origins=[origin.strip() for origin in os.environ.get(
+            "DRISHTI_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        ).split(",") if origin.strip()],
         seed_demo=os.environ.get("DRISHTI_SEED_DEMO", "0") == "1",
     )

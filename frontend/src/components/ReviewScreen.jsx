@@ -24,6 +24,7 @@ export default function ReviewScreen({ id, lang }) {
   const [saved, setSaved] = useState(null)
   const [confirmed, setConfirmed] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [conflict, setConflict] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState(null) // the name of a message in TEACHER
   const [engine] = useState(() => new AudioEngine())
@@ -89,6 +90,8 @@ export default function ReviewScreen({ id, lang }) {
       setConfirmed(false)
     } catch (e) {
       setError(e.message)
+      if (e.status === 409) setConflict(true)
+      setConfirmed(false)
     } finally {
       setBusy(false)
     }
@@ -101,7 +104,7 @@ export default function ReviewScreen({ id, lang }) {
       setError(errors.join(' '))
       return
     }
-    run(() => api.save(id, edit), 'saveDone')
+    run(() => api.save(id, { ...edit, revision: record.revision }), 'saveDone')
   }
 
   function listen() {
@@ -140,7 +143,7 @@ export default function ReviewScreen({ id, lang }) {
             {record.status === 'REVIEW_REQUIRED' ? t.uncertainHelp : <>{t.couldNotRead} {teacherMessage(record.error, lang)}</>}
           </p>
           {record.status !== 'REVIEW_REQUIRED' && <p>{t.tryAgainHelp}</p>}
-          <button type="button" disabled={busy} onClick={() => run(() => api.readAgain(id), 'readAgainDone')}>
+          <button type="button" disabled={busy} onClick={() => run(() => api.readAgain(id, record.revision), 'readAgainDone')}>
             {busy ? t.readingGraph : t.readAgain}
           </button>
         </div>
@@ -311,7 +314,7 @@ export default function ReviewScreen({ id, lang }) {
         {locked ? (
           <>
             <p>{t.lockedHelp(teacherDate(record.locked_at, lang))}</p>
-            <button type="button" disabled={busy} onClick={() => run(() => api.unlock(id), 'unlockDone')}>
+            <button type="button" disabled={busy} onClick={() => run(() => api.unlock(id, record.revision), 'unlockDone')}>
               {t.unlock}
             </button>
           </>
@@ -338,7 +341,7 @@ export default function ReviewScreen({ id, lang }) {
               type="button"
               className="primary"
               disabled={!canLock || busy}
-              onClick={() => run(() => api.lock(id), 'lockDone')}
+              onClick={() => run(() => api.lock(id, record.revision), 'lockDone')}
             >
               {t.lock}
             </button>
@@ -350,6 +353,7 @@ export default function ReviewScreen({ id, lang }) {
         <p role="alert" className="form-error">
           {teacherMessage(error, lang)}
         </p>
+        {conflict && <button type="button" disabled={busy} onClick={() => window.location.reload()}>{t.reloadReview}</button>}
       </section>
     </div>
   )

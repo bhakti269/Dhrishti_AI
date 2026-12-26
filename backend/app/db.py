@@ -27,6 +27,7 @@ NEW_COLUMNS = {
     "hindi_json": "TEXT NOT NULL DEFAULT '{}'",
     "rotated_by": "REAL NOT NULL DEFAULT 0",
     "locked_at": "TEXT",
+    "revision": "INTEGER NOT NULL DEFAULT 1",
     "kannada_json": "TEXT NOT NULL DEFAULT '{}'",
 }
 
@@ -72,13 +73,19 @@ class GraphStore:
                 ),
             )
 
-    def update(self, record: GraphRecord) -> None:
+    def update(self, record: GraphRecord, expected_status: str) -> bool:
         """Save the teacher's edits, a status change (lock or unlock) or a new reading."""
         status, table_json, problems_json, warnings_json, hindi_json, kannada_json, _ = _changeable(record)
         with self._connect() as conn:
-            conn.execute(
+            # Serialize with pilot start; a recorded learner must never switch revisions.
+            conn.execute("BEGIN IMMEDIATE")
+            if expected_status == "LOCKED" and conn.execute(
+                "SELECT 1 FROM attempts WHERE lesson_id = ? AND ended_at IS NULL", (record.id,)
+            ).fetchone():
+                return False
+            result = conn.execute(
                 "UPDATE graphs SET status = ?, question = ?, table_json = ?, problems_json = ?,"
-                " warnings_json = ?, hindi_json = ?, kannada_json = ?, locked_at = ?, extractor = ?, error = ? WHERE id = ?",
+                " warnings_json = ?, hindi_json = ?, kannada_json = ?, locked_at = ?, extractor = ?, error = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND status = ?",
                 (
                     status,
                     record.question,
@@ -91,8 +98,11 @@ class GraphStore:
                     record.extractor,
                     record.error,
                     record.id,
+                    record.revision,
+                    expected_status,
                 ),
             )
+            return result.rowcount == 1
 
     def get(self, graph_id: str) -> tuple[GraphRecord, str] | None:
         with self._connect() as conn:
@@ -139,4 +149,5 @@ def _to_record(row: sqlite3.Row) -> GraphRecord:
         kannada=TeacherText.model_validate_json(row["kannada_json"]),
         rotated_by=row["rotated_by"],
         locked_at=row["locked_at"],
+        revision=row["revision"],
     )

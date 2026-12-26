@@ -22,7 +22,12 @@ async function request(path, options = {}) {
     } catch {
       // keep the plain message
     }
-    throw new Error(detail)
+    if (response.status === 401 && path !== '/teacher/login') {
+      window.dispatchEvent(new Event('drishti:teacher-session-expired'))
+    }
+    const error = new Error(detail)
+    error.status = response.status
+    throw error
   }
   if (options.raw || response.status === 204) return null
   if (options.sound) return response.blob()
@@ -40,6 +45,9 @@ function sendJson(method, path, body, options = {}) {
 
 export const api = {
   health: () => request('/health'),
+  teacherSession: () => request('/teacher/session'),
+  teacherLogin: (password) => sendJson('POST', '/teacher/login', { password }),
+  teacherLogout: () => sendJson('POST', '/teacher/logout', {}),
   lessons: () => request('/lessons'),
   graphs: () => request('/graphs'),
   graph: (id) => request(`/graphs/${id}`),
@@ -51,22 +59,22 @@ export const api = {
     return request('/graphs', { method: 'POST', body: form })
   },
   save: (id, edit) => sendJson('PUT', `/graphs/${id}`, edit),
-  readAgain: (id) => request(`/graphs/${id}/read-again`, { method: 'POST' }),
-  lock: (id) => sendJson('POST', `/graphs/${id}/lock`, { confirmed: true }),
-  unlock: (id) => request(`/graphs/${id}/unlock`, { method: 'POST' }),
+  readAgain: (id, revision) => sendJson('POST', `/graphs/${id}/read-again`, { revision }),
+  lock: (id, revision) => sendJson('POST', `/graphs/${id}/lock`, { confirmed: true, revision }),
+  unlock: (id, revision) => sendJson('POST', `/graphs/${id}/unlock`, { revision }),
 }
 
 // One tutor turn. An empty answer asks for a hint. Send only the latest text,
 // not prior turns. The attempt id is only used by the school backend.
-api.tutorTurn = ({ lessonId, lang, answer, level, attemptId = null }) =>
-  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lang, answer, level, attempt_id: attemptId })
+api.tutorTurn = ({ lessonId, lessonRevision = null, lang, answer, level, attemptId = null }) =>
+  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lesson_revision: lessonRevision, lang, answer, level, attempt_id: attemptId })
 
 // A text spoken by the backend's own voice, for languages the browser cannot speak.
 api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })
 
 // Pilot study. A learner is a code like "L3", never a name.
-api.startAttempt = ({ learner, lessonId, condition, coaching, lang }) =>
-  sendJson('POST', '/attempts', { learner, lesson_id: lessonId, condition, coaching, lang })
+api.startAttempt = ({ learner, lessonId, lessonRevision = null, condition, coaching, lang }) =>
+  sendJson('POST', '/attempts', { learner, lesson_id: lessonId, lesson_revision: lessonRevision, condition, coaching, lang })
 api.logEvents = (id, events) => sendJson('POST', `/attempts/${id}/events`, { events })
 api.finishAttempt = (id, finalAnswer) => sendJson('POST', `/attempts/${id}/finish`, { final_answer: finalAnswer })
 api.attempts = () => request('/attempts')

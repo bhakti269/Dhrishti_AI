@@ -440,3 +440,20 @@ button.danger {
     padding-right: 10px;
   }
 }
+
+.teacher-login {
+  max-width: 35rem;
+  margin: 2rem auto;
+  padding: 1.5rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+}
+.teacher-login form { display: grid; gap: 1rem; }
+.teacher-session {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: .75rem 1.5rem;
+}

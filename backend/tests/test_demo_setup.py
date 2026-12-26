@@ -4,11 +4,13 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings, get_settings
 from app.main import create_app
+from tests.test_api import TEST_PASSWORD, sign_in
 
 
 def test_fresh_demo_has_locked_graphs_and_no_pilot_data(tmp_path):
-    settings = Settings(data_dir=tmp_path, seed_demo=True)
+    settings = Settings(data_dir=tmp_path, seed_demo=True, teacher_password=TEST_PASSWORD)
     with TestClient(create_app(settings)) as client:
+        sign_in(client)
         health = client.get("/health").json()
         assert health["extractor"] == "mock"
         assert health["tutor"] == "offline"
@@ -23,16 +25,17 @@ def test_fresh_demo_has_locked_graphs_and_no_pilot_data(tmp_path):
             assert client.get(f"/graphs/{graph['id']}/image").status_code == 200
 
         # A teacher change survives restart; seeding must never reset a database.
-        assert client.post(f"/graphs/{graphs[0]['id']}/unlock").status_code == 200
+        assert client.post(f"/graphs/{graphs[0]['id']}/unlock", json={"revision": graphs[0]["revision"]}).status_code == 200
 
     with TestClient(create_app(settings)) as client:
+        sign_in(client)
         assert len(client.get("/graphs").json()) == 2
         assert len(client.get("/lessons").json()) == 1
 
 
 def test_demo_graphs_have_every_text_in_hindi_and_kannada(tmp_path):
     scripts = {"hi": ("\u0900", "\u097f"), "kn": ("\u0c80", "\u0cff")}
-    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True))) as client:
+    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True, teacher_password=TEST_PASSWORD))) as client:
         for lesson in client.get("/lessons").json():
             texts = [lesson["title"], lesson["question"], lesson["x_axis"]["label"], lesson["y_axis"]["label"]]
             for text in texts:
@@ -42,7 +45,8 @@ def test_demo_graphs_have_every_text_in_hindi_and_kannada(tmp_path):
 
 def test_existing_empty_database_is_not_reseeded(tmp_path):
     create_app(Settings(data_dir=tmp_path))
-    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True))) as client:
+    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True, teacher_password=TEST_PASSWORD))) as client:
+        sign_in(client)
         assert client.get("/graphs").json() == []
 
 

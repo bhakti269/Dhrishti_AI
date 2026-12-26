@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
+import { TEACHER, teacherMessage } from './lib/teacherWords.js'
 import { contrastAvailable, contrastVersion, withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
@@ -413,6 +414,7 @@ export default function App({ lang, setLang, studentChange }) {
       const attempt = await api.startAttempt({
         learner: pilotForm.learner.trim(),
         lessonId: graph.id,
+        lessonRevision: graph.revision ?? null,
         condition: pilotForm.condition,
         coaching: pilotForm.coaching,
         lang,
@@ -424,7 +426,7 @@ export default function App({ lang, setLang, studentChange }) {
       playerRef.current?.focus()
       announce((l) => `${graph.title[l]}. ${graph.question[l]}`)
     } catch (err) {
-      setPilotNote(`${t.pilotFailed} ${err.message}`)
+      setPilotNote(`${t.pilotFailed} ${teacherMessage(err.message, lang)}`)
     } finally {
       setPilotBusy(false)
     }
@@ -476,6 +478,7 @@ export default function App({ lang, setLang, studentChange }) {
     try {
       const reply = await api.tutorTurn({
         lessonId: graph.id,
+        lessonRevision: graph.revision ?? null,
         lang,
         answer: said,
         level: tutor.level,
@@ -685,6 +688,26 @@ export default function App({ lang, setLang, studentChange }) {
     return () => cancelAnimationFrame(id)
   }, [playing, engine])
 
+  // Revalidate uploaded lessons, including after returning to the tab. A pilot
+  // pins its lesson by preventing server-side unlock until the attempt ends.
+  const updateLessons = useRef(null)
+  useEffect(() => {
+    updateLessons.current = (lessons, offline) => {
+      setSamplesOnly(offline)
+      if (pilot || pilotBusy || practice) return
+      const current = graphs.find((g) => g.id === graphId)
+      const next = lessons.find((g) => g.id === graphId)
+      if (!MOTION_IDS.has(graphId) && (!next || JSON.stringify(current) !== JSON.stringify(next))) {
+        resetQuestion()
+        stopSpeaking()
+        setGraphId(SAMPLES[0].id)
+        announce((l) => TEACHER[l].lessonWithdrawn)
+      }
+      const updated = [...lessons, ...SAMPLES]
+      if (JSON.stringify(graphs) !== JSON.stringify(updated)) setGraphs(updated)
+    }
+  })
+
   // Load the graphs the teacher has locked. Without the backend, the samples still work.
   useEffect(() => {
     let live = true
@@ -696,12 +719,21 @@ export default function App({ lang, setLang, studentChange }) {
       },
       () => {},
     )
-    api.lessons().then(
-      (lessons) => live && setGraphs([...lessons, ...SAMPLES]),
-      () => live && setSamplesOnly(true),
-    )
+    let version = 0
+    const refresh = () => {
+      const current = ++version
+      api.lessons().then(
+        (lessons) => live && current === version && updateLessons.current?.(lessons, false),
+        () => live && current === version && updateLessons.current?.([], true),
+      )
+    }
+    refresh()
+    const timer = window.setInterval(refresh, 15000)
+    window.addEventListener('focus', refresh)
     return () => {
       live = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', refresh)
     }
   }, [])
 
@@ -789,6 +821,7 @@ export default function App({ lang, setLang, studentChange }) {
             !samplesOnly && (
               <details className="pilot-setup">
                 <summary>{t.pilotTitle}</summary>
+                <p className="hint-text">{TEACHER[lang].pilotAuthHelp} <a href="#/teacher" target="_blank" rel="noopener">{TEACHER[lang].signInTitle}</a></p>
                 <form onSubmit={startPilot}>
                   <label className="field">
                     <span>{t.learnerCode}</span>
