@@ -3,6 +3,13 @@
 
 export const TEACHER = {
   en: {
+    judgeStatus: "Judge demo · mock extraction · offline tutor · temporary data · rehearsal only",
+    mockStatus: "Mock extraction",
+    geminiExtractionStatus: "Gemini extraction configured",
+    offlineTutorStatus: "Offline tutor",
+    geminiTutorStatus: "Gemini tutor configured",
+    runtimeUnavailable: "Backend unavailable — built-in lessons still work; tutoring and recording require the backend.",
+    judgeParticipantBlocked: "Participant studies are disabled in judge demo mode.",
     participantSaved: (time) => `Saved. Time: ${time}. Open Pilot session to start the next assigned task.`,
     skipToContent: "Skip to main content",
     evidenceSource: "Evidence source",
@@ -228,6 +235,13 @@ export const TEACHER = {
   },
 
   hi: {
+    judgeStatus: "निर्णायक डेमो · नमूना निष्कर्षण · ऑफ़लाइन ट्यूटर · अस्थायी डेटा · केवल अभ्यास",
+    mockStatus: "नमूना निष्कर्षण",
+    geminiExtractionStatus: "Gemini निष्कर्षण कॉन्फ़िगर है",
+    offlineTutorStatus: "ऑफ़लाइन ट्यूटर",
+    geminiTutorStatus: "Gemini ट्यूटर कॉन्फ़िगर है",
+    runtimeUnavailable: "बैकएंड उपलब्ध नहीं है — अंतर्निहित पाठ काम करते हैं; ट्यूटर और रिकॉर्डिंग के लिए बैकएंड चाहिए।",
+    judgeParticipantBlocked: "निर्णायक डेमो में प्रतिभागी अध्ययन बंद हैं।",
     participantSaved: (time) => `सहेजा गया। समय: ${time}। अगला निर्धारित कार्य शुरू करने के लिए पायलट सत्र खोलें।`,
     skipToContent: "मुख्य सामग्री पर जाएँ",
     evidenceSource: "साक्ष्य का स्रोत",
@@ -457,6 +471,13 @@ export const TEACHER = {
 
   // Written by Claude; a Kannada reader should check it before teachers use it.
   kn: {
+    judgeStatus: "ತೀರ್ಪುಗಾರರ ಡೆಮೊ · ಮಾದರಿ ಹೊರತೆಗೆಯುವಿಕೆ · ಆಫ್‌ಲೈನ್ ಬೋಧಕ · ತಾತ್ಕಾಲಿಕ ಡೇಟಾ · ಅಭ್ಯಾಸ ಮಾತ್ರ",
+    mockStatus: "ಮಾದರಿ ಹೊರತೆಗೆಯುವಿಕೆ",
+    geminiExtractionStatus: "Gemini ಹೊರತೆಗೆಯುವಿಕೆ ಸಂರಚಿಸಲಾಗಿದೆ",
+    offlineTutorStatus: "ಆಫ್‌ಲೈನ್ ಬೋಧಕ",
+    geminiTutorStatus: "Gemini ಬೋಧಕ ಸಂರಚಿಸಲಾಗಿದೆ",
+    runtimeUnavailable: "ಬ್ಯಾಕೆಂಡ್ ಲಭ್ಯವಿಲ್ಲ — ಅಂತರ್ನಿರ್ಮಿತ ಪಾಠಗಳು ಕೆಲಸ ಮಾಡುತ್ತವೆ; ಬೋಧನೆ ಮತ್ತು ದಾಖಲೆಗೆ ಬ್ಯಾಕೆಂಡ್ ಅಗತ್ಯ.",
+    judgeParticipantBlocked: "ತೀರ್ಪುಗಾರರ ಡೆಮೊದಲ್ಲಿ ಭಾಗವಹಿಸುವವರ ಅಧ್ಯಯನ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ.",
     participantSaved: (time) => `ಉಳಿಸಲಾಗಿದೆ. ಸಮಯ: ${time}। ಮುಂದಿನ ನಿಗದಿತ ಕಾರ್ಯ ಆರಂಭಿಸಲು ಪೈಲಟ್ ಅವಧಿ ತೆರೆಯಿರಿ.`,
     skipToContent: "ಮುಖ್ಯ ವಿಷಯಕ್ಕೆ ಹೋಗಿ",
     evidenceSource: "ಸಾಕ್ಷ್ಯದ ಮೂಲ",
@@ -703,6 +724,7 @@ const N = '(-?[\\d.e+-]+)'
 // backend's source and fails when a message there is missing here.
 const MESSAGES = [
   [/^Participant event batches require a retry identifier\.$/, () => 'प्रतिभागी घटना समूहों के लिए पुनः प्रयास पहचान आवश्यक है।', () => 'ಭಾಗವಹಿಸುವವರ ಘಟನೆಗಳ ಗುಂಪಿಗೆ ಮರುಪ್ರಯತ್ನ ಗುರುತು ಅಗತ್ಯ.'],
+  [/^Participant studies are disabled in judge demo mode\.$/, () => TEACHER.hi.judgeParticipantBlocked, () => TEACHER.kn.judgeParticipantBlocked],
   [/^Participant sessions require offline tutoring\.$/, () => "प्रतिभागी सत्रों के लिए ऑफ़लाइन ट्यूटर आवश्यक है।", () => "ಭಾಗವಹಿಸುವವರ ಅವಧಿಗೆ ಆಫ್‌ಲೈನ್ ಬೋಧನೆ ಅಗತ್ಯ."],
   [/^Confirm participant consent before starting\.$/, () => "शुरू करने से पहले प्रतिभागी की सहमति की पुष्टि करें।", () => "ಆರಂಭಿಸುವ ಮೊದಲು ಭಾಗವಹಿಸುವವರ ಒಪ್ಪಿಗೆ ದೃಢಪಡಿಸಿ."],
   [/^This participant already has an active task or completed the study\.$/, () => "इस प्रतिभागी का एक कार्य चल रहा है या अध्ययन पूरा हो चुका है।", () => "ಈ ಭಾಗವಹಿಸುವವರ ಕಾರ್ಯ ನಡೆಯುತ್ತಿದೆ ಅಥವಾ ಅಧ್ಯಯನ ಮುಗಿದಿದೆ."],

@@ -9,19 +9,21 @@ A teacher uploads a textbook graph. The student hears the axis labels and units,
 Higher values make higher notes. The student can slow down, replay a section, or use the arrow keys to hear exact values.
 An AI Voice Assistant asks guiding questions and only explains the answer at the final hint.
 
-## Status
+## Round 2 readiness
 
-| Phase | What | Status |
-|---|---|---|
-| 0 | Project setup | Done |
-| 1 | Sound player for a verified graph table (works offline, no API key) | Done |
-| 2 | Backend: upload a graph photo, extract the table with a vision-language model, validate it | Done |
-| 3 | Teacher review screen: fix values, then lock the table for the class | Done |
-| 4 | AI tutor with a hint ladder, and voice answers | Done |
-| 5 | Pilot logging: accuracy, time and hints used; table mode; coaching off | Done |
+**Runnable prototype, not a proven classroom intervention.** The implemented experience includes:
 
-Phases 0 to 5 exist in code. Nothing is deployed in a school yet: the pilot is the next step.
-See [backend/README.md](backend/README.md) to run the backend.
+| Capability | Implementation |
+|---|---|
+| Graph interpretation | Image preprocessing, mock / Gemini extraction, validation and supported-graph rejection |
+| Teacher workflow | Private sign-in, review, revision checking, explicit publication and withdrawal |
+| Accessible learning | Guided practice, ten reference-checked Motion lessons, sonification, keyboard and table modes, English/Hindi/Kannada |
+| Grounded tutoring | Evidence-based answers, misconception-specific hints, optional Gemini classification |
+| Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
+| Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
+
+No real participant results or live extraction accuracy are claimed. See the
+[judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
 
@@ -33,7 +35,7 @@ See [backend/README.md](backend/README.md) to run the backend.
 4. **Student page** (`#/`): lists the locked teacher graphs and ten built-in Class 9 Motion practice lessons whose graph and table players work without a backend.
 5. **AI Voice Assistant**: the student speaks or types; the assistant replies aloud with one guiding question or hint.
 
-Students only ever get teacher-locked graphs through the backend's `/lessons` endpoint, plus the built-in reference-checked library: never the photo, the warnings or an unchecked table. There is no teacher login yet: run it on the school's own computer or network.
+Students only ever get teacher-locked graphs through the backend's `/lessons` endpoint, plus the built-in reference-checked library: never the photo, the warnings or an unchecked table. Teacher review, images, publication and pilot results require a private teacher session. The launcher binds both servers to localhost; this is not a public multi-school deployment.
 The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
 Choose the language once in the top bar; it applies to both pages.
 
@@ -74,20 +76,21 @@ dependency installation; the demo itself needs no Gemini requests.
 macOS / Linux:
 
 ```bash
-python3.13 run.py
+python3.13 run.py --judge
 ```
 
 Windows (PowerShell):
 
 ```powershell
-py -3.13 run.py
+py -3.13 run.py --judge
 ```
 
-The launcher creates the virtual environment and installs pinned backend dependencies
-and the frontend lockfile when needed. It starts both servers, checks the backend and
-frontend API proxy, and prints the URLs once ready. It also prints a temporary private teacher
-password unless you set `DRISHTI_TEACHER_PASSWORD` (12–256 characters) in your private
-`backend/.env` or environment. Students need no password. Press Ctrl+C to stop both.
+The launcher creates the virtual environment and installs pinned dependencies
+when needed. Judge mode builds and serves the actual production frontend, creates a fresh
+temporary database, checks both servers, and prints a private, randomly generated teacher
+password and the URLs. The password is independent of any local configuration. Students
+need no password. Participant enrollment is blocked. Press Ctrl+C to stop both servers
+and discard the rehearsal database. Nothing from previous demo or live runs is imported.
 
 | Open | URL |
 |---|---|
@@ -97,10 +100,12 @@ password unless you set `DRISHTI_TEACHER_PASSWORD` (12–256 characters) in your
 
 ### Judge walkthrough
 
+See [the timed presenter script and submission checklist](docs/judge-demo.md).
+
 1. Open the student page and start **Guided practice**, or skip directly to the lessons.
    Practice does not create a learner attempt. Select **Bus A** from the ten-lesson Class 9 Motion library. Play the graph, step through the
    readings, and ask the assistant a question. Try all three languages and table mode.
-2. Open the teacher page and sign in using the private launcher/configured password. Two previously locked examples (cyclist distance-time
+2. Open the teacher page and sign in using the private launcher password. Two previously locked examples (cyclist distance-time
    and enrollment rate) are ready on the first launch.
 3. Upload `backend/samples/bus-a.png`, enter a question, review the values and lock
    it. Return to the student page to see the new lesson.
@@ -132,10 +137,12 @@ guarantee that the provider's model, quota or network is available.
 
 ### Setup, troubleshooting and tests
 
+- `python3.13 run.py --verify --skip-install`: build the frontend, run an isolated end-to-end HTTP smoke check and exit.
+- `python3.13 run.py`: persistent local demo/development and consented pilot workflow (offline tutor).
 - `python3.13 run.py --setup-only`: install/check dependencies without starting.
 - `python3.13 run.py --skip-install`: validate existing dependencies and start without package downloads.
 - If ports 8000/5173 are busy, stop your earlier servers or run
-  `python3.13 run.py --backend-port 8001 --frontend-port 5174`.
+  `python3.13 run.py --judge --backend-port 8001 --frontend-port 5174`.
 - If your default Python is too old, use the explicit Python 3.13 command above.
   If an existing virtual environment uses an unsupported Python, recreate it with 3.13.
 - Demo and live data are independent and persisted under `backend/.runtime/demo`

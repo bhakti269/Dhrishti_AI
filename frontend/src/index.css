@@ -75,3 +75,20 @@ body {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* Operational mode is visible to both students and teachers, not just in logs. */
+.runtime-status {
+  padding: .55rem 1rem;
+  text-align: center;
+  background: #e8f2ef;
+  color: #163d34;
+  border-bottom: 1px solid #b5d6cb;
+  font-size: .875rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.runtime-status.unavailable {
+  background: #fff3d9;
+  color: #614408;
+  border-color: #e4c27a;
+}

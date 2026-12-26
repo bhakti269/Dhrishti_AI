@@ -71,3 +71,24 @@ def test_modes_with_and_without_a_key(tmp_path, monkeypatch):
         assert health["key_configured"] is True
         assert health["extractor"] == health["tutor"] == "gemini"
         assert "test-key-not-for-network-use" not in str(health)
+
+
+def test_judge_demo_rejects_participant_enrollment(tmp_path):
+    with TestClient(create_app(Settings(data_dir=tmp_path, seed_demo=True, judge_mode=True,
+                                        teacher_password=TEST_PASSWORD))) as client:
+        sign_in(client)
+        assert client.get("/health").json()["judge_mode"] is True
+        response = client.post("/attempts", json={
+            "learner": "L1", "lesson_id": "bus-a", "condition": "table",
+            "coaching": False, "source": "participant", "consent_confirmed": True,
+        })
+        assert response.status_code == 409
+        assert client.get("/attempts").json() == []
+        assert client.get("/attempts/summary").json()["evidence"]["target_status"] == "pending"
+
+
+def test_judge_mode_rejects_provider_configuration(tmp_path):
+    import pytest
+    for overrides in ({"extractor": "gemini"}, {"tutor": "gemini"}, {"gemini_api_key": "test"}):
+        with pytest.raises(ValueError, match="Judge mode requires"):
+            create_app(Settings(data_dir=tmp_path, judge_mode=True, **overrides))

@@ -3,7 +3,7 @@ import { api } from '../lib/api.js'
 import { TEACHER, teacherMessage } from '../lib/teacherWords.js'
 import TeacherPage from './TeacherPage.jsx'
 
-export default function TeacherGate({ id, lang }) {
+export default function TeacherGate({ id, lang, judgeMode }) {
   const t = TEACHER[lang]
   const [session, setSession] = useState(null)
   const [password, setPassword] = useState('')
@@ -88,7 +88,7 @@ export default function TeacherGate({ id, lang }) {
       {session?.authenticated ? (
         <>
           <div className="teacher-session"><span role="status">{t.signedIn}</span><button type="button" disabled={busy} onClick={signOut}>{t.signOut}</button></div>
-          <TeacherPage key={id ?? 'list'} id={id} lang={lang} />
+          <TeacherPage key={id ?? 'list'} id={id} lang={lang} judgeMode={judgeMode} />
         </>
       ) : (
         <main id="main-content" tabIndex={-1} className="app teacher">

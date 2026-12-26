@@ -106,6 +106,8 @@ def to_lesson(record: GraphRecord) -> PublishedLesson:
 
 
 def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tutor | None = None) -> FastAPI:
+    if settings.judge_mode and (settings.extractor != "mock" or settings.tutor != "offline" or settings.gemini_api_key):
+        raise ValueError("Judge mode requires mock extraction, offline tutoring and no Gemini key.")
     voice = KannadaVoice(settings.voice_dir)
 
     @asynccontextmanager
@@ -130,7 +132,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     @app.middleware("http")
     async def no_cache(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(("/teacher", "/graphs", "/attempts", "/lessons", "/tutor")):
+        if request.url.path.startswith(("/teacher", "/graphs", "/attempts", "/lessons", "/tutor", "/health")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -224,6 +226,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """Is the backend up, and which extractor does it use? (Never shows the key.)"""
         return {
             "status": "ok",
+            "judge_mode": settings.judge_mode,
             "extractor": settings.extractor,
             "model": settings.gemini_model if settings.extractor == "gemini" else None,
             "key_configured": bool(settings.gemini_api_key),
@@ -414,6 +417,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """Start timing one learner on one graph. The learner is a code like
         "L3", never a name. The spoken-table condition always has coaching off."""
         if request.source == "participant":
+            if settings.judge_mode:
+                raise HTTPException(409, detail="Participant studies are disabled in judge demo mode.")
             if settings.tutor != "offline":
                 raise HTTPException(409, detail="Participant sessions require offline tutoring.")
             if not request.consent_confirmed:

@@ -10,6 +10,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 from urllib.request import ProxyHandler, build_opener
 
@@ -99,6 +100,7 @@ def app_environment(live, live_tutor):
     env.update(
         DRISHTI_DATA_DIR=str(BACKEND / ".runtime" / ("live" if live else "demo")),
         DRISHTI_SEED_DEMO="1",
+        DRISHTI_JUDGE_MODE="0",
         DRISHTI_EXTRACTOR="gemini" if live else "mock",
         DRISHTI_TUTOR="gemini" if live_tutor else "offline",
     )
@@ -154,6 +156,9 @@ def stop(processes):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--judge", action="store_true", help="Fresh, disposable rehearsal using the built frontend and no API key.")
+    modes.add_argument("--verify", action="store_true", help="Run the isolated judge smoke check and exit.")
     parser.add_argument("--live", action="store_true", help="Use Gemini extraction with backend/.env credentials.")
     parser.add_argument("--live-tutor", action="store_true", help="Also enable Gemini tutoring (requires --live).")
     parser.add_argument("--setup-only", action="store_true", help="Install/check dependencies without starting servers.")
@@ -161,6 +166,9 @@ def main():
     parser.add_argument("--backend-port", type=int, default=8000)
     parser.add_argument("--frontend-port", type=int, default=5173)
     args = parser.parse_args()
+    judge = args.judge or args.verify
+    if judge and (args.live or args.live_tutor or args.setup_only):
+        parser.error("--judge/--verify cannot be combined with --live, --live-tutor or --setup-only")
     if args.live_tutor and not args.live:
         parser.error("--live-tutor requires --live")
     if not all(1024 <= port <= 65535 for port in (args.backend_port, args.frontend_port)) or args.backend_port == args.frontend_port:
@@ -169,6 +177,7 @@ def main():
     frontend_url = f"http://127.0.0.1:{args.frontend_port}"
 
     processes = []
+    temporary = None
     try:
         node = setup(args.skip_install)
         if args.setup_only:
@@ -176,7 +185,14 @@ def main():
         env = app_environment(args.live, args.live_tutor)
         # Respect a configured password; otherwise generate a local, per-run code.
         env["DRISHTI_TEMP_TEACHER_PASSWORD"] = secrets.token_urlsafe(18)
-        configured = run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_TEACHER_PASSWORD')))"],
+        if judge:
+            runtime = BACKEND / ".runtime"
+            runtime.mkdir(exist_ok=True)
+            temporary = tempfile.TemporaryDirectory(prefix="judge-", dir=runtime)
+            env.update(DRISHTI_JUDGE_MODE="1", DRISHTI_DATA_DIR=temporary.name,
+                       DRISHTI_TEACHER_PASSWORD=env["DRISHTI_TEMP_TEACHER_PASSWORD"],
+                       DRISHTI_TEACHER_COOKIE_SECURE="0", DRISHTI_KEEP_DAYS="90")
+        configured = judge or run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_TEACHER_PASSWORD')))"],
                          BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
         env["DRISHTI_ALLOWED_ORIGINS"] = f"http://localhost:{args.frontend_port},{frontend_url}"
         frontend_env = {k: v for k, v in env.items() if k not in {"DRISHTI_TEACHER_PASSWORD", "DRISHTI_TEMP_TEACHER_PASSWORD", "GEMINI_API_KEY"}}
@@ -187,17 +203,21 @@ def main():
                 raise RuntimeError("Live mode requires GEMINI_API_KEY in backend/.env or the environment.")
         for port in (args.backend_port, args.frontend_port):
             check_port(port)
+        vite = str(FRONTEND / "node_modules/vite/bin/vite.js")
+        if judge:
+            print("Building the judge frontend...", flush=True)
+            run([node, vite, "build"], FRONTEND, env=frontend_env)
         backend = subprocess.Popen(
             [str(PYTHON), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(args.backend_port)],
             cwd=BACKEND, env=env,
         )
         processes.append(backend)
         health = json.loads(wait_until_ready(backend, backend_url + "/health"))
-        if health["extractor"] != env["DRISHTI_EXTRACTOR"] or health["tutor"] != env["DRISHTI_TUTOR"]:
+        if health["extractor"] != env["DRISHTI_EXTRACTOR"] or health["tutor"] != env["DRISHTI_TUTOR"] or health["judge_mode"] != judge:
             raise RuntimeError("Backend started in the wrong mode.")
         # Start Vite directly to avoid leaving an npm child process running on exit.
         frontend = subprocess.Popen(
-            [node, str(FRONTEND / "node_modules/vite/bin/vite.js"), "--strictPort", "--port", str(args.frontend_port)],
+            [node, vite, *(["preview"] if judge else []), "--host", "127.0.0.1", "--strictPort", "--port", str(args.frontend_port)],
             cwd=FRONTEND, env=frontend_env | {"GEMINI_API_KEY": "", "DRISHTI_BACKEND_PORT": str(args.backend_port)},
         )
         processes.append(frontend)
@@ -205,10 +225,16 @@ def main():
         proxy_health = json.loads(wait_until_ready(frontend, frontend_url + "/api/health"))
         if proxy_health != health:
             raise RuntimeError("Frontend API proxy did not reach the expected backend.")
+        if args.verify:
+            from scripts.demo_smoke import verify
+            verify(frontend_url, env["DRISHTI_TEACHER_PASSWORD"])
+            return 0
         print("\nDrishti AI is ready!", flush=True)
         print(f"Mode: {'Gemini extraction' if args.live else 'Demo (mock extraction, no Gemini key)'}; tutor: {health['tutor']}")
         print(f"Student: {frontend_url}/#/\nTeacher: {frontend_url}/#/teacher\nAPI:     {backend_url}/docs")
-        if not configured:
+        if judge:
+            print("Judge rehearsal only: temporary data is discarded on exit. Participant sessions are disabled.")
+        if judge or not configured:
             print(f"Temporary teacher password (private, valid for this run): {env['DRISHTI_TEMP_TEACHER_PASSWORD']}")
         else:
             print("Teacher password: use your configured DRISHTI_TEACHER_PASSWORD (at least 12 characters).")
@@ -218,11 +244,13 @@ def main():
         raise RuntimeError("One of the servers stopped.")
     except KeyboardInterrupt:
         return 0
-    except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
-        print(f"Startup failed: {exc}", file=sys.stderr)
+    except (RuntimeError, OSError, subprocess.CalledProcessError, AssertionError) as exc:
+        print(f"Launch or verification failed: {exc}", file=sys.stderr)
         return 1
     finally:
         stop(processes)
+        if temporary is not None:
+            temporary.cleanup()
 
 
 if __name__ == "__main__":
