@@ -66,7 +66,9 @@ export function describeEvent(e, lang = 'en') {
   if (e.kind === 'tutor') {
     try {
       const d = JSON.parse(e.detail)
-      return t.assistantSaid(d.level, d.verdict && (t.aiVerdict[d.verdict] ?? d.verdict), d.reply)
+      const reply = t.assistantSaid(d.level, d.verdict && (t.aiVerdict[d.verdict] ?? d.verdict), d.reply)
+      const focus = t.misconception[d.misconception]
+      return focus ? `${reply} · ${t.misconceptionLabel}: ${focus}` : reply
     } catch {
       return t.assistantReply
     }

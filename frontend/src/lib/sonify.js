@@ -81,7 +81,7 @@ export function contrastAvailable(points) {
   const ys = points.map((p) => p.y)
   const neverDown = ys.every((y, i) => i === 0 || y >= ys[i - 1])
   const rates = detectSegments(points).map((s) => s.rate)
-  const steady = rates.every((r) => Math.abs(r - rates[0]) < 1e-6)
+  const steady = rates.every((r) => Math.abs(r - rates[0]) <= 1e-5 * Math.max(Math.abs(r), Math.abs(rates[0])))
   return neverDown && ys[ys.length - 1] > ys[0] && !steady
 }
 

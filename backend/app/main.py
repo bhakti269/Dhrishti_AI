@@ -38,7 +38,7 @@ from .pilot import (
     to_csv,
 )
 from .samples import SAMPLE_LESSONS
-from .tutor import Tutor, TutorReply, TutorRequest, make_tutor
+from .tutor import TOP_LEVEL, Tutor, TutorReply, TutorRequest, make_tutor
 from .images import MAX_BYTES, ImageError, prepare_image
 from .schemas import (
     GraphRecord,
@@ -319,8 +319,8 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """One tutor turn: judge the student's answer (or give a hint when the
         answer is empty) and reply with one guiding question or graded hint.
         A direct question (one reading, how a key works) gets a direct reply.
-        Works only for locked graphs and the built-in samples. Nothing about
-        the student is stored."""
+        Works only for locked graphs and the built-in samples. Student text
+        is logged only for a recorded pilot attempt."""
         lesson = find_lesson(request.lesson_id)
         attempt = None
         if request.attempt_id:  # a pilot session: check the rules, then log the turn
@@ -329,10 +329,14 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
                 raise HTTPException(status_code=409, detail="This attempt is for another graph.")
             if not attempt.coaching:
                 raise HTTPException(status_code=409, detail="Coaching is off for this attempt.")
+            # A client cannot skip directly to the worked explanation during a
+            # recorded attempt. The last hint level is stored by the server.
+            request = request.model_copy(update={"level": min(attempt.hints, TOP_LEVEL)})
         reply = coach.turn(lesson, request)
         if attempt:
             pilot.add_tutor_turn(
-                attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply, reply.kind
+                attempt, request.answer.strip(), reply.verdict, reply.level, reply.source, reply.reply, reply.kind,
+                misconception=reply.misconception, evidence_status=reply.evidence_status,
             )
         return reply
 
@@ -385,7 +389,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     @app.put("/attempts/{attempt_id}/mark")
     def mark_attempt(mark: Mark, attempt_id: str = ATTEMPT_ID) -> Attempt:
-        """Teacher: mark the final answer. This, not the AI's verdict, is the accuracy measure."""
+        """Teacher: mark the final answer. This, not the tutor's feedback, is the accuracy measure."""
         attempt = find_attempt(attempt_id)
         if not attempt.ended_at:
             raise HTTPException(status_code=409, detail="The learner has not finished this attempt yet.")

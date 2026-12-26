@@ -120,6 +120,13 @@ def _asked_x(lesson: Lesson, question: str) -> float | None:
     # "the time at 2 km" gives a y value. Looking that up could give away the answer.
     if re.search(rf"\d\s*(?:{_unit_pattern(lesson.y_axis.unit)})(?:$|[\s?.,।!])", text):
         return None
+    # A different explicit time unit is not interchangeable with the graph's.
+    # Ask for a reading in the displayed units instead of silently converting.
+    for unit in ("minutes", "seconds", "hours"):
+        if unit != lesson.x_axis.unit and re.search(
+            rf"(?:\d\s*(?:{_unit_pattern(unit)})(?:$|[\s?.,।!])|(?:^|\s)(?:{_unit_pattern(unit)})\s+\d)", text
+        ):
+            return None
     return found[0]
 
 

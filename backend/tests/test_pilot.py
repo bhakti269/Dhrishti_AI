@@ -220,3 +220,27 @@ def test_mark_can_be_cleared(tmp_path):
     store.finish(attempt, "x")
     store.mark(attempt.id, Mark(right_answer=True, two_readings=True))
     assert store.mark(attempt.id, Mark()).met_target is None
+
+
+def test_pilot_tutor_cannot_skip_hint_levels_and_logs_feedback(client):
+    a = start(client)
+    body = {"lesson_id": "bus-a", "attempt_id": a["id"], "level": 4}
+    r = client.post("/tutor/turn", json=body | {"answer": "A steady note means steady speed."}).json()
+    assert r["level"] == 1 and r["misconception"] == "pitch_is_speed"
+    assert r["verdict"] == "not_yet" and r["evidence_status"] == "conflicting"
+    r = client.post("/tutor/turn", json=body | {"answer": ""}).json()
+    assert r["level"] == 2
+    events = client.get(f"/attempts/{a['id']}/events").json()
+    import json
+    detail = json.loads(next(e["detail"] for e in events if e["kind"] == "tutor"))
+    assert detail["misconception"] == "pitch_is_speed" and detail["evidence_status"] == "conflicting"
+
+
+def test_latest_ambiguous_answer_clears_previous_tutor_verdict(client):
+    a = start(client)
+    body = {"lesson_id": "bus-a", "attempt_id": a["id"], "level": 0}
+    r = client.post("/tutor/turn", json=body | {"answer": "It stopped from 4 to 7 minutes at 2 km."}).json()
+    assert r["verdict"] == "correct"
+    client.post("/tutor/turn", json=body | {"answer": "not sure"})
+    saved = next(row for row in client.get("/attempts").json() if row["id"] == a["id"])
+    assert saved["ai_verdict"] is None

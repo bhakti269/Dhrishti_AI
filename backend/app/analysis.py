@@ -1,14 +1,15 @@
 """Facts about a locked graph, worked out by plain code (no AI).
 
 The tutor gets these facts in its prompt instead of doing the maths itself,
-and the backend uses them to check every number the tutor says.
+and deterministic tutoring uses the same verified data.
 The same rules live in frontend/src/lib/sonify.js (detectSegments,
 contrastVersion) so the sound and the tutor never disagree.
 """
 
 import re
+import math
 from dataclasses import dataclass
-from itertools import combinations
+from decimal import Decimal
 
 from .schemas import Lesson, Point
 
@@ -29,7 +30,7 @@ class Segment:
 
     @property
     def kind(self) -> str:
-        if abs(self.rate) < 1e-9:
+        if self.to_y == self.from_y:
             return "flat"
         return "rising" if self.rate > 0 else "falling"
 
@@ -40,7 +41,7 @@ def segments(points: list[Point]) -> list[Segment]:
 
 def is_constant_rate(points: list[Point]) -> bool:
     rates = [s.rate for s in segments(points)]
-    return all(abs(r - rates[0]) < 1e-6 for r in rates)
+    return bool(rates) and all(math.isclose(r, rates[0], rel_tol=1e-5, abs_tol=0) for r in rates)
 
 
 def contrast_available(points: list[Point]) -> bool:
@@ -59,7 +60,20 @@ def contrast_version(points: list[Point]) -> list[Point]:
 
 
 def fmt(n: float) -> str:
-    return f"{round(n, 2):g}"
+    # Do not round stored coordinates: a fractional reading is still a reading.
+    if n == 0:
+        return "0"
+    out = format(Decimal(str(n)), "f")
+    return out.rstrip("0").rstrip(".") if "." in out else out
+
+
+def fmt_rate(n: float) -> str:
+    """Compact approximate rate, without rounding a small nonzero rate to zero."""
+    return fmt(float(f"{n:.6g}"))
+
+
+def change(a: float, b: float) -> str:
+    return fmt(float(abs(Decimal(str(b)) - Decimal(str(a)))))
 
 
 def rate_unit(lesson: Lesson) -> str:
@@ -76,17 +90,17 @@ def facts(lesson: Lesson) -> str:
         if s.kind == "flat":
             lines.append(f"- {span}: {ya.label.en.lower()} stays at {fmt(s.from_y)} {ya.unit} (flat: steady note).")
         else:
-            change = "rises" if s.kind == "rising" else "falls"
+            direction = "rises" if s.kind == "rising" else "falls"
             lines.append(
-                f"- {span}: {ya.label.en.lower()} {change} from {fmt(s.from_y)} to {fmt(s.to_y)} {ya.unit} "
-                f"(change {fmt(abs(s.to_y - s.from_y))} {ya.unit} in {fmt(s.to_x - s.from_x)} {xa.unit}; "
-                f"rate {fmt(abs(s.rate))} {rate_unit(lesson)}; note goes {'up' if s.kind == 'rising' else 'down'})."
+                f"- {span}: {ya.label.en.lower()} {direction} from {fmt(s.from_y)} to {fmt(s.to_y)} {ya.unit} "
+                f"(change {change(s.from_y, s.to_y)} {ya.unit} in {change(s.from_x, s.to_x)} {xa.unit}; "
+                f"rate {fmt_rate(abs(s.rate))} {rate_unit(lesson)}; note goes {'up' if s.kind == 'rising' else 'down'})."
             )
     if contrast_available(lesson.points):
         steady = contrast_version(lesson.points)
         rate = (steady[-1].y - steady[0].y) / (steady[-1].x - steady[0].x)
         lines.append(
-            f"- A steady-speed version to compare is available: same start and end, rate {fmt(rate)} "
+            f"- A steady-speed version to compare is available: same start and end, rate {fmt_rate(rate)} "
             f"{rate_unit(lesson)} all the time, so its note rises evenly and never stays level."
         )
     else:
@@ -95,80 +109,45 @@ def facts(lesson: Lesson) -> str:
 
 
 def allowed_numbers(lesson: Lesson) -> set[float]:
-    """Every number the tutor may say: readings, axes, and what code worked out."""
+    """Numbers for diagnostic/test checks; not a semantic answer validator."""
     nums: set[float] = {1, 2}  # "one reading", "two readings"
     for a in (lesson.x_axis, lesson.y_axis):
         nums |= {a.min, a.max, a.tick_step}
     pts = lesson.points
     for p in pts:
         nums |= {p.x, p.y}
-    # Neighbouring readings and the whole graph only. Allowing every pair of
-    # readings would allow almost any small number (7 - 2 = 5, 9 - 4 = 5 ...).
+    # Neighbouring readings and the whole graph only (for regression tests).
     pairs = list(zip(pts, pts[1:])) + [(pts[0], pts[-1])]
     for a, b in pairs:
         dx, dy = b.x - a.x, b.y - a.y
         nums |= {abs(dx), abs(dy)}
-        nums |= {round(abs(dy / dx), d) for d in (0, 1, 2, 3)}
+        nums |= {round(abs(dy / dx), d) for d in (0, 1, 2, 3)} | {float(fmt_rate(abs(dy / dx)))}
     if contrast_available(pts):
         nums |= {p.y for p in contrast_version(pts)}
-    return {round(n, 6) for n in nums}
+    return nums
 
 
 def matched_readings(lesson: Lesson, text: str) -> str:
-    """Which readings the student's answer mentions, worked out by code, so the
-    tutor does not have to find numbers in the answer itself."""
-    said = numbers_in(text)
-    if not said:
-        return "The answer contains no numbers."
-    xa, ya = lesson.x_axis, lesson.y_axis
-    xs = sorted({p.x for p in lesson.points if p.x in said})
-    ys = sorted({p.y for p in lesson.points if p.y in said})
-    other = [n for n in said if n not in xs and n not in ys]
-    parts = [
-        f"times that are readings: {', '.join(fmt(x) for x in xs) or 'none'} {xa.unit}",
-        f"values that are readings: {', '.join(fmt(y) for y in ys) or 'none'} {ya.unit}",
+    """Diagnostic summary of explicitly paired readings, not a verdict."""
+    from .grounding import parse_evidence, same
+
+    e = parse_evidence(lesson, text)
+    pairs = [
+        f"({fmt(x)}, {fmt(y)}): " + (
+            "verified" if any(same(p.x, x) and same(p.y, y) for p in lesson.points) else "not a stored reading"
+        ) for x, y in e.readings
     ]
-    if other:
-        parts.append(f"other numbers (not readings): {', '.join(fmt(n) for n in other)}")
-    check = "The answer mentions " + "; ".join(parts) + "."
-    if is_constant_rate(lesson.points):
-        # One steady rate: any two correct readings are evidence for the whole graph.
-        pairs = [Segment(a.x, b.x, a.y, b.y) for a, b in combinations(lesson.points, 2)]
-        if _parts_with_evidence(pairs, said):
-            check += (
-                " The rate is the same everywhere in this graph, and the answer gives two correct readings: that is "
-                "complete evidence for the whole graph, so an answer that also says it changed or moved steadily is correct."
-            )
-        return check
-    for s in _parts_with_evidence(segments(lesson.points), said):
-        check += (
-            f" It gives two correct readings for the part from {fmt(s.from_x)} to {fmt(s.to_x)} {xa.unit}: "
-            "that is complete evidence for this part, if it is the part the question asks about."
-        )
-    return check
-
-
-def _parts_with_evidence(parts: list[Segment], said: list[float]) -> list[Segment]:
-    """Parts of the graph whose two times and right values are all in the answer."""
-    found = []
-    for s in parts:
-        rest = list(said)
-        needed = [s.from_x, s.to_x, s.from_y] + ([] if s.kind == "flat" else [s.to_y])
-        for n in needed:
-            if n not in rest:
-                break
-            rest.remove(n)  # "0 to 4 minutes, 2 km" does not also give the value 0
-        else:
-            found.append(s)
-    return found
+    if e.foreign_units:
+        pairs.append("uses units other than the graph units")
+    return "; ".join(pairs) if pairs else "No unambiguous coordinate pairs with units."
 
 
 INDIAN_DIGITS = str.maketrans("०१२३४५६७८९೦೧೨೩೪೫೬೭೮೯", "0123456789" * 2)
-NUMBER = re.compile(r"\d+(?:\.\d+)?")  # "4,7" is a list, not 4.7
+NUMBER = re.compile(r"(?<![\d.])[-+]?\d+(?:\.\d+)?")  # "4,7" is a list, not 4.7
 
 
 def numbers_in(text: str) -> list[float]:
-    found = NUMBER.findall(text.translate(INDIAN_DIGITS))
+    found = NUMBER.findall(text.translate(INDIAN_DIGITS).replace("−", "-"))
     return [float(n) for n in found]
 
 

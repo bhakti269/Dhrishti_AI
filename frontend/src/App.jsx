@@ -22,7 +22,6 @@ import './App.css'
 const SECONDS_PER_STEP = { normal: 1, slow: 2 }
 const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
-const HISTORY_SENT = 8 // the backend accepts at most 12 turns
 const MOTION_IDS = new Set(SAMPLES.map((g) => g.id))
 
 export default function App({ lang, setLang, studentChange }) {
@@ -479,7 +478,6 @@ export default function App({ lang, setLang, studentChange }) {
         lessonId: graph.id,
         lang,
         answer: said,
-        history: tutor.turns.slice(-HISTORY_SENT),
         level: tutor.level,
         attemptId: pilot?.id ?? null,
       })
@@ -496,7 +494,8 @@ export default function App({ lang, setLang, studentChange }) {
       // The reply comes in one language only. If there is no voice for it, say so.
       sayTutor((l) => {
         const text = l === lang ? reply.reply : UI[l].replyOnScreen
-        return reply.verdict === 'correct' ? `${UI[l].correct} ${text}` : text
+        const status = reply.verdict === 'correct' ? UI[l].correct : reply.verdict === 'partly' ? UI[l].partly : reply.verdict === 'not_yet' ? UI[l].notYet : ''
+        return status ? `${status} ${text}` : text
       })
     } catch {
       if (request !== tutorRequest.current) return
@@ -928,6 +927,8 @@ export default function App({ lang, setLang, studentChange }) {
                   <li key={i} className={`from-${turn.role}`}>
                     <strong>{turn.role === 'student' ? t.you : t.tutor}:</strong>{' '}
                     {turn.verdict === 'correct' && <span className="correct">{t.correct} </span>}
+                    {turn.verdict === 'partly' && <span className="tutor-feedback">{t.partly} </span>}
+                    {turn.verdict === 'not_yet' && <span className="tutor-feedback">{t.notYet} </span>}
                     {turn.text}
                   </li>
                 ))}
@@ -985,7 +986,7 @@ export default function App({ lang, setLang, studentChange }) {
               )}
               {coachingOn && tutor.level > 0 && (
                 <span className="hint-count">
-                  {t.hintLevel(tutor.level)}
+                  {t.hintLevel(tutor.level)} · {t.hintStages[tutor.level - 1]}
                   <span className="hint-dots" aria-hidden="true">
                     {[1, 2, 3, 4].map((n) => (
                       <span key={n} className={n <= tutor.level ? 'on' : undefined} />

@@ -105,7 +105,7 @@ export const TEACHER = {
     resultsTitle: 'Pilot results',
     attemptsTitle: (n) => `Attempts (${n})`,
     attemptsHelp:
-      "Mark each final answer yourself. The AI's verdict is only a suggestion. Learners appear by code, never by name. Attempts are deleted automatically after 90 days.",
+      "Mark each final answer yourself. The tutor's feedback is only a suggestion. Learners appear by code, never by name. Attempts are deleted automatically after 90 days.",
     download: 'Download all as a spreadsheet (CSV)',
     noAttempts: 'No attempts yet. Start a pilot session on the student page (open “Pilot session”).',
     measures: 'Measures',
@@ -134,8 +134,10 @@ export const TEACHER = {
     hints: 'Hints',
     answersSent: 'Answers sent',
     controlsUsed: 'Controls used',
-    aiSuggests: 'AI suggests',
+    aiSuggests: 'Tutor suggests',
     aiVerdict: { correct: 'correct', partly: 'partly right', not_yet: 'not yet' },
+    misconceptionLabel: 'Hint focus',
+    misconception: { pitch_is_speed: 'pitch versus speed', zero_distance: 'rest versus zero distance', value_is_rate: 'value versus rate', units: 'axis units', wrong_interval: 'interval', wrong_reading: 'coordinate pair', wrong_trend: 'trend', no_evidence: 'missing evidence', other: 'reasoning' },
     finalAnswer: 'Final answer:',
     empty: '(empty)',
     markRight: 'Named the right part of the graph?',
@@ -180,7 +182,7 @@ export const TEACHER = {
     },
     eventDetails: {},
     assistantSaid: (level, verdict, reply) =>
-      `Assistant (hints used ${level}${verdict ? `, AI: ${verdict}` : ''}): ${reply}`,
+      `Assistant (hints used ${level}${verdict ? `, tutor: ${verdict}` : ''}): ${reply}`,
     assistantReply: 'Assistant reply',
   },
 
@@ -285,7 +287,7 @@ export const TEACHER = {
     resultsTitle: 'पायलट के नतीजे',
     attemptsTitle: (n) => `प्रयास (${n})`,
     attemptsHelp:
-      'हर अंतिम उत्तर को खुद जाँचकर अंकित करें। AI का निर्णय केवल एक सुझाव है। शिक्षार्थी कोड से दिखते हैं, नाम से कभी नहीं। प्रयास 90 दिन बाद अपने आप हटा दिए जाते हैं।',
+      'हर अंतिम उत्तर को खुद जाँचकर अंकित करें। असिस्टेंट की प्रतिक्रिया केवल एक सुझाव है। शिक्षार्थी कोड से दिखते हैं, नाम से कभी नहीं। प्रयास 90 दिन बाद अपने आप हटा दिए जाते हैं।',
     download: 'सब कुछ स्प्रेडशीट (CSV) में डाउनलोड करें',
     noAttempts: 'अभी कोई प्रयास नहीं है। विद्यार्थी पेज पर पायलट सत्र शुरू करें (“पायलट सत्र” खोलें)।',
     measures: 'माप',
@@ -314,8 +316,10 @@ export const TEACHER = {
     hints: 'संकेत',
     answersSent: 'भेजे गए उत्तर',
     controlsUsed: 'दबाई गई कुंजियाँ',
-    aiSuggests: 'AI का सुझाव',
+    aiSuggests: 'असिस्टेंट का सुझाव',
     aiVerdict: { correct: 'सही', partly: 'कुछ हद तक सही', not_yet: 'अभी नहीं' },
+    misconceptionLabel: 'संकेत का विषय',
+    misconception: { pitch_is_speed: 'सुर और गति', zero_distance: 'रुकना और शून्य दूरी', value_is_rate: 'मान और दर', units: 'अक्ष की इकाइयाँ', wrong_interval: 'समयांतराल', wrong_reading: 'रीडिंग की जोड़ी', wrong_trend: 'बदलाव', no_evidence: 'साक्ष्य की कमी', other: 'तर्क' },
     finalAnswer: 'अंतिम उत्तर:',
     empty: '(खाली)',
     markRight: 'क्या ग्राफ़ का सही हिस्सा बताया?',
@@ -365,7 +369,7 @@ export const TEACHER = {
       voice: { on: 'चालू', off: 'बंद' },
     },
     assistantSaid: (level, verdict, reply) =>
-      `असिस्टेंट (इस्तेमाल किए संकेत ${level}${verdict ? `, AI: ${verdict}` : ''}): ${reply}`,
+      `असिस्टेंट (इस्तेमाल किए संकेत ${level}${verdict ? `, असिस्टेंट: ${verdict}` : ''}): ${reply}`,
     assistantReply: 'असिस्टेंट का जवाब',
   },
 
@@ -472,7 +476,7 @@ export const TEACHER = {
     resultsTitle: 'ಪೈಲಟ್ ಫಲಿತಾಂಶಗಳು',
     attemptsTitle: (n) => `ಪ್ರಯತ್ನಗಳು (${n})`,
     attemptsHelp:
-      'ಪ್ರತಿ ಅಂತಿಮ ಉತ್ತರವನ್ನು ನೀವೇ ಮೌಲ್ಯಮಾಪನ ಮಾಡಿ. AI ನಿರ್ಣಯ ಕೇವಲ ಒಂದು ಸಲಹೆ. ಕಲಿಯುವವರು ಕೋಡ್‌ನಿಂದ ಕಾಣುತ್ತಾರೆ, ಹೆಸರಿನಿಂದ ಎಂದಿಗೂ ಇಲ್ಲ. ಪ್ರಯತ್ನಗಳು 90 ದಿನಗಳ ನಂತರ ತಾನಾಗಿಯೇ ಅಳಿಸಿಹೋಗುತ್ತವೆ.',
+      'ಪ್ರತಿ ಅಂತಿಮ ಉತ್ತರವನ್ನು ನೀವೇ ಮೌಲ್ಯಮಾಪನ ಮಾಡಿ. ಸಹಾಯಕನ ಪ್ರತಿಕ್ರಿಯೆ ಕೇವಲ ಒಂದು ಸಲಹೆ. ಕಲಿಯುವವರು ಕೋಡ್‌ನಿಂದ ಕಾಣುತ್ತಾರೆ, ಹೆಸರಿನಿಂದ ಎಂದಿಗೂ ಇಲ್ಲ. ಪ್ರಯತ್ನಗಳು 90 ದಿನಗಳ ನಂತರ ತಾನಾಗಿಯೇ ಅಳಿಸಿಹೋಗುತ್ತವೆ.',
     download: 'ಎಲ್ಲವನ್ನೂ ಸ್ಪ್ರೆಡ್‌ಶೀಟ್ (CSV) ಆಗಿ ಡೌನ್‌ಲೋಡ್ ಮಾಡಿ',
     noAttempts: 'ಇನ್ನೂ ಯಾವುದೇ ಪ್ರಯತ್ನ ಇಲ್ಲ. ವಿದ್ಯಾರ್ಥಿ ಪುಟದಲ್ಲಿ ಪೈಲಟ್ ಅವಧಿ ಆರಂಭಿಸಿ (“ಪೈಲಟ್ ಅವಧಿ” ತೆರೆಯಿರಿ).',
     measures: 'ಅಳತೆಗಳು',
@@ -502,8 +506,10 @@ export const TEACHER = {
     hints: 'ಸುಳಿವುಗಳು',
     answersSent: 'ಕಳುಹಿಸಿದ ಉತ್ತರಗಳು',
     controlsUsed: 'ಬಳಸಿದ ಕೀಗಳು',
-    aiSuggests: 'AI ಸಲಹೆ',
+    aiSuggests: 'ಸಹಾಯಕನ ಸಲಹೆ',
     aiVerdict: { correct: 'ಸರಿ', partly: 'ಭಾಗಶಃ ಸರಿ', not_yet: 'ಇನ್ನೂ ಇಲ್ಲ' },
+    misconceptionLabel: 'ಸುಳಿವಿನ ವಿಷಯ',
+    misconception: { pitch_is_speed: 'ಸ್ವರ ಮತ್ತು ವೇಗ', zero_distance: 'ನಿಂತಿರುವುದು ಮತ್ತು ಸೊನ್ನೆ ದೂರ', value_is_rate: 'ಮೌಲ್ಯ ಮತ್ತು ದರ', units: 'ಅಕ್ಷಗಳ ಏಕಮಾನ', wrong_interval: 'ಅವಧಿ', wrong_reading: 'ರೀಡಿಂಗ್ ಜೋಡಿ', wrong_trend: 'ಬದಲಾವಣೆ', no_evidence: 'ಆಧಾರ ಇಲ್ಲ', other: 'ತರ್ಕ' },
     finalAnswer: 'ಅಂತಿಮ ಉತ್ತರ:',
     empty: '(ಖಾಲಿ)',
     markRight: 'ಗ್ರಾಫ್‌ನ ಸರಿಯಾದ ಭಾಗವನ್ನು ಹೇಳಿದರೇ?',
@@ -552,7 +558,7 @@ export const TEACHER = {
       voice: { on: 'ಆನ್', off: 'ಆಫ್' },
     },
     assistantSaid: (level, verdict, reply) =>
-      `ಸಹಾಯಕ (ಬಳಸಿದ ಸುಳಿವುಗಳು ${level}${verdict ? `, AI: ${verdict}` : ''}): ${reply}`,
+      `ಸಹಾಯಕ (ಬಳಸಿದ ಸುಳಿವುಗಳು ${level}${verdict ? `, ಸಹಾಯಕ: ${verdict}` : ''}): ${reply}`,
     assistantReply: 'ಸಹಾಯಕನ ಉತ್ತರ',
   },
 }

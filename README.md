@@ -7,7 +7,7 @@ We built it for the GHCI 27 Hackathon (Accessible Learning track).
 
 A teacher uploads a textbook graph. The student hears the axis labels and units, then plays the graph from left to right.
 Higher values make higher notes. The student can slow down, replay a section, or use the arrow keys to hear exact values.
-An AI Voice Assistant asks guiding questions, and never gives away the answer.
+An AI Voice Assistant asks guiding questions and only explains the answer at the final hint.
 
 ## Status
 
@@ -106,7 +106,7 @@ frontend API proxy, and prints the URLs once ready. Press Ctrl+C to stop both.
    open the teacher's Pilot results and export the CSV.
 
 Demo mode always uses the **mock extractor** (which returns the Bus A table regardless
-of the image) and the fixed offline tutor. It tests the product workflow, not live
+of the image) and the local grounded tutor. It tests the product workflow, not live
 AI extraction accuracy. Browser speech recognition may require internet and microphone
 permission; typing is always available.
 
@@ -236,27 +236,33 @@ chat and aloud, in English, Hindi or Kannada. It does two jobs:
   answer the teacher's question this way. If a question is about something else, it says so and repeats
   the teacher's question (this needs Gemini; without it the student gets a normal hint).
 
-The tutor never just tells the answer. Each hint goes one step further (the hint ladder):
+The tutor first helps the learner reason. Each hint goes one step further (the hint ladder):
 
 1. An open question about the sound ("Where does the note go up, and where does it stay level?")
 2. A narrower question about what the pitch means here ("a higher note means more distance")
 3. Point to one part: "Step from 4 to 7 minutes with the arrow keys. What happens?"
 4. Only then explain, using two readings
 
-- **Plain code keeps control.** The backend works out the facts (each part of the line, its rate, the
-  steady version) and decides the hint level. Gemini only reads the student's reasoning and words the hint.
-- **Every number is checked.** If Gemini's reply has a number that is not in the locked table, or gives
-  away a reading too early (levels 1 and 2), the backend throws it away and uses a fixed hint instead.
-  The same fixed hints are used when there is no key, or when Gemini is still busy after a second try and a
-  backup model. Then the assistant says it could not check the answer, so a right answer never sounds refused.
+- **Plain code keeps control.** Question-specific rubrics and unit-aware coordinate pairing verify
+  clear answers from the locked graph. A correct answer needs the relevant claim and two matching
+  readings. An uncertain answer receives a hint, not an assumed verdict.
+- **Gemini classifies, never writes the answer.** It can suggest which misconception to address
+  when a student's wording is ambiguous. The response and hint level are assembled by code in all
+  three languages. Correctness, numbers, pairings and explanations never depend on model prose.
+- **Offline and recovery:** direct questions, clear answers, and explicit hints work locally.
+  Timeouts, quota, malformed classifications or unavailable Gemini use the same local tutor.
+  Arbitrary teacher questions without a recognized rubric receive exploratory hints, not automatic grades.
+- **Misconceptions:** pitch versus speed, rest versus zero distance, value versus rate,
+  mismatched units/readings, wrong interval/trend, and missing evidence receive targeted hints.
+  See [grounded tutoring and regression evidence](docs/grounded-tutoring.md).
 - **Steady version to compare:** for a graph like bus A, the tutor can offer the same trip at one steady
   speed. Hearing both shows that a steady note means "not moving", not "steady speed".
 - **Voice answers** use the browser's speech recognition (Chrome or Edge). What it heard goes into the
   answer box for the student to check and correct before sending; typing always works too.
-- **Privacy:** only the answer text and the conversation go to Gemini, never a name. Free-tier requests
-  may be used by Google, so this is for demos; before real students use it, switch the key to a paid
-  tier, or set `DRISHTI_TUTOR=offline`. Browser voice typing may send audio to Google or Microsoft; the
-  screen says so.
+- **Privacy:** only when language interpretation is needed does Gemini receive the latest answer text
+  and verified graph context, not the conversation history, learner code or pilot ID. Free text may
+  contain personal information: never include it. Use offline mode with real learners until privacy
+  requirements are reviewed. Browser voice typing may separately send audio to a speech service.
 
 ## The pilot study
 
@@ -273,7 +279,7 @@ with two readings.
 2. The backend times the attempt and logs every control pressed, every answer and every tutor reply.
 3. **Teacher page → "Pilot results"**: the measures for both conditions, one card per attempt with
    the final answer, time, hints and what happened, and two marks to set: *right part of the graph?* and
-   *justified with two readings?* **Accuracy comes from these marks**; the AI's verdict is only a suggestion.
+   *justified with two readings?* **Accuracy comes from these marks**; the tutor's feedback is only a suggestion.
    Download everything as a CSV spreadsheet.
 4. Attempts are deleted automatically after 90 days (`DRISHTI_KEEP_DAYS`), and "Delete all pilot data"
    removes everything when the study ends.

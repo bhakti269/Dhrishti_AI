@@ -552,6 +552,11 @@ kbd {
   color: var(--danger);
 }
 
+.turns .tutor-feedback {
+  font-weight: 700;
+  color: var(--heading);
+}
+
 .turns .correct {
   color: var(--brand);
   font-weight: 700;

@@ -119,7 +119,7 @@ describe('the pilot log in Hindi and Kannada', () => {
     expect(describeEvent({ kind: 'step', detail: '2' }, 'hi')).toBe('इस रीडिंग पर गए: 3')
     expect(describeEvent({ kind: 'answer', detail: 'slow' }, 'hi')).toBe('उत्तर: slow')
     const detail = JSON.stringify({ verdict: 'correct', level: 1, reply: 'Well done.' })
-    expect(describeEvent({ kind: 'tutor', detail }, 'hi')).toBe('असिस्टेंट (इस्तेमाल किए संकेत 1, AI: सही): Well done.')
+    expect(describeEvent({ kind: 'tutor', detail }, 'hi')).toBe('असिस्टेंट (इस्तेमाल किए संकेत 1, असिस्टेंट: सही): Well done.')
     expect(formatSeconds(83.4, 'hi')).toBe('1 मिनट 23 सेकंड')
   })
 })
