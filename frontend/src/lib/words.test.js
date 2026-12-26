@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GRAPHS } from '../data/graphs.js'
 import { formatSeconds } from './pilot.js'
-import { KEY_GROUPS, LANGUAGES, UI, describeGraph, describePoint, describeTable, nextLanguage } from './words.js'
+import { KEY_GROUPS, LANGUAGES, TOUCH, UI, describeGraph, describePoint, describeTable, nextLanguage } from './words.js'
 
 const SCRIPT = { hi: /[\u0900-\u097f]/, kn: /[\u0c80-\u0cff]/ }
 const OTHER = { hi: SCRIPT.kn, kn: SCRIPT.hi }
@@ -24,6 +24,20 @@ describe('the student page in three languages', () => {
     for (const [name, text] of textsOf(UI[lang])) {
       if (!isKeyName(name)) expect(text, name).toMatch(SCRIPT[lang])
       expect(text, name).not.toMatch(OTHER[lang])
+    }
+  })
+
+  it('has messages for a phone that never name a key', () => {
+    for (const { code } of LANGUAGES) {
+      expect(Object.keys(TOUCH[code])).toEqual(Object.keys(TOUCH.en))
+      for (const [name, text] of textsOf(TOUCH[code])) {
+        expect(name in UI.en, name).toBe(true)
+        expect(text, name).not.toMatch(/Space|Enter|Press|\b[A-Z]\b/)
+        if (code !== 'en') expect(text, name).toMatch(SCRIPT[code])
+      }
+      // The buttons it names are called that on the page
+      expect(TOUCH[code].welcome).toContain(UI[code].info)
+      expect(TOUCH[code].welcome).toContain(UI[code].play)
     }
   })
 

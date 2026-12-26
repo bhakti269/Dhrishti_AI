@@ -73,6 +73,7 @@ to the tracked demo database. Never commit learner data.
 | `POST /graphs/{id}/read-again` | Ask the AI again after a failed reading (for example Gemini busy); keeps the question |
 | `POST /graphs/{id}/lock` | Lock a checked graph (needs `{"confirmed": true, "revision": current_revision}`, no problems and a question) |
 | `POST /graphs/{id}/unlock` | Take a locked graph away from students so it can be changed |
+| `DELETE /graphs/{id}?revision=…` | Delete a graph and its photo; a locked graph must be unlocked first, and pilot results are kept |
 | `POST /speech` | A text spoken in Kannada (WAV), when the optional voice is set up |
 | `GET /lessons` | **Students:** locked graphs only, in the sound player's format, missing Hindi or Kannada falling back to English |
 | `GET /lessons/library` | **Students:** the ten immutable, reference-checked Class 9 Motion practice lessons (also bundled in the frontend) |

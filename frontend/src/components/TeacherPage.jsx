@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import ResultsPage from './ResultsPage.jsx'
@@ -15,8 +16,16 @@ export default function TeacherPage({ id, lang, judgeMode }) {
     <div className="app teacher">
       <div className="page-head">
         <h1>{t.heading}</h1>
-        <p className="tagline">{t.tagline}</p>
+        {!id && <p className="tagline">{t.tagline}</p>}
       </div>
+      <nav className="tabs" aria-label={t.navLabel}>
+        <a href="#/teacher" aria-current={id === 'results' ? undefined : id ? 'true' : 'page'}>
+          {t.navGraphs}
+        </a>
+        <a href="#/teacher/results" aria-current={id === 'results' ? 'page' : undefined}>
+          {t.navResults}
+        </a>
+      </nav>
       <main id="main-content" tabIndex={-1}>
         {id === 'results' ? (
           <ResultsPage lang={lang} judgeMode={judgeMode} />
@@ -58,41 +67,54 @@ function GraphList({ lang }) {
     )
   }
 
+  const waiting = graphs?.filter((g) => g.status !== 'LOCKED' && g.status !== 'UNSUPPORTED').length
   return (
     <>
       <Upload health={health} lang={lang} />
-      <p>
-        <a href="#/teacher/results">{t.toResults}</a>
-      </p>
       <section aria-labelledby="graphs-title">
         <h2 id="graphs-title">{t.yourGraphs}</h2>
+        {waiting > 0 && <p>{t.waiting(waiting)}</p>}
         {graphs === null && <p>{t.loading}</p>}
         {graphs?.length === 0 && <p>{t.noGraphs}</p>}
         {graphs?.length > 0 && (
-          <table className="graph-list">
-            <thead>
-              <tr>
-                <th scope="col">{t.colGraph}</th>
-                <th scope="col">{t.colStatus}</th>
-                <th scope="col">{t.colUploaded}</th>
+          // On a phone each row is a card. The roles keep it a table for screen readers.
+          <table className="graph-list" role="table">
+            <thead role="rowgroup">
+              <tr role="row">
+                <th role="columnheader">{t.colGraph}</th>
+                <th role="columnheader">{t.colStatus}</th>
+                <th role="columnheader">{t.colUploaded}</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {graphs.map((g) => (
-                <tr key={g.id}>
-                  <td>
+                <tr key={g.id} role="row">
+                  <td role="cell">
                     <a href={`#/teacher/${g.id}`}>{graphTitle(g, lang)}</a>
                   </td>
-                  <td>
+                  <td role="cell">
                     <span className={`badge ${g.status}`}>{t.status[g.status] ?? g.status}</span>
                   </td>
-                  <td>{teacherDate(g.created_at, lang)}</td>
+                  <td role="cell">{teacherDate(g.created_at, lang)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </section>
+      <details className="help built-in">
+        <summary>{t.builtIn(LESSONS.length)}</summary>
+        <p className="shortcut-note">{t.builtInHelp}</p>
+        <ol>
+          {LESSONS.map((g) => (
+            <li key={g.id}>
+              <strong>{g.title[lang]}</strong>
+              <br />
+              {g.question[lang]}
+            </li>
+          ))}
+        </ol>
+      </details>
     </>
   )
 }

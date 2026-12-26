@@ -493,3 +493,36 @@ export const UI = {
     ],
   },
 }
+
+// A phone has no keys to press, so there these messages name the buttons instead.
+export const TOUCH = {
+  en: {
+    welcome: 'Tap Graph info to hear about the graph, then tap Play.',
+    replyOnScreen: 'The reply is on the screen, but this device cannot speak that language now. You can change the language at the top.',
+    youSaid: (text) => `You said: ${text}. Tap Send, or correct it first.`,
+    contrastDone: 'End of the steady version. Tap Play to hear the real graph again.',
+    tableOnMsg: 'Table mode. The Next and Previous buttons read each reading. The first button reads the whole table.',
+    tableOffMsg: 'Sound mode. Tap Play to hear the graph.',
+  },
+  hi: {
+    welcome: 'ग्राफ़ के बारे में सुनने के लिए “ग्राफ़ जानकारी” पर टैप करें, फिर “चलाएँ” पर।',
+    replyOnScreen: 'जवाब स्क्रीन पर है, पर यह डिवाइस अभी यह भाषा नहीं बोल सकता। भाषा ऊपर से बदल सकते हैं।',
+    youSaid: (text) => `आपने कहा: ${text}। “भेजें” पर टैप कीजिए, या पहले उसे ठीक कीजिए।`,
+    contrastDone: 'एक-सी दर वाला रूप समाप्त। असली ग्राफ़ फिर से सुनने के लिए “चलाएँ” पर टैप कीजिए।',
+    tableOnMsg: 'तालिका मोड। अगली और पिछली रीडिंग के बटन हर रीडिंग पढ़ते हैं। पहला बटन पूरी तालिका पढ़ता है।',
+    tableOffMsg: 'आवाज़ मोड। ग्राफ़ सुनने के लिए “चलाएँ” पर टैप कीजिए।',
+  },
+  kn: {
+    welcome: 'ಗ್ರಾಫ್ ಬಗ್ಗೆ ಕೇಳಲು “ಗ್ರಾಫ್ ಮಾಹಿತಿ” ಟ್ಯಾಪ್ ಮಾಡಿ, ನಂತರ “ಪ್ಲೇ ಮಾಡಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.',
+    replyOnScreen: 'ಉತ್ತರ ಪರದೆಯ ಮೇಲಿದೆ, ಆದರೆ ಈ ಸಾಧನ ಈಗ ಆ ಭಾಷೆಯನ್ನು ಮಾತನಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ಭಾಷೆಯನ್ನು ಮೇಲ್ಭಾಗದಲ್ಲಿ ಬದಲಿಸಬಹುದು.',
+    youSaid: (text) => `ನೀವು ಹೇಳಿದ್ದು: ${text}. “ಕಳುಹಿಸಿ” ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಮೊದಲು ಅದನ್ನು ಸರಿಪಡಿಸಿ.`,
+    contrastDone: 'ಒಂದೇ ದರದ ರೂಪ ಮುಗಿಯಿತು. ನಿಜವಾದ ಗ್ರಾಫ್ ಮತ್ತೆ ಕೇಳಲು “ಪ್ಲೇ ಮಾಡಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.',
+    tableOnMsg: 'ಕೋಷ್ಟಕ ಮೋಡ್. ಮುಂದಿನ ಮತ್ತು ಹಿಂದಿನ ರೀಡಿಂಗ್ ಬಟನ್‌ಗಳು ಪ್ರತಿ ರೀಡಿಂಗ್ ಓದುತ್ತವೆ. ಮೊದಲ ಬಟನ್ ಇಡೀ ಕೋಷ್ಟಕವನ್ನು ಓದುತ್ತದೆ.',
+    tableOffMsg: 'ಧ್ವನಿ ಮೋಡ್. ಗ್ರಾಫ್ ಕೇಳಲು “ಪ್ಲೇ ಮಾಡಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.',
+  },
+}
+
+// The same question App.css asks before it hides the key names on the buttons.
+if (globalThis.matchMedia?.('(hover: none) and (pointer: coarse)').matches) {
+  for (const { code } of LANGUAGES) Object.assign(UI[code], TOUCH[code])
+}

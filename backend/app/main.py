@@ -358,6 +358,18 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(409, detail="This graph changed or has an active pilot attempt. Finish or delete the attempt and reload.")
         return record.model_copy(update={"revision": record.revision + 1})
 
+    @app.delete("/graphs/{graph_id}", status_code=204, dependencies=teacher_only)
+    def delete_graph(revision: int, graph_id: str = GRAPH_ID) -> Response:
+        """Delete a graph and its photo, for example a wrong upload. Pilot
+        results stay: each attempt keeps its own copy of the graph's title."""
+        record, image_file = find(graph_id)
+        if record.status == "LOCKED":
+            raise HTTPException(status_code=409, detail="This graph is locked. Unlock it before deleting it.")
+        if not store.delete(graph_id, revision):
+            raise HTTPException(status_code=409, detail="This graph changed. Reload it before continuing.")
+        (settings.upload_dir / image_file).unlink(missing_ok=True)
+        return Response(status_code=204)
+
     # ----- Student -----
 
     @app.get("/lessons")
