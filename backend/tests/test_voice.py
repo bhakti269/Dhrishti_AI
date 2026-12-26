@@ -1,6 +1,7 @@
 """The optional Kannada voice for browsers that have none."""
 
 import io
+import threading
 import wave
 
 import pytest
@@ -53,3 +54,16 @@ def test_sounds_keep_pauses_decimals_and_vowel_pairs():
 def test_a_text_without_any_sound_is_an_error_not_a_crash():
     with pytest.raises(VoiceError):
         VOICE.speak(", .")
+
+
+@needs_voice
+def test_two_voices_can_start_at_the_same_time():
+    # Every test client is an app with its own voice; eSpeak used to crash here.
+    voices = [KannadaVoice(Settings().voice_dir) for _ in range(3)]
+    heard = []
+    threads = [threading.Thread(target=lambda v=v: heard.append(v.speak("ದೂರ"))) for v in voices]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert len(heard) == 3 and all(sound[:4] == b"RIFF" for sound in heard)

@@ -34,10 +34,28 @@ class VoiceError(Exception):
     pass
 
 
+# eSpeak is shared by the whole program: it is started once and does one text at
+# a time, also when there are several voices (each test client has its own).
+_espeak_turn = threading.Lock()
+
+
+@lru_cache(maxsize=1)
+def _start_espeak() -> ctypes.CDLL:
+    import espeakng_loader
+
+    espeak = ctypes.CDLL(espeakng_loader.get_library_path())
+    espeak.espeak_TextToPhonemes.restype = ctypes.c_char_p
+    espeak.espeak_TextToPhonemes.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.c_int, ctypes.c_int]
+    data = str(espeakng_loader.get_data_path()).encode()
+    if espeak.espeak_Initialize(NO_SOUND_OUTPUT, 0, data, 0) < 0 or espeak.espeak_SetVoiceByName(b"kn") != 0:
+        raise VoiceError("eSpeak NG could not start.")
+    return espeak
+
+
 class KannadaVoice:
     def __init__(self, folder: Path):
         self.folder = folder
-        self._lock = threading.Lock()  # eSpeak can only do one text at a time
+        self._lock = threading.Lock()
         self._tts = None
         self.speak = lru_cache(maxsize=300)(self._speak)  # readings are heard again and again
 
@@ -59,15 +77,7 @@ class KannadaVoice:
             log.warning("Kannada voice: %s", exc)
 
     def _load(self) -> None:
-        import espeakng_loader
         import sherpa_onnx
-
-        espeak = ctypes.CDLL(espeakng_loader.get_library_path())
-        espeak.espeak_TextToPhonemes.restype = ctypes.c_char_p
-        espeak.espeak_TextToPhonemes.argtypes = [ctypes.POINTER(ctypes.c_char_p), ctypes.c_int, ctypes.c_int]
-        data = str(espeakng_loader.get_data_path()).encode()
-        if espeak.espeak_Initialize(NO_SOUND_OUTPUT, 0, data, 0) < 0 or espeak.espeak_SetVoiceByName(b"kn") != 0:
-            raise VoiceError("eSpeak NG could not start.")
 
         vits = sherpa_onnx.OfflineTtsVitsModelConfig(
             model=str(self.folder / "voice.onnx"),
@@ -79,14 +89,15 @@ class KannadaVoice:
         self._tts = sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=model))
         self._new_config = sherpa_onnx.GenerationConfig
         self._letters = json.loads((self.folder / "letters.json").read_text(encoding="utf-8"))
-        self._espeak = espeak
 
     def _ipa(self, text: str) -> str:
         """The sounds of a text, e.g. "nˈimiʂˌɐ"."""
         rest = ctypes.c_char_p(text.encode())
         parts = []
-        while rest.value:
-            parts.append((self._espeak.espeak_TextToPhonemes(ctypes.byref(rest), UTF8, IPA) or b"").decode())
+        with _espeak_turn:
+            espeak = _start_espeak()
+            while rest.value:
+                parts.append((espeak.espeak_TextToPhonemes(ctypes.byref(rest), UTF8, IPA) or b"").decode())
         return OTHER_LANGUAGE.sub("", " ".join(parts))
 
     def sounds(self, text: str) -> str:
