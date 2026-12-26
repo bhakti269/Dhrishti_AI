@@ -153,7 +153,7 @@ def test_summary_counts_the_pilot_target(client):
     mark(client, finish(client, start(client, learner="L1")))
     start(client, learner="L2")  # not finished yet
 
-    summary = client.get("/attempts/summary").json()
+    summary = client.get("/attempts/summary?source=rehearsal").json()
     assert summary["final_task_learners"] == 3
     assert summary["final_task_met"] == 2
     assert summary["table"] | {"median_seconds": None} == {

@@ -17,7 +17,7 @@ export default function TeacherPage({ id, lang }) {
         <h1>{t.heading}</h1>
         <p className="tagline">{t.tagline}</p>
       </div>
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {id === 'results' ? (
           <ResultsPage lang={lang} />
         ) : id ? (

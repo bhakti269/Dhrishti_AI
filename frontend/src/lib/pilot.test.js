@@ -97,3 +97,22 @@ describe('table mode', () => {
     expect(describeTable(GRAPHS[0], 'hi')).toContain('समय और दूरी:')
   })
 })
+
+describe('evidence retry safety', () => {
+  it('retries the same batch id even after new controls arrive', async () => {
+    let fail = true
+    const ids = []
+    const log = new EventLog(async (_, id) => {
+      ids.push(id)
+      if (fail) throw new Error('response lost')
+    })
+    log.add('play')
+    await expect(log.flush()).rejects.toThrow('response lost')
+    log.add('pause')
+    fail = false
+    await Promise.all([log.flush(), log.flush()])
+    expect(ids[0]).toBe(ids[1])
+    expect(ids[2]).not.toBe(ids[0])
+    expect(ids).toHaveLength(3)
+  })
+})

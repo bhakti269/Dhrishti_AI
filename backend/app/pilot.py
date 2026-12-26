@@ -22,9 +22,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StrictBool, field_validator
 
 from .schemas import Lang
+from .study import COHORT, PROTOCOL, Source, Stage, plan_for
 
 # Letters, digits, spaces and dashes. It must also contain a digit ("L3",
 # "Learner 3"), so a plain name like "Ravi" is refused.
@@ -65,6 +66,11 @@ CREATE TABLE IF NOT EXISTS events (
     detail     TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS events_by_attempt ON events (attempt_id);
+CREATE TABLE IF NOT EXISTS event_batches (
+    attempt_id TEXT NOT NULL REFERENCES attempts(id) ON DELETE CASCADE,
+    batch_id TEXT NOT NULL,
+    PRIMARY KEY (attempt_id, batch_id)
+);
 """
 
 
@@ -78,6 +84,8 @@ class AttemptStart(BaseModel):
     condition: Literal["drishti", "table"]
     coaching: bool = True
     lang: Lang = "en"
+    source: Source = "rehearsal"
+    consent_confirmed: StrictBool = False
 
     @field_validator("learner")
     @classmethod
@@ -95,6 +103,7 @@ class Event(BaseModel):
 
 
 class EventBatch(BaseModel):
+    batch_id: str | None = Field(None, pattern=r"^[0-9a-f-]{36}$")
     events: list[Event] = Field(max_length=200)
 
 
@@ -131,6 +140,10 @@ class Attempt(BaseModel):
     right_answer: bool | None
     two_readings: bool | None
     note: str
+    source: Source = "rehearsal"
+    stage: Stage = "free"
+    consent_confirmed: bool = False
+    lesson_revision: int | None = None
 
     @property
     def met_target(self) -> bool | None:
@@ -154,11 +167,37 @@ class ConditionSummary(BaseModel):
     mean_hints: float | None
 
 
+class ParticipantProgress(BaseModel):
+    learner: str
+    completed: int
+    marked: int
+    transfer_met: bool | None
+
+
+class EvidenceSummary(BaseModel):
+    protocol: str = PROTOCOL
+    expected_learners: int = len(COHORT)
+    expected_attempts: int = len(COHORT) * 3
+    enrolled: int
+    completed: int
+    marked: int
+    paired_marked: int
+    paired_baseline_correct: int
+    paired_assisted_correct: int
+    paired_median_seconds_delta: float | None
+    transfer_assessed: int
+    transfer_met: int
+    target_status: Literal["pending", "met", "not_met"]
+    participants: list[ParticipantProgress]
+
+
 class Summary(BaseModel):
     drishti: ConditionSummary
     table: ConditionSummary
     final_task_learners: int  # learners with a marked coaching-off Drishti AI attempt
     final_task_met: int  # ... who named the stop and justified it with two readings
+    evidence: EvidenceSummary
+    source: Source
     target: str = "At least 4 of 5 learners name the stop and justify it using two readings (coaching off)."
 
 
@@ -181,6 +220,16 @@ class PilotStore:
         self.clock = clock
         with self._connect() as conn:
             conn.executescript(SCHEMA)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(attempts)")}
+            for name, definition in {
+                "source": "TEXT NOT NULL DEFAULT 'rehearsal'",
+                "stage": "TEXT NOT NULL DEFAULT 'free'",
+                "consent_confirmed": "INTEGER NOT NULL DEFAULT 0",
+                "lesson_revision": "INTEGER",
+            }.items():
+                if name not in columns:
+                    conn.execute(f"ALTER TABLE attempts ADD COLUMN {name} {definition}")
+            conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS participant_stage ON attempts(learner, stage) WHERE source = 'participant'")
         self.purge_old()
 
     def _connect(self) -> sqlite3.Connection:
@@ -193,7 +242,13 @@ class PilotStore:
         """Delete attempts older than keep_days. Returns how many were deleted."""
         cutoff = iso(self.clock() - timedelta(days=self.keep_days))
         with self._connect() as conn:
-            return conn.execute("DELETE FROM attempts WHERE started_at < ?", (cutoff,)).rowcount
+            # A participant's three tasks are one protocol record; never retain an
+            # orphaned transfer task after earlier tasks age out.
+            return conn.execute(
+                "DELETE FROM attempts WHERE started_at < ? OR (source = 'participant' AND learner IN "
+                "(SELECT learner FROM attempts WHERE source = 'participant' AND started_at < ?))",
+                (cutoff, cutoff),
+            ).rowcount
 
     def start(self, attempt_id: str, request: AttemptStart, lesson_title: str, *, lesson_revision: int | None = None) -> Attempt | None:
         self.purge_old()
@@ -204,18 +259,35 @@ class PilotStore:
                 (request.lesson_id, lesson_revision),
             ).fetchone():
                 return None
+            stage = "free"
+            learner = request.learner.strip()
+            if request.source == "participant":
+                learner = learner.upper()
+                if not request.consent_confirmed:
+                    raise ValueError("Confirm participant consent before starting.")
+                rows = [_to_attempt(row) for row in conn.execute(
+                    "SELECT * FROM attempts WHERE source = 'participant' AND learner = ?", (learner,)
+                )]
+                plan = plan_for(learner, rows)
+                task = plan.next_task
+                if task is None:
+                    raise ValueError("This participant already has an active task or completed the study.")
+                if (request.lesson_id, request.condition, request.coaching) != (task.lesson_id, task.condition, task.coaching):
+                    raise ValueError("Start the next assigned study task.")
+                stage = task.stage
             conn.execute(
-                "INSERT INTO attempts (id, learner, lesson_id, lesson_title, condition, coaching, lang, started_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO attempts (id, learner, lesson_id, lesson_title, condition, coaching, lang, started_at, source, stage, consent_confirmed, lesson_revision)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     attempt_id,
-                    request.learner.strip(),
+                    learner,
                     request.lesson_id,
                     lesson_title,
                     request.condition,
                     int(request.coaching and request.condition == "drishti"),
                     request.lang,
                     iso(self.clock()),
+                    request.source, stage, int(request.source == "participant" and request.consent_confirmed), lesson_revision,
                 ),
             )
         return self.get(attempt_id)
@@ -234,8 +306,15 @@ class PilotStore:
         started = datetime.fromisoformat(attempt.started_at)
         return max(0, int((self.clock() - started).total_seconds() * 1000))
 
-    def add_controls(self, attempt_id: str, events: list[Event]) -> None:
+    def add_controls(self, attempt_id: str, events: list[Event], batch_id: str | None = None) -> None:
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM attempts WHERE id = ? AND ended_at IS NULL", (attempt_id,)).fetchone():
+                raise ValueError("This attempt is already finished.")
+            if batch_id and not conn.execute(
+                "INSERT OR IGNORE INTO event_batches VALUES (?, ?)", (attempt_id, batch_id)
+            ).rowcount:
+                return
             conn.executemany(
                 "INSERT INTO events (attempt_id, t_ms, kind, detail) VALUES (?, ?, ?, ?)",
                 [(attempt_id, e.t, e.kind, e.detail) for e in events],
@@ -252,6 +331,9 @@ class PilotStore:
         asked = json.dumps({"verdict": verdict, "level": level, "source": source, "reply": reply,
                             "misconception": misconception, "evidence_status": evidence_status}, ensure_ascii=False)
         with self._connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            if not conn.execute("SELECT 1 FROM attempts WHERE id = ? AND ended_at IS NULL", (attempt.id,)).fetchone():
+                raise ValueError("This attempt is already finished.")
             if kind != "tutor":
                 conn.execute("INSERT INTO events VALUES (?, ?, 'question', ?)", (attempt.id, t, answer))
             elif answer:
@@ -269,11 +351,13 @@ class PilotStore:
     def finish(self, attempt: Attempt, final_answer: str) -> Attempt:
         t = self.ms_since_start(attempt)
         with self._connect() as conn:
-            conn.execute("INSERT INTO events VALUES (?, ?, 'final', ?)", (attempt.id, t, final_answer))
-            conn.execute(
-                "UPDATE attempts SET ended_at = ?, final_answer = ? WHERE id = ?",
+            result = conn.execute(
+                "UPDATE attempts SET ended_at = ?, final_answer = ? WHERE id = ? AND ended_at IS NULL",
                 (iso(self.clock()), final_answer, attempt.id),
             )
+            if result.rowcount != 1:
+                raise ValueError("This attempt is already finished.")
+            conn.execute("INSERT INTO events VALUES (?, ?, 'final', ?)", (attempt.id, t, final_answer))
         return self.get(attempt.id)
 
     def mark(self, attempt_id: str, mark: Mark) -> Attempt:
@@ -297,6 +381,10 @@ class PilotStore:
     def delete(self, attempt_id: str) -> None:
         with self._connect() as conn:
             conn.execute("DELETE FROM attempts WHERE id = ?", (attempt_id,))
+
+    def delete_participant(self, learner: str) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM attempts WHERE source = 'participant' AND learner = ?", (learner,))
 
     def delete_all(self) -> int:
         with self._connect() as conn:
@@ -332,6 +420,8 @@ def _to_attempt(row: sqlite3.Row) -> Attempt:
         right_answer=flag(row["right_answer"]),
         two_readings=flag(row["two_readings"]),
         note=row["note"],
+        source=row["source"], stage=row["stage"], consent_confirmed=bool(row["consent_confirmed"]),
+        lesson_revision=row["lesson_revision"],
     )
 
 
@@ -351,21 +441,64 @@ def _condition(attempts: list[Attempt]) -> ConditionSummary:
     )
 
 
-def summarize(attempts: list[Attempt]) -> Summary:
-    final = [a for a in attempts if a.condition == "drishti" and not a.coaching and a.met_target is not None]
-    learners: dict[str, bool] = {}
-    for a in final:  # a learner meets the target if any of their final-task attempts does
-        learners[a.learner.lower()] = learners.get(a.learner.lower(), False) or bool(a.met_target)
+def evidence_summary(attempts: list[Attempt]) -> EvidenceSummary:
+    rows = [a for a in attempts if a.source == "participant" and a.consent_confirmed]
+    progress = []
+    paired = 0
+    baseline_correct = assisted_correct = 0
+    deltas = []
+    for learner in COHORT:
+        own = [a for a in rows if a.learner == learner]
+        marked = {a.stage: a for a in own if a.ended_at and a.met_target is not None}
+        if "baseline" in marked and "assisted" in marked:
+            paired += 1
+            baseline, assisted = marked["baseline"], marked["assisted"]
+            baseline_correct += int(baseline.met_target)
+            assisted_correct += int(assisted.met_target)
+            deltas.append(assisted.seconds - baseline.seconds)
+        transfer = marked.get("transfer")
+        progress.append(ParticipantProgress(learner=learner,
+            completed=sum(bool(a.ended_at) for a in own), marked=len(marked),
+            transfer_met=transfer.met_target if transfer else None))
+    count = sum(p.transfer_met is not None for p in progress)
+    met = sum(p.transfer_met is True for p in progress)
+    completed = sum(p.completed for p in progress)
+    marked = sum(p.marked for p in progress)
+    complete = count == len(COHORT) and marked == len(COHORT) * 3
+    return EvidenceSummary(enrolled=len({a.learner for a in rows}), completed=completed,
+        marked=marked, paired_marked=paired, paired_baseline_correct=baseline_correct,
+        paired_assisted_correct=assisted_correct,
+        paired_median_seconds_delta=round(statistics.median(deltas), 1) if deltas else None,
+        transfer_assessed=count, transfer_met=met,
+        target_status=("met" if met >= 4 else "not_met") if complete else "pending",
+        participants=progress)
+
+
+def summarize(attempts: list[Attempt], source: Source = "participant") -> Summary:
+    evidence = evidence_summary(attempts)
+    rows = [a for a in attempts if a.source == source]
+    if source == "participant":
+        rows = [a for a in rows if a.consent_confirmed]
+        final_count, final_met = evidence.transfer_assessed, evidence.transfer_met
+    else:
+        # Rehearsal results are descriptive only; never included in study evidence.
+        final = sorted((a for a in rows if a.condition == "drishti" and not a.coaching and a.ended_at),
+                       key=lambda a: (a.started_at, a.id))
+        first = {}
+        for a in final:
+            first.setdefault(a.learner.lower(), a)
+        final_count = sum(a.met_target is not None for a in first.values())
+        final_met = sum(a.met_target is True for a in first.values())
     return Summary(
-        drishti=_condition([a for a in attempts if a.condition == "drishti" and a.coaching]),
-        table=_condition([a for a in attempts if a.condition == "table"]),
-        final_task_learners=len(learners),
-        final_task_met=sum(learners.values()),
+        drishti=_condition([a for a in rows if a.condition == "drishti" and a.coaching]),
+        table=_condition([a for a in rows if a.condition == "table"]),
+        final_task_learners=final_count, final_task_met=final_met,
+        source=source, evidence=evidence,
     )
 
 
 CSV_COLUMNS = [
-    "learner", "graph", "condition", "coaching", "language", "started_at", "seconds", "answers_sent",
+    "source", "stage", "protocol", "consent_confirmed", "lesson_id", "lesson_revision", "learner", "graph", "condition", "coaching", "language", "started_at", "seconds", "answers_sent",
     "hints", "controls_used", "final_answer", "ai_verdict", "right_answer", "two_readings", "note",
 ]
 
@@ -384,7 +517,8 @@ def to_csv(attempts: list[Attempt]) -> str:
         writer.writerow(
             _cell(v)
             for v in (
-                a.learner, a.lesson_title, a.condition, "on" if a.coaching else "off", a.lang, a.started_at,
+                a.source, a.stage, PROTOCOL if a.source == "participant" else "", a.consent_confirmed,
+                a.lesson_id, a.lesson_revision, a.learner, a.lesson_title, a.condition, "on" if a.coaching else "off", a.lang, a.started_at,
                 a.seconds, a.answers, a.hints, a.controls, a.final_answer, a.ai_verdict,
                 a.right_answer, a.two_readings, a.note,
             )

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
 import TeacherGate from './components/TeacherGate.jsx'
 import { LANGUAGES, UI } from './lib/words.js'
+import { TEACHER } from './lib/teacherWords.js'
 import { loadPreferredLanguage, savePreferredLanguage } from './lib/practice.js'
 import './Teacher.css'
 
@@ -17,6 +18,7 @@ function readHash() {
 
 export default function Root() {
   const [route, setRoute] = useState(readHash)
+  const previousRoute = useRef(route)
   // One language for both pages, so it stays the same when you switch page.
   const [lang, setLang] = useState(loadPreferredLanguage)
   // While the student page is open it changes the language itself, because it
@@ -35,12 +37,20 @@ export default function Root() {
   }, [])
 
   useEffect(() => {
+    if (previousRoute.current.page !== route.page || previousRoute.current.id !== route.id) {
+      previousRoute.current = route
+      document.getElementById('main-content')?.focus()
+    }
+  }, [route])
+
+  useEffect(() => {
     document.documentElement.lang = lang // so a screen reader uses the right voice
     savePreferredLanguage(lang)
   }, [lang])
 
   return (
     <>
+      <button className="skip-link" type="button" onClick={() => document.getElementById('main-content')?.focus()}>{TEACHER[lang].skipToContent}</button>
       <header className="topbar">
         <div className="topbar-inner">
           <a className="brand" href="#/">

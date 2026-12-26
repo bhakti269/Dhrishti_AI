@@ -56,7 +56,7 @@ export default function App({ lang, setLang, studentChange }) {
   const [tableMode, setTableMode] = useState(initialPreferences.tableMode)
   // A pilot attempt in progress: { id, learner, condition, coaching }. null when none.
   const [pilot, setPilot] = useState(null)
-  const [pilotForm, setPilotForm] = useState({ learner: '', condition: 'drishti', coaching: true })
+  const [pilotForm, setPilotForm] = useState({ learner: '', condition: 'drishti', coaching: true, source: 'rehearsal', consent: false })
   const [pilotNote, setPilotNote] = useState('')
   const [pilotBusy, setPilotBusy] = useState(false)
   const eventLog = useRef(null)
@@ -66,6 +66,8 @@ export default function App({ lang, setLang, studentChange }) {
   const practiceHeadingRef = useRef(null)
   const lessonSelectRef = useRef(null)
   const focusAfterPractice = useRef(null)
+  const focusAfterPilot = useRef(false)
+  const pilotSetupRef = useRef(null)
 
   const graph = practice ? PRACTICE_GRAPH : graphs.find((g) => g.id === graphId) ?? graphs[0]
   const teacherGraphs = graphs.filter((g) => !MOTION_IDS.has(g.id))
@@ -75,6 +77,7 @@ export default function App({ lang, setLang, studentChange }) {
   const speedFor = (isSlow) => SECONDS_PER_STEP[isSlow ? 'slow' : 'normal'] / graph.x_axis.tick_step
   // During a pilot attempt the condition decides; otherwise the student does.
   const inTable = pilot ? pilot.condition === 'table' : tableMode
+  const voiceInputAvailable = canListen() && pilot?.source !== 'participant'
   const coachingOn = !practice && (!pilot || (pilot.condition === 'drishti' && pilot.coaching))
 
   useEffect(() => {
@@ -411,20 +414,42 @@ export default function App({ lang, setLang, studentChange }) {
     }
     setPilotBusy(true)
     try {
+      let selected = graph
+      let condition = pilotForm.condition
+      let coaching = pilotForm.coaching
+      if (pilotForm.source === 'participant') {
+        if (!pilotForm.consent) {
+          setPilotNote(TEACHER[lang].consentRequired)
+          return
+        }
+        const plan = await api.studyPlan(pilotForm.learner.trim())
+        if (!plan.next_task) {
+          setPilotNote(TEACHER[lang].noNextTask)
+          return
+        }
+        selected = SAMPLES.find((g) => g.id === plan.next_task.lesson_id)
+        condition = plan.next_task.condition
+        coaching = plan.next_task.coaching
+      }
       const attempt = await api.startAttempt({
         learner: pilotForm.learner.trim(),
-        lessonId: graph.id,
-        lessonRevision: graph.revision ?? null,
-        condition: pilotForm.condition,
-        coaching: pilotForm.coaching,
+        lessonId: selected.id,
+        lessonRevision: selected.revision ?? null,
+        condition,
+        coaching: condition === 'drishti' && coaching,
         lang,
+        source: pilotForm.source,
+        consentConfirmed: pilotForm.consent,
       })
       resetQuestion()
-      eventLog.current = new EventLog((events) => api.logEvents(attempt.id, events))
-      setPilot({ id: attempt.id, learner: attempt.learner, condition: attempt.condition, coaching: attempt.coaching })
+      setGraphId(selected.id)
+      setPilotForm((f) => ({ ...f, consent: false }))
+      eventLog.current = new EventLog((events, batchId) => api.logEvents(attempt.id, events, batchId))
+      setPilot({ id: attempt.id, learner: attempt.learner, condition: attempt.condition, coaching: attempt.coaching,
+        source: attempt.source, stage: attempt.stage })
       setPilotNote('')
       playerRef.current?.focus()
-      announce((l) => `${graph.title[l]}. ${graph.question[l]}`)
+      announce((l) => `${selected.title[l]}. ${selected.question[l]}`)
     } catch (err) {
       setPilotNote(`${t.pilotFailed} ${teacherMessage(err.message, lang)}`)
     } finally {
@@ -443,15 +468,17 @@ export default function App({ lang, setLang, studentChange }) {
     }
     setPilotBusy(true)
     try {
-      await eventLog.current?.flush().catch(() => {}) // the answer matters more than the last key presses
+      await eventLog.current?.flush() // do not silently lose evidence before completion
       const done = await api.finishAttempt(pilot.id, final)
       eventLog.current = null
+      focusAfterPilot.current = true
       setPilot(null)
       resetQuestion()
-      setPilotNote(t.pilotSaved(formatSeconds(done.seconds, lang)))
+      setPilotNote(pilot.source === 'participant' ? TEACHER[lang].participantSaved(formatSeconds(done.seconds, lang)) : t.pilotSaved(formatSeconds(done.seconds, lang)))
       announce((l) => UI[l].answerSaved)
     } catch (err) {
-      setVoiceNote(`${t.pilotFailed} ${err.message}`)
+      setVoiceNote(`${t.pilotFailed} ${teacherMessage(err.message, lang)}`)
+      announce((l) => TEACHER[l].finishRetry)
     } finally {
       setPilotBusy(false)
     }
@@ -532,7 +559,7 @@ export default function App({ lang, setLang, studentChange }) {
   }
 
   function toggleListening() {
-    if (practice) return
+    if (practice || !voiceInputAvailable) return
     if (listening) {
       stopListening.current?.()
       return
@@ -638,7 +665,7 @@ export default function App({ lang, setLang, studentChange }) {
       KeyA: () => !practice && answerRef.current?.focus(),
       KeyH: askHint,
       KeyC: playContrast,
-      KeyM: () => !practice && canListen() && !tutor.busy && toggleListening(),
+      KeyM: () => !practice && voiceInputAvailable && !tutor.busy && toggleListening(),
     }
     // Fallback by typed character, for keyboards that report no key code.
     const byChar = {
@@ -737,6 +764,13 @@ export default function App({ lang, setLang, studentChange }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (!pilot && focusAfterPilot.current) {
+      focusAfterPilot.current = false
+      pilotSetupRef.current?.focus()
+    }
+  }, [pilot])
+
   // A long conversation scrolls inside its own box: keep the newest message in view.
   const turnsRef = useRef(null)
   useEffect(() => {
@@ -756,8 +790,6 @@ export default function App({ lang, setLang, studentChange }) {
   }, [practice])
 
   useEffect(() => {
-    const initialFocus = practiceSeen() ? playerRef.current : practiceIntroRef.current
-    initialFocus?.focus()
     return () => {
       engine.stop()
       clearTimeout(speakTimer.current)
@@ -773,7 +805,7 @@ export default function App({ lang, setLang, studentChange }) {
         <p className="tagline">{t.tagline}</p>
       </div>
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {!pilot && (
           <PracticeGuide
             lang={lang} session={practice} seen={seenPractice} disabled={pilotBusy}
@@ -812,7 +844,7 @@ export default function App({ lang, setLang, studentChange }) {
           {pilot ? (
             <p className="pilot-bar" role="status">
               <strong>
-                {t.pilotOn}: {pilot.learner} · {t.condShort[pilot.condition]}
+                {TEACHER[lang].studySource[pilot.source]} · {t.pilotOn}: {pilot.learner} · {t.condShort[pilot.condition]}
                 {pilot.condition === 'drishti' && ` · ${t.coachingShort(pilot.coaching)}`}
               </strong>{' '}
               {t.timing}
@@ -820,7 +852,7 @@ export default function App({ lang, setLang, studentChange }) {
           ) : (
             !samplesOnly && (
               <details className="pilot-setup">
-                <summary>{t.pilotTitle}</summary>
+                <summary ref={pilotSetupRef}>{t.pilotTitle}</summary>
                 <p className="hint-text">{TEACHER[lang].pilotAuthHelp} <a href="#/teacher" target="_blank" rel="noopener">{TEACHER[lang].signInTitle}</a></p>
                 <form onSubmit={startPilot}>
                   <label className="field">
@@ -836,6 +868,24 @@ export default function App({ lang, setLang, studentChange }) {
                   <p id="learner-hint" className="hint-text">
                     {t.learnerHint}
                   </p>
+                  <label className="field">
+                    <span>{TEACHER[lang].evidenceSource}</span>
+                    <select value={pilotForm.source} disabled={pilotBusy}
+                      onChange={(e) => setPilotForm((f) => ({ ...f, source: e.target.value, consent: false }))}>
+                      {['rehearsal', 'participant'].map((source) => <option key={source} value={source}>{TEACHER[lang].studySource[source]}</option>)}
+                    </select>
+                  </label>
+                  {pilotForm.source === 'participant' ? (
+                    <>
+                      <p className="hint-text">{TEACHER[lang].participantPlanHelp}</p>
+                      {tutorMode !== 'offline' && <p role="status">{TEACHER[lang].participantOffline}</p>}
+                      <label className="choice">
+                        <input type="checkbox" checked={pilotForm.consent} required disabled={pilotBusy}
+                          onChange={(e) => setPilotForm((f) => ({ ...f, consent: e.target.checked }))} />
+                        {TEACHER[lang].consentLabel}
+                      </label>
+                    </>
+                  ) : <>
                   <fieldset>
                     <legend>{t.conditionLabel}</legend>
                     {['drishti', 'table'].map((c) => (
@@ -860,7 +910,8 @@ export default function App({ lang, setLang, studentChange }) {
                     />{' '}
                     {t.coachingLabel}
                   </label>
-                  <button type="submit" className="primary" disabled={pilotBusy}>
+                  </>}
+                  <button type="submit" className="primary" disabled={pilotBusy || (pilotForm.source === 'participant' && (!pilotForm.consent || tutorMode !== 'offline'))}>
                     {t.startPilot}
                   </button>
                 </form>
@@ -953,6 +1004,7 @@ export default function App({ lang, setLang, studentChange }) {
           {!practice && <section className="tutor" aria-labelledby="tutor-title">
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
             <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
+            {pilot?.source === 'participant' && <p className="hint-text">{TEACHER[lang].noAnswerHelp}</p>}
 
             {coachingOn && (
               <ol ref={turnsRef} className="turns" role="log" aria-live={appVoice ? 'off' : 'polite'} aria-label={t.tutorTitle}>
@@ -985,7 +1037,7 @@ export default function App({ lang, setLang, studentChange }) {
                     if (e.key === 'Escape') playerRef.current?.focus()
                   }}
                 />
-                {canListen() && (
+                {voiceInputAvailable && (
                   <button
                     type="button"
                     className={listening ? 'mic listening' : 'mic'}
@@ -1006,7 +1058,7 @@ export default function App({ lang, setLang, studentChange }) {
             </form>
 
             <div className="controls">
-              {!canListen() && <p className="note">{t.noListen}</p>}
+              {!voiceInputAvailable && <p className="note">{pilot?.source === 'participant' ? TEACHER[lang].participantVoiceOff : t.noListen}</p>}
               {coachingOn && (
                 <button onClick={askHint} disabled={tutor.busy}>
                   {t.hint} <kbd>H</kbd>
@@ -1036,7 +1088,7 @@ export default function App({ lang, setLang, studentChange }) {
 
             <p className="privacy">
               {coachingOn && (tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini)}{' '}
-              {pilot && t.privacyPilot} {canListen() && t.privacyVoice}
+              {pilot && t.privacyPilot} {voiceInputAvailable && t.privacyVoice}
             </p>
           </section>}
         </div>

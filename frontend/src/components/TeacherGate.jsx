@@ -10,6 +10,7 @@ export default function TeacherGate({ id, lang }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const generation = useRef(0)
+  const focusAfterAuth = useRef(false)
 
   useEffect(() => {
     let live = true
@@ -42,13 +43,22 @@ export default function TeacherGate({ id, lang }) {
     }
   }, [])
 
+  useEffect(() => {
+    if (focusAfterAuth.current && session) {
+      focusAfterAuth.current = false
+      document.getElementById('main-content')?.focus()
+    }
+  }, [session])
+
   async function submit(e) {
     e.preventDefault()
     setBusy(true)
     setError('')
     generation.current += 1
     try {
-      setSession(await api.teacherLogin(password))
+      const result = await api.teacherLogin(password)
+      focusAfterAuth.current = true
+      setSession(result)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -62,7 +72,9 @@ export default function TeacherGate({ id, lang }) {
     setError('')
     generation.current += 1
     try {
-      setSession(await api.teacherLogout())
+      const result = await api.teacherLogout()
+      focusAfterAuth.current = true
+      setSession(result)
     } catch (err) {
       setSession(null)
       setError(err.message)
@@ -79,7 +91,7 @@ export default function TeacherGate({ id, lang }) {
           <TeacherPage key={id ?? 'list'} id={id} lang={lang} />
         </>
       ) : (
-        <main className="app teacher">
+        <main id="main-content" tabIndex={-1} className="app teacher">
           <section className="teacher-login" aria-labelledby="teacher-login-title">
             <h1 id="teacher-login-title">{t.signInTitle}</h1>
             <p>{t.signInHelp}</p>
