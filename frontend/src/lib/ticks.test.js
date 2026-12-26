@@ -16,3 +16,8 @@ describe('tick labels', () => {
     expect(shown).toEqual([1974, 1976, 1978, 1980, 1982, 1984, 1986, 1988, 1990, 1992])
   })
 })
+
+it('bounds tick generation for malformed legacy graphs', () => {
+  expect(ticks(0, 1, 1e-12)).toHaveLength(201)
+  expect(ticks(1e15, 1e15 + 1, 1e-9)).toEqual([])
+})

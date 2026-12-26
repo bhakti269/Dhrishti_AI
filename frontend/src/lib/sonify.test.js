@@ -166,3 +166,8 @@ describe('steady version to compare', () => {
     expect(steady[4].freq).toBe(real[4].freq)
   })
 })
+
+it('bounds audio tick generation for malformed legacy graphs', () => {
+  expect(tickXs(0, 1, 1e-12)).toHaveLength(201)
+  expect(tickXs(1e15, 1e15 + 1, 1e-9)).toEqual([])
+})

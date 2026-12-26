@@ -89,3 +89,28 @@ def test_unexpected_reader_error_never_crashes_the_upload(tmp_path):
     assert record["status"] == "EXTRACTION_FAILED"
     assert "Please try again" in record["error"]
     assert "nobody expected" not in record["error"]  # no internal details for the teacher
+
+
+@pytest.mark.parametrize("kind,status,retryable", [
+    ("unsupported", "UNSUPPORTED", False),
+    ("uncertain", "REVIEW_REQUIRED", True),
+])
+def test_non_extractable_graph_is_not_a_lesson(tmp_path, kind, status, retryable):
+    from app.extractors import UncertainGraph, UnsupportedGraph
+
+    class ClassifiedReader:
+        def extract(self, png):
+            error = UnsupportedGraph if kind == "unsupported" else UncertainGraph
+            raise error("test decision", "test-model", kind)
+
+    client = make_client(tmp_path, ClassifiedReader())
+    record = upload(client).json()
+    url = f"/graphs/{record['id']}"
+    assert record["status"] == status
+    assert record["table"] is None
+    assert record["extractor"] == "test-model"
+    assert client.post(url + "/lock", json={"confirmed": True}).status_code == 409
+    assert client.get(f"/lessons/{record['id']}").status_code == 404
+    assert client.post(url + "/read-again").status_code == (200 if retryable else 409)
+    edit = {"table": MockExtractor().extract(b"")[0].model_dump(), "question": "test?"}
+    assert client.put(url, json=edit).status_code == (200 if retryable else 409)

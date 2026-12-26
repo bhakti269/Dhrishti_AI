@@ -150,13 +150,15 @@ button.small {
   color: var(--on-brand);
 }
 
-.badge.NEEDS_REVIEW {
+.badge.NEEDS_REVIEW,
+.badge.REVIEW_REQUIRED {
   background: var(--gold);
   border-color: var(--gold);
   color: #10302e;
 }
 
-.badge.EXTRACTION_FAILED {
+.badge.EXTRACTION_FAILED,
+.badge.UNSUPPORTED {
   border-color: var(--danger);
   color: var(--danger);
 }
