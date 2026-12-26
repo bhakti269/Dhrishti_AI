@@ -104,6 +104,14 @@ class GraphStore:
             )
             return result.rowcount == 1
 
+    def delete(self, graph_id: str, revision: int) -> bool:
+        """Delete a graph, but only the revision the teacher saw and never a locked one."""
+        with self._connect() as conn:
+            result = conn.execute(
+                "DELETE FROM graphs WHERE id = ? AND revision = ? AND status != 'LOCKED'", (graph_id, revision)
+            )
+            return result.rowcount == 1
+
     def get(self, graph_id: str) -> tuple[GraphRecord, str] | None:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM graphs WHERE id = ?", (graph_id,)).fetchone()

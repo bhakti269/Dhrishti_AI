@@ -47,9 +47,6 @@ export default function ResultsPage({ lang, judgeMode }) {
 
   return (
     <>
-      <p>
-        <a href="#/teacher">{t.backToGraphs}</a>
-      </p>
       <h2>{t.resultsTitle}</h2>
       <label className="field">
         <span>{t.evidenceSource}</span>
@@ -97,27 +94,28 @@ function Measures({ summary, lang }) {
           {t.target} {teacherMessage(summary.target, lang)}
         </span>
       </p>}
-      <div className="table-scroll" tabIndex={0} role="region" aria-label={t.comparison}><table className="graph-list">
+      {/* On a phone each row is a card that shows data-label. The roles keep it a table for screen readers. */}
+      <div className="table-scroll" tabIndex={0} role="region" aria-label={t.comparison}><table className="graph-list measures" role="table">
         <caption>{t.comparison}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{t.colCondition}</th>
-            <th scope="col">{t.colAttempts}</th>
-            <th scope="col">{t.colFinished}</th>
-            <th scope="col">{t.colCorrect}</th>
-            <th scope="col">{t.colTime}</th>
-            <th scope="col">{t.colHints}</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader">{t.colCondition}</th>
+            <th role="columnheader">{t.colAttempts}</th>
+            <th role="columnheader">{t.colFinished}</th>
+            <th role="columnheader">{t.colCorrect}</th>
+            <th role="columnheader">{t.colTime}</th>
+            <th role="columnheader">{t.colHints}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {rows.map(([name, c]) => (
-            <tr key={name}>
-              <th scope="row">{name}</th>
-              <td>{c.attempts}</td>
-              <td>{c.finished}</td>
-              <td>{c.marked ? t.ofMarked(c.correct, c.marked) : '—'}</td>
-              <td>{formatSeconds(c.median_seconds, lang)}</td>
-              <td>{c.mean_hints ?? '—'}</td>
+            <tr key={name} role="row">
+              <th role="rowheader">{name}</th>
+              <td role="cell" data-label={t.colAttempts}>{c.attempts}</td>
+              <td role="cell" data-label={t.colFinished}>{c.finished}</td>
+              <td role="cell" data-label={t.colCorrect}>{c.marked ? t.ofMarked(c.correct, c.marked) : '—'}</td>
+              <td role="cell" data-label={t.colTime}>{formatSeconds(c.median_seconds, lang)}</td>
+              <td role="cell" data-label={t.colHints}>{c.mean_hints ?? '—'}</td>
             </tr>
           ))}
         </tbody>
@@ -148,10 +146,26 @@ function Evidence({ summary: e, lang }) {
         <div><dt>{t.pairedDelta}</dt><dd>{e.paired_median_seconds_delta === null ? '—' : `${e.paired_median_seconds_delta > 0 ? '+' : ''}${e.paired_median_seconds_delta}`}</dd></div>
       </dl>
       <div className="table-scroll" tabIndex={0} role="region" aria-label={t.cohortTitle}>
-        <table className="graph-list">
+        <table className="graph-list" role="table">
           <caption>{t.cohortTitle}</caption>
-          <thead><tr><th scope="col">{t.participantCode}</th><th scope="col">{t.tasksCompleted}</th><th scope="col">{t.tasksMarked}</th><th scope="col">{t.transferMet}</th></tr></thead>
-          <tbody>{e.participants.map((p) => <tr key={p.learner}><th scope="row">{p.learner}</th><td>{p.completed}/3</td><td>{p.marked}/3</td><td>{p.transfer_met === null ? t.notMarked : p.transfer_met ? t.yes : t.no}</td></tr>)}</tbody>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">{t.participantCode}</th>
+              <th role="columnheader">{t.tasksCompleted}</th>
+              <th role="columnheader">{t.tasksMarked}</th>
+              <th role="columnheader">{t.transferMet}</th>
+            </tr>
+          </thead>
+          <tbody role="rowgroup">
+            {e.participants.map((p) => (
+              <tr key={p.learner} role="row">
+                <th role="rowheader">{p.learner}</th>
+                <td role="cell" data-label={t.tasksCompleted}>{p.completed}/3</td>
+                <td role="cell" data-label={t.tasksMarked}>{p.marked}/3</td>
+                <td role="cell" data-label={t.transferMet}>{p.transfer_met === null ? t.notMarked : p.transfer_met ? t.yes : t.no}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
       <p className="hint">{t.evidenceLimit}</p>

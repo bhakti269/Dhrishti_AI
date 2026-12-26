@@ -637,7 +637,60 @@ kbd {
   }
 }
 
+/* A phone has no keys to press. words.js asks the same question for its messages. */
+@media (hover: none) and (pointer: coarse) {
+  button kbd {
+    display: none;
+  }
+
+  button.small,
+  .teacher a:not(.button-link) {
+    min-height: 44px;
+  }
+
+  .teacher a:not(.button-link) {
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
 @media (max-width: 480px) {
+  /* Pages and language in one line, so the graph starts higher */
+  .topbar-inner {
+    gap: 6px 8px;
+    padding: 8px 10px;
+  }
+
+  .topbar .brand {
+    flex-basis: 100%;
+    font-size: 1.25rem;
+  }
+
+  .topbar .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+
+  .topbar .modes {
+    gap: 2px;
+  }
+
+  .topbar .modes a {
+    padding: 8px 12px;
+  }
+
+  .topbar .language span {
+    position: absolute; /* still read by a screen reader */
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .page-head h1 {
+    font-size: 1.6rem;
+  }
+
   .turns li {
     max-width: 100%;
   }

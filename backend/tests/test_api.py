@@ -122,3 +122,37 @@ def test_non_extractable_graph_is_not_a_lesson(tmp_path, kind, status, retryable
     assert client.post(url + "/read-again", json={"revision": record["revision"]}).status_code == (200 if retryable else 409)
     edit = {"revision": record["revision"] + int(retryable), "table": MockExtractor().extract(b"")[0].model_dump(), "question": "test?"}
     assert client.put(url, json=edit).status_code == (200 if retryable else 409)
+
+
+def test_a_wrong_upload_can_be_deleted_with_its_photo(client, tmp_path):
+    wrong, right = upload(client).json()["id"], upload(client).json()["id"]
+    this = {"revision": 1}
+    photos = lambda: len(list(tmp_path.rglob("*.png")))
+    before = photos()
+    assert client.delete(f"/graphs/{wrong}", params=this).status_code == 204
+    assert [g["id"] for g in client.get("/graphs").json()] == [right]
+    assert photos() == before - 1
+    assert client.get(f"/graphs/{right}/image").status_code == 200
+    assert client.delete(f"/graphs/{wrong}", params=this).status_code == 404
+
+
+def test_a_locked_graph_cannot_be_deleted(client):
+    graph = upload(client).json()["id"]
+    assert client.post(f"/graphs/{graph}/lock", json={"confirmed": True, "revision": 1}).status_code == 200
+    assert client.delete(f"/graphs/{graph}", params={"revision": 2}).status_code == 409
+    assert [lesson["id"] for lesson in client.get("/lessons").json()] == [graph]
+
+
+def test_only_the_revision_the_teacher_saw_can_be_deleted(client):
+    graph = upload(client).json()["id"]
+    assert client.delete(f"/graphs/{graph}").status_code == 422  # no revision
+    assert client.delete(f"/graphs/{graph}", params={"revision": 2}).status_code == 409
+    assert client.get(f"/graphs/{graph}").status_code == 200
+
+
+def test_a_student_cannot_delete_a_graph(client):
+    graph = upload(client).json()["id"]
+    client.post("/teacher/logout", json={})
+    assert client.delete(f"/graphs/{graph}", params={"revision": 1}).status_code == 401
+    assert client.get("/teacher/session").json()["authenticated"] is False
+    assert sign_in(client).get(f"/graphs/{graph}").status_code == 200

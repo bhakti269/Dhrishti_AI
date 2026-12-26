@@ -62,6 +62,7 @@ export const api = {
   readAgain: (id, revision) => sendJson('POST', `/graphs/${id}/read-again`, { revision }),
   lock: (id, revision) => sendJson('POST', `/graphs/${id}/lock`, { confirmed: true, revision }),
   unlock: (id, revision) => sendJson('POST', `/graphs/${id}/unlock`, { revision }),
+  deleteGraph: (id, revision) => request(`/graphs/${id}?revision=${revision}`, { method: 'DELETE', raw: true }),
 }
 
 // One tutor turn. An empty answer asks for a hint. Send only the latest text,
