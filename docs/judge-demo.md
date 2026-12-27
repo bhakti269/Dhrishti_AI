@@ -54,7 +54,8 @@ Optional Kannada TTS is verified if its model is installed.
 | 3:25–4:35 | While signed in, start a Rehearsal / demo pilot for fictional code DEMO1. Sign out in the teacher view (use a second tab), explore, finish the answer. Sign back in and mark correctness and two readings. | Tutor verdict and teacher assessment are separate. |
 | 4:35–5:00 | Open teacher Pilot results, show rehearsal export and switch to Participant study evidence. | Demo records do not count; actual pilot remains pending. |
 
-Use headphones if practical. Typing works without microphone permissions.
+Use headphones if practical: the graph then travels from the left ear to the right as time
+passes. Record the demo video in stereo to keep this. Typing works without microphone permissions.
 If browser voices are missing, use table mode and the visible text;
 the optional Kannada Piper model can be installed in advance (README).
 Use the browser's screen reader only if it has been rehearsed on the actual machine.

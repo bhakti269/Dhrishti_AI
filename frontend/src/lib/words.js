@@ -78,7 +78,7 @@ export function describeGraph(graph, lang) {
       `${graph.title.hi}। ` +
       `आड़ी अक्ष: ${xa.label.hi}, ${unitName(xa.unit, 'hi')} में, ${xa.min} से ${xa.max} तक। ` +
       `खड़ी अक्ष: ${ya.label.hi}, ${unitName(ya.unit, 'hi')} में, ${ya.min} से ${ya.max} तक। ` +
-      `${n} रीडिंग हैं। ज़्यादा ${ya.label.hi} का मतलब ऊँचा सुर।`
+      `${n} रीडिंग हैं। ज़्यादा ${ya.label.hi} का मतलब ऊँचा सुर। बाएँ से दाएँ: ${xa.label.hi}।`
     )
   }
   if (lang === 'kn') {
@@ -87,14 +87,14 @@ export function describeGraph(graph, lang) {
       `${graph.title.kn}. ` +
       `ಅಡ್ಡ ಅಕ್ಷ: ${xa.label.kn}, ಏಕಮಾನ ${unitName(xa.unit, 'kn')}, ${xa.min} ರಿಂದ ${xa.max} ವರೆಗೆ. ` +
       `ಲಂಬ ಅಕ್ಷ: ${ya.label.kn}, ಏಕಮಾನ ${unitName(ya.unit, 'kn')}, ${ya.min} ರಿಂದ ${ya.max} ವರೆಗೆ. ` +
-      `ಒಟ್ಟು ${n} ರೀಡಿಂಗ್ ಇವೆ. ${ya.label.kn} ಹೆಚ್ಚಾದಂತೆ ಸ್ವರ ಎತ್ತರವಾಗುತ್ತದೆ.`
+      `ಒಟ್ಟು ${n} ರೀಡಿಂಗ್ ಇವೆ. ${ya.label.kn} ಹೆಚ್ಚಾದಂತೆ ಸ್ವರ ಎತ್ತರವಾಗುತ್ತದೆ. ಎಡದಿಂದ ಬಲಕ್ಕೆ: ${xa.label.kn}.`
     )
   }
   return (
     `${graph.title.en}. ` +
     `Across: ${xa.label.en}, in ${unitName(xa.unit, 'en')}, from ${xa.min} to ${xa.max}. ` +
     `Up: ${ya.label.en}, in ${unitName(ya.unit, 'en')}, from ${ya.min} to ${ya.max}. ` +
-    `${n} readings. Higher ${ya.label.en.toLowerCase()} makes a higher note.`
+    `${n} readings. Higher ${ya.label.en.toLowerCase()} makes a higher note. Left to right is ${xa.label.en.toLowerCase()}.`
   )
 }
 
