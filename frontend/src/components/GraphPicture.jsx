@@ -3,12 +3,15 @@
 // and never labels what the line means: that is the student's job.
 
 import { labelEvery, ticks } from '../lib/ticks.js'
+import { unitName } from '../lib/words.js'
 
 const W = 640
 const H = 360
 const PAD = { left: 72, right: 24, top: 24, bottom: 64 }
 
 export default function GraphPicture({ graph, lang, label, index, playheadX, mark }) {
+  // English keeps the unit as the teacher typed it, such as "min"
+  const unit = (axis) => (lang === 'en' ? axis.unit : unitName(axis.unit, lang))
   const xa = graph.x_axis
   const ya = graph.y_axis
   const sx = (x) => PAD.left + ((x - xa.min) / (xa.max - xa.min)) * (W - PAD.left - PAD.right)
@@ -51,7 +54,7 @@ export default function GraphPicture({ graph, lang, label, index, playheadX, mar
       <line className="axis" x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} />
       <line className="axis" x1={PAD.left} y1={PAD.top} x2={PAD.left} y2={H - PAD.bottom} />
       <text className="axis-title" x={(PAD.left + W - PAD.right) / 2} y={H - 8} textAnchor="middle">
-        {xa.label[lang]} ({xa.unit})
+        {xa.label[lang]} ({unit(xa)})
       </text>
       <text
         className="axis-title"
@@ -60,7 +63,7 @@ export default function GraphPicture({ graph, lang, label, index, playheadX, mar
         textAnchor="middle"
         transform={`rotate(-90 18 ${(PAD.top + H - PAD.bottom) / 2})`}
       >
-        {ya.label[lang]} ({ya.unit})
+        {ya.label[lang]} ({unit(ya)})
       </text>
 
       <polyline className="data-line" points={line} />

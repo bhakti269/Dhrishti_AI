@@ -44,31 +44,71 @@ textarea {
   min-width: 0;
 }
 
-/* The file picker, shown as a wide drop area (files can be dropped on it) */
-input[type='file'] {
-  width: 100%;
-  padding: 24px 20px;
-  border-style: dashed;
+/* Where the photo is taken or chosen: a wide area a file can be dropped on */
+.photo-pick {
+  padding: 16px 20px;
+  margin-bottom: 12px;
+  border: 2px dashed var(--border);
   border-radius: 12px;
   background: var(--bg);
-  cursor: pointer;
 }
 
-input[type='file']:hover {
-  border-color: var(--brand);
-  background: var(--tint);
+.photo-pick p {
+  margin: 0;
 }
 
-input[type='file']::file-selector-button {
-  font: inherit;
+.photo-label {
+  font-size: 0.95rem;
   font-weight: 700;
-  margin-right: 16px;
-  padding: 10px 16px;
-  border: 2px solid var(--brand);
-  border-radius: 10px;
-  background: var(--surface);
+}
+
+.photo-pick .row-buttons {
+  margin: 10px 0;
+}
+
+/* Side by side when there is room, one above the other on a narrow phone */
+.photo-pick .row-buttons button {
+  flex: 1 1 11rem;
+  font-weight: 700;
+}
+
+/* Not the filled button: its words would be the colour of its background */
+.photo-pick .row-buttons button:not(.primary) {
+  border-color: var(--brand);
   color: var(--brand);
-  cursor: pointer;
+}
+
+/* The laptop's camera, shown on the page until the photo is taken */
+.camera-live video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  margin-top: 10px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: #000;
+}
+
+.camera-live .hint {
+  margin-top: 8px;
+}
+
+.photo-status {
+  font-weight: 700;
+}
+
+.photo-status:not(:empty) {
+  margin-top: 8px;
+}
+
+.photo-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  margin-top: 8px;
+  border: 2px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
 }
 
 input[type='checkbox'] {
@@ -264,6 +304,7 @@ button.small {
 }
 
 .photo figcaption {
+  margin-top: 8px;
   color: var(--muted);
   font-size: 0.95rem;
 }
@@ -303,6 +344,11 @@ fieldset.plain {
   display: block;
   font-weight: 400;
   color: var(--muted);
+}
+
+/* Always on the page, so a screen reader hears it when the text changes */
+.fill-status:empty {
+  margin: 0;
 }
 
 /* Save and lock stay in view while the long form scrolls */
@@ -405,11 +451,6 @@ textarea {
   align-items: center;
   font-size: 0.9rem;
   margin-bottom: 4px;
-}
-
-.preview .graph {
-  max-width: 720px;
-  margin-bottom: 12px;
 }
 
 .confirm {
@@ -645,8 +686,9 @@ button.danger {
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  margin-bottom: 1.25rem;
 }
-.login-title h1 { margin: 0; font-size: 1.6rem; }
+.login-title :is(h1, h2) { margin: 0; font-size: 1.6rem; }
 .login-lock,
 .password-row svg {
   flex: none;

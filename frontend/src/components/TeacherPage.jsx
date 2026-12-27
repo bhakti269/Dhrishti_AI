@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
+import { canOpenCamera, fileSize, openCamera, preparePhoto, snapshot } from '../lib/photo.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import ResultsPage from './ResultsPage.jsx'
 import ReviewScreen from './ReviewScreen.jsx'
@@ -119,23 +120,114 @@ function GraphList({ lang }) {
   )
 }
 
+// Only a phone or tablet opens its camera app from a file input: "phone".
+// A laptop would show its file window again, so the page shows the laptop's
+// camera itself: "laptop". With neither there is no camera button.
+const cameraKind = () => ('capture' in document.createElement('input') ? 'phone' : canOpenCamera() ? 'laptop' : null)
+
+const OWN_ERRORS = ['chooseFirst', 'photoUnreadable', 'cameraBlocked', 'cameraFailed'] // the rest come from the backend
+
 function Upload({ health, lang }) {
   const t = TEACHER[lang]
-  const [file, setFile] = useState(null)
+  const [photo, setPhoto] = useState(null) // { file, width, height, url }
+  const [preparing, setPreparing] = useState(false)
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [camera] = useState(cameraKind)
+  const [live, setLive] = useState(null) // the laptop camera's picture, while it is open
+  const cameraInput = useRef(null)
+  const galleryInput = useRef(null)
+  const video = useRef(null)
+  const takeButton = useRef(null)
+  const focusBack = useRef(false)
+  const onPage = useRef(true)
+  const waiting = busy || preparing
+
+  // The preview holds the photo in memory until it is let go.
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo])
+
+  useEffect(() => {
+    onPage.current = true
+    return () => {
+      onPage.current = false
+    }
+  }, [])
+
+  // Show the laptop camera, and switch it off (its light too) when it is
+  // closed or the teacher leaves the page.
+  useEffect(() => {
+    if (!live) return
+    video.current.srcObject = live
+    return () => live.getTracks().forEach((track) => track.stop())
+  }, [live])
+
+  // The camera's buttons are gone once it closes: put the keyboard back on
+  // the button that opened it, as soon as that button can be used again.
+  useEffect(() => {
+    if (!focusBack.current || live || waiting) return
+    focusBack.current = false
+    takeButton.current?.focus()
+  }, [live, waiting])
+
+  async function openLive() {
+    setError('')
+    try {
+      const stream = await openCamera()
+      // The teacher may have left while the browser asked for permission.
+      if (onPage.current) setLive(stream)
+      else stream.getTracks().forEach((track) => track.stop())
+    } catch (err) {
+      setError(err.name === 'NotAllowedError' ? 'cameraBlocked' : 'cameraFailed')
+    }
+  }
+
+  function closeLive() {
+    focusBack.current = true
+    setLive(null)
+  }
+
+  async function snap() {
+    try {
+      const file = await snapshot(video.current)
+      closeLive()
+      pick(file)
+    } catch (err) {
+      closeLive()
+      setError(err.message)
+    }
+  }
+
+  async function pick(file) {
+    if (!file) return
+    setError('')
+    setPreparing(true)
+    try {
+      const ready = await preparePhoto(file)
+      setPhoto({ ...ready, url: URL.createObjectURL(ready.file) })
+    } catch (err) {
+      setPhoto(null)
+      setError(err.message)
+    }
+    setPreparing(false)
+  }
+
+  function chosen(e) {
+    const file = e.target.files[0]
+    e.target.value = '' // so the same photo can be chosen again
+    pick(file)
+  }
 
   async function submit(e) {
     e.preventDefault()
-    if (!file) {
+    if (!photo) {
       setError('chooseFirst')
       return
     }
     setBusy(true)
     setError('')
     try {
-      const record = await api.upload(file, question)
+      const record = await api.upload(photo.file, question)
       window.location.hash = `#/teacher/${record.id}`
     } catch (err) {
       setError(err.message)
@@ -149,10 +241,60 @@ function Upload({ health, lang }) {
       <h2 id="upload-title">{t.uploadTitle}</h2>
       <p className="hint">{t.supportedHelp}</p>
       <form onSubmit={submit}>
-        <label className="stack">
-          <span>{t.photoLabel}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] ?? null)} />
-        </label>
+        {/* A photo can also be dropped on this area */}
+        <div
+          className="photo-pick"
+          role="group"
+          aria-labelledby="photo-label"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (!waiting) pick(e.dataTransfer.files[0])
+          }}
+        >
+          <p id="photo-label" className="photo-label">
+            {t.photoLabel}
+          </p>
+          {live ? (
+            <div className="camera-live" onKeyDown={(e) => e.key === 'Escape' && closeLive()}>
+              {/* Not mirrored, so the words on the page can be read */}
+              <video ref={video} autoPlay playsInline muted aria-label={t.cameraView} />
+              <p className="hint">{t.cameraTips}</p>
+              <div className="row-buttons">
+                <button type="button" className="primary" autoFocus onClick={snap}>
+                  {t.cameraSnap}
+                </button>
+                <button type="button" onClick={closeLive}>
+                  {t.cameraClose}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="row-buttons">
+              {camera && (
+                <button
+                  ref={takeButton}
+                  type="button"
+                  disabled={waiting}
+                  onClick={camera === 'phone' ? () => cameraInput.current.click() : openLive}
+                >
+                  {t.takePhoto}
+                </button>
+              )}
+              <button type="button" disabled={waiting} onClick={() => galleryInput.current.click()}>
+                {t.choosePhoto}
+              </button>
+            </div>
+          )}
+          {/* capture opens the back camera straight away; without it the phone shows its photos */}
+          <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={chosen} />
+          <input ref={galleryInput} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={chosen} />
+          {!live && <p className="hint">{camera === 'phone' ? t.photoTips : t.dropHint}</p>}
+          <p role="status" className="photo-status">
+            {preparing ? t.photoPreparing : photo ? t.photoReady(fileSize(photo.file.size)) : ''}
+          </p>
+          {photo && <img className="photo-preview" src={photo.url} alt={t.photoPreviewAlt} />}
+        </div>
         <label className="stack">
           <span>{t.questionLabel}</span>
           <textarea
@@ -165,11 +307,11 @@ function Upload({ health, lang }) {
         </label>
         <p className="hint">{t.readBy(health ? reader : '…')}</p>
         {health?.extractor === 'mock' && <p className="hint">{t.demoMode}</p>}
-        <button className="primary" type="submit" disabled={busy}>
+        <button className="primary" type="submit" disabled={waiting}>
           {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">
-          {error === 'chooseFirst' ? t.chooseFirst : teacherMessage(error, lang)}
+          {OWN_ERRORS.includes(error) ? t[error] : teacherMessage(error, lang)}
         </p>
       </form>
     </section>

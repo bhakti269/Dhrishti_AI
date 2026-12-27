@@ -128,6 +128,20 @@ def check_port(port):
             raise RuntimeError(f"Cannot use localhost:{port}. Stop any existing app using that port and retry. ({exc})") from exc
 
 
+def wifi_address():
+    """This computer's address on the Wi-Fi or hotspot, which a phone can open."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        try:
+            # Sends nothing: it only asks which network card would be used.
+            sock.connect(("192.0.2.1", 80))
+            address = sock.getsockname()[0]
+        except OSError:
+            address = ""
+    if not address or address.startswith("127."):
+        raise RuntimeError("--phone needs a network. Connect this computer to Wi-Fi or to the phone's hotspot, then retry.")
+    return address
+
+
 def wait_until_ready(process, url, timeout=45):
     opener = build_opener(ProxyHandler({}))
     deadline = time.monotonic() + timeout
@@ -154,6 +168,22 @@ def stop(processes):
             process.wait()
 
 
+def remove_temporary(temporary, timeout=10):
+    """Delete the judge's temporary folder.
+
+    On Windows the virtual environment's Python runs the server in a second
+    process, which can hold the database for a moment after it was stopped.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return temporary.cleanup()
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.2)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -161,6 +191,7 @@ def main():
     modes.add_argument("--verify", action="store_true", help="Run the isolated judge smoke check and exit.")
     parser.add_argument("--live", action="store_true", help="Use Gemini extraction with backend/.env credentials.")
     parser.add_argument("--live-tutor", action="store_true", help="Also enable Gemini tutoring (requires --live).")
+    parser.add_argument("--phone", action="store_true", help="Also let a phone on the same Wi-Fi open the app, to photograph a graph. Uses the built frontend.")
     parser.add_argument("--setup-only", action="store_true", help="Install/check dependencies without starting servers.")
     parser.add_argument("--skip-install", action="store_true", help="Require installed dependencies; do not download anything.")
     parser.add_argument("--backend-port", type=int, default=8000)
@@ -169,6 +200,8 @@ def main():
     judge = args.judge or args.verify
     if judge and (args.live or args.live_tutor or args.setup_only):
         parser.error("--judge/--verify cannot be combined with --live, --live-tutor or --setup-only")
+    if args.phone and (args.verify or args.setup_only):
+        parser.error("--phone cannot be combined with --verify or --setup-only")
     if args.live_tutor and not args.live:
         parser.error("--live-tutor requires --live")
     if not all(1024 <= port <= 65535 for port in (args.backend_port, args.frontend_port)) or args.backend_port == args.frontend_port:
@@ -197,6 +230,9 @@ def main():
         configured = judge or run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_TEACHER_PASSWORD')))"],
                          BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
         env["DRISHTI_ALLOWED_ORIGINS"] = f"http://localhost:{args.frontend_port},{frontend_url}"
+        phone_url = f"http://{wifi_address()}:{args.frontend_port}" if args.phone else ""
+        if phone_url:
+            env["DRISHTI_ALLOWED_ORIGINS"] += "," + phone_url
         admin_configured = judge or run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_ADMIN_PASSWORD')))"], BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
         frontend_env = {k: v for k, v in env.items() if k not in {"DRISHTI_TEACHER_PASSWORD", "DRISHTI_TEMP_TEACHER_PASSWORD", "DRISHTI_ADMIN_PASSWORD", "DRISHTI_TEMP_ADMIN_PASSWORD", "GEMINI_API_KEY"}}
         if args.live:
@@ -207,8 +243,11 @@ def main():
         for port in (args.backend_port, args.frontend_port):
             check_port(port)
         vite = str(FRONTEND / "node_modules/vite/bin/vite.js")
-        if judge:
-            print("Building the judge frontend...", flush=True)
+        # A phone gets the built app, like a judge: the development server
+        # also serves source files, so it stays on this computer only.
+        built = judge or args.phone
+        if built:
+            print("Building the frontend...", flush=True)
             run([node, vite, "build"], FRONTEND, env=frontend_env)
         backend = subprocess.Popen(
             [str(PYTHON), "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(args.backend_port)],
@@ -220,7 +259,8 @@ def main():
             raise RuntimeError("Backend started in the wrong mode.")
         # Start Vite directly to avoid leaving an npm child process running on exit.
         frontend = subprocess.Popen(
-            [node, vite, *(["preview"] if judge else []), "--host", "127.0.0.1", "--strictPort", "--port", str(args.frontend_port)],
+            [node, vite, *(["preview"] if built else []), "--host", "0.0.0.0" if args.phone else "127.0.0.1",
+             "--strictPort", "--port", str(args.frontend_port)],
             cwd=FRONTEND, env=frontend_env | {"GEMINI_API_KEY": "", "DRISHTI_BACKEND_PORT": str(args.backend_port)},
         )
         processes.append(frontend)
@@ -235,6 +275,10 @@ def main():
         print("\nDrishti AI is ready!", flush=True)
         print(f"Mode: {'Gemini extraction' if args.live else 'Demo (mock extraction, no Gemini key)'}; tutor: {health['tutor']}")
         print(f"Student: {frontend_url}/#/\nTeacher: {frontend_url}/#/teacher\nAPI:     {backend_url}/docs")
+        if phone_url:
+            print(f"Phone:   {phone_url}/#/teacher  (on the same Wi-Fi, or with this computer on the phone's hotspot)")
+            print("         Anyone on that network can open the app while it runs. Teacher pages still need the password.")
+            print("         If the phone cannot open it, allow Node.js in the firewall for private networks.")
         if judge:
             print("Judge rehearsal only: temporary data is discarded on exit. Participant sessions are disabled.")
         if judge or not configured:
@@ -257,7 +301,7 @@ def main():
     finally:
         stop(processes)
         if temporary is not None:
-            temporary.cleanup()
+            remove_temporary(temporary)
 
 
 if __name__ == "__main__":

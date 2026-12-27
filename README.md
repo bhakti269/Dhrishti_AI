@@ -135,12 +135,37 @@ free-tier key; check privacy requirements before involving real learners.
 The health endpoint reports the mode but never the key. A configured key does not
 guarantee that the provider's model, quota or network is available.
 
+### Add a graph from a phone
+
+1. Put the phone and this computer on the same Wi-Fi. If the Wi-Fi blocks devices from
+   seeing each other (many public networks do), turn on the phone's hotspot and connect
+   the computer to it instead.
+2. Start with `python3.13 run.py --phone` (add `--live` for Gemini reading). The launcher
+   prints a **Phone** address such as `http://192.168.1.23:5173/#/teacher`.
+3. Open that address in the phone's browser and sign in as the teacher.
+4. Under **Upload a graph** press **Take a photo** (opens the back camera) or
+   **Choose a photo** (the phone's saved photos). Check the preview, type the question
+   and press **Upload and read**.
+
+The browser makes a large photo smaller (at most 1600 pixels on its longer side) before
+sending it, so a 12 to 200 megapixel photo uploads quickly and is not refused for its size.
+With `--phone` anyone on that network can open the app while it runs; teacher pages still
+need the password. The phone gets the built app, not the development server. The first
+time, Windows may ask to allow Node.js through the firewall: allow it for private networks.
+The microphone needs HTTPS on a phone, so voice input stays a computer feature here.
+
+On the computer itself, **Take a photo** shows the laptop's own camera on the page: hold the
+page up to it, press **Take the photo now**, and check the preview. A laptop camera has far
+less detail than a phone's, so use the phone for small print.
+
 ### Setup, troubleshooting and tests
 
 - `python3.13 run.py --verify --skip-install`: build the frontend, run an isolated end-to-end HTTP smoke check and exit.
 - `python3.13 run.py`: persistent local demo/development and consented pilot workflow (offline tutor).
 - `python3.13 run.py --setup-only`: install/check dependencies without starting.
 - `python3.13 run.py --skip-install`: validate existing dependencies and start without package downloads.
+- `python3.13 run.py --phone`: also let a phone open the app, so a teacher can photograph a graph
+  (see [Add a graph from a phone](#add-a-graph-from-a-phone)). Works with `--live` and `--judge`.
 - If ports 8000/5173 are busy, stop your earlier servers or run
   `python3.13 run.py --judge --backend-port 8001 --frontend-port 5174`.
 - If your default Python is too old, use the explicit Python 3.13 command above.

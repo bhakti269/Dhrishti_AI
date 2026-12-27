@@ -28,19 +28,34 @@ const UNIT_WORDS = {
   m: { en: ['metre', 'metres'], hi: 'मीटर', kn: 'ಮೀಟರ್' },
 }
 
+// Other ways a textbook or a teacher writes the same units
+const UNIT_SPELLINGS = {
+  minutes: ['min', 'mins', 'minute'],
+  seconds: ['s', 'sec', 'secs', 'second'],
+  hours: ['h', 'hr', 'hrs', 'hour'],
+  km: ['kilometre', 'kilometres', 'kilometer', 'kilometers'],
+  m: ['metre', 'metres', 'meter', 'meters'],
+}
+
+function wordsForUnit(unit) {
+  const text = unit.trim().toLowerCase()
+  const name = Object.keys(UNIT_WORDS).find((u) => u === text || UNIT_SPELLINGS[u].includes(text))
+  return UNIT_WORDS[name]
+}
+
 function formatNumber(n) {
   return String(Math.round(n * 100) / 100)
 }
 
 export function unitWord(unit, value, lang) {
-  const words = UNIT_WORDS[unit]
+  const words = wordsForUnit(unit)
   if (!words) return unit
   if (lang !== 'en') return words[lang]
   return value === 1 ? words.en[0] : words.en[1]
 }
 
 export function unitName(unit, lang) {
-  const words = UNIT_WORDS[unit]
+  const words = wordsForUnit(unit)
   if (!words) return unit
   return lang === 'en' ? words.en[1] : words[lang]
 }
