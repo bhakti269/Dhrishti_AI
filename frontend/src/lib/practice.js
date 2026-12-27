@@ -122,7 +122,7 @@ export const PRACTICE_WORDS = {
     shortcutHelp: 'Shortcuts work when the graph player has focus. You can always use Tab to reach the buttons.',
     steps: [
       { title: 'Get to know the graph', instruction: 'Use Graph info or I to read the title, axes and units. A higher pitch represents a higher distance reading, not a faster speed.' },
-      { title: 'Explore the graph', instruction: 'Use Play or Space to hear the graph from start to end. Press it again to pause. If you prefer text, turn on Table mode and read the table instead.' },
+      { title: 'Explore the graph', instruction: 'Use Play or Space to hear the graph from start to end. Press it again to pause. With headphones, the sound goes from your left ear to your right ear. That shows time passing, not something moving. If you prefer text, turn on Table mode and read the table instead.' },
       { title: 'Read individual values', instruction: 'Use the Next reading and Previous reading buttons or the arrow keys to move between exact time and distance readings.' },
       { title: 'Make the player work for you', instruction: 'Use Slow speed for more listening time, Table mode for readings without tones, and turn App voice off if you prefer your screen reader. In a lesson, A moves to the answer box and H asks for a hint.' },
     ],
@@ -152,7 +152,7 @@ export const PRACTICE_WORDS = {
     shortcutHelp: 'ग्राफ़ प्लेयर पर फ़ोकस होने पर शॉर्टकट काम करते हैं। बटनों तक जाने के लिए Tab दबा सकते हैं।',
     steps: [
       { title: 'ग्राफ़ को जानें', instruction: 'ग्राफ़ जानकारी या I से शीर्षक, अक्ष और इकाइयाँ सुनें। ऊँचा सुर अधिक दूरी बताता है, अधिक चाल नहीं।' },
-      { title: 'ग्राफ़ को सुनें', instruction: 'चलाएँ या Space से ग्राफ़ शुरू से अंत तक सुनें। रोकने के लिए फिर दबाएँ। यदि लिखित रीडिंग पसंद हैं, तालिका मोड चालू करके रीडिंग पढ़ें।' },
+      { title: 'ग्राफ़ को सुनें', instruction: 'चलाएँ या Space से ग्राफ़ शुरू से अंत तक सुनें। रोकने के लिए फिर दबाएँ। हेडफ़ोन में आवाज़ बाएँ कान से दाएँ कान की ओर जाती है। यह समय का बीतना बताती है, किसी चीज़ का चलना नहीं। यदि लिखित रीडिंग पसंद हैं, तालिका मोड चालू करके रीडिंग पढ़ें।' },
       { title: 'अलग-अलग रीडिंग पढ़ें', instruction: 'अगली और पिछली रीडिंग के बटन या तीर वाली कुंजियों से समय और दूरी की सही रीडिंग पर जाएँ।' },
       { title: 'अपनी पसंद के अनुसार प्लेयर बदलें', instruction: 'अधिक समय के लिए धीमी गति चुनें, बिना सुर के रीडिंग के लिए तालिका मोड चुनें। स्क्रीन रीडर के लिए ऐप की आवाज़ बंद करें। पाठ में A से उत्तर बॉक्स में जाएँ और H से संकेत माँगें।' },
     ],
@@ -182,7 +182,7 @@ export const PRACTICE_WORDS = {
     shortcutHelp: 'ಗ್ರಾಫ್ ಪ್ಲೇಯರ್ ಮೇಲೆ ಫೋಕಸ್ ಇದ್ದಾಗ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು ಕೆಲಸ ಮಾಡುತ್ತವೆ. ಬಟನ್‌ಗಳಿಗೆ ಹೋಗಲು Tab ಬಳಸಬಹುದು.',
     steps: [
       { title: 'ಗ್ರಾಫ್ ಪರಿಚಯ', instruction: 'ಗ್ರಾಫ್ ಮಾಹಿತಿ ಅಥವಾ I ಬಳಸಿ ಶೀರ್ಷಿಕೆ, ಅಕ್ಷಗಳು ಮತ್ತು ಏಕಮಾನಗಳನ್ನು ಕೇಳಿ. ಎತ್ತರದ ಸ್ವರವು ಹೆಚ್ಚಿನ ದೂರವನ್ನು ಸೂಚಿಸುತ್ತದೆ, ಹೆಚ್ಚಿನ ವೇಗವನ್ನಲ್ಲ.' },
-      { title: 'ಗ್ರಾಫ್ ಅನ್ವೇಷಿಸಿ', instruction: 'ಪ್ಲೇ ಅಥವಾ Space ಬಳಸಿ ಗ್ರಾಫ್ ಅನ್ನು ಆರಂಭದಿಂದ ಕೊನೆಯವರೆಗೆ ಕೇಳಿ. ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲು ಮತ್ತೆ ಒತ್ತಿ. ಪಠ್ಯ ಬೇಕಾದರೆ ಟೇಬಲ್ ಮೋಡ್ ಆನ್ ಮಾಡಿ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಓದಿ.' },
+      { title: 'ಗ್ರಾಫ್ ಅನ್ವೇಷಿಸಿ', instruction: 'ಪ್ಲೇ ಅಥವಾ Space ಬಳಸಿ ಗ್ರಾಫ್ ಅನ್ನು ಆರಂಭದಿಂದ ಕೊನೆಯವರೆಗೆ ಕೇಳಿ. ತಾತ್ಕಾಲಿಕವಾಗಿ ನಿಲ್ಲಿಸಲು ಮತ್ತೆ ಒತ್ತಿ. ಹೆಡ್‌ಫೋನ್‌ನಲ್ಲಿ ಧ್ವನಿ ಎಡ ಕಿವಿಯಿಂದ ಬಲ ಕಿವಿಗೆ ಸಾಗುತ್ತದೆ. ಇದು ಸಮಯ ಕಳೆಯುವುದನ್ನು ತೋರಿಸುತ್ತದೆ, ಯಾವುದೋ ಚಲಿಸುವುದನ್ನಲ್ಲ. ಪಠ್ಯ ಬೇಕಾದರೆ ಟೇಬಲ್ ಮೋಡ್ ಆನ್ ಮಾಡಿ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಓದಿ.' },
       { title: 'ಪ್ರತ್ಯೇಕ ರೀಡಿಂಗ್‌ಗಳನ್ನು ಓದಿ', instruction: 'ಮುಂದಿನ ಹಾಗೂ ಹಿಂದಿನ ರೀಡಿಂಗ್ ಬಟನ್‌ಗಳನ್ನು ಅಥವಾ ಬಾಣದ ಕೀಗಳನ್ನು ಬಳಸಿ ಸಮಯ ಮತ್ತು ದೂರದ ನಿಖರ ರೀಡಿಂಗ್‌ಗಳ ನಡುವೆ ಚಲಿಸಿ.' },
       { title: 'ಪ್ಲೇಯರ್ ಅನ್ನು ನಿಮ್ಮ ಅನುಕೂಲಕ್ಕೆ ಬದಲಿಸಿ', instruction: 'ಹೆಚ್ಚು ಕೇಳುವ ಸಮಯಕ್ಕಾಗಿ ನಿಧಾನ ವೇಗ, ಸ್ವರವಿಲ್ಲದ ರೀಡಿಂಗ್‌ಗಳಿಗಾಗಿ ಟೇಬಲ್ ಮೋಡ್ ಬಳಸಿ. ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಬಳಸಿದರೆ ಆ್ಯಪ್ ಧ್ವನಿ ಆಫ್ ಮಾಡಿ. ಪಾಠದಲ್ಲಿ A ಒತ್ತಿ ಉತ್ತರದ ಬಾಕ್ಸ್‌ಗೆ ಹೋಗಿ ಮತ್ತು H ಒತ್ತಿ ಸುಳಿವು ಕೇಳಿ.' },
     ],

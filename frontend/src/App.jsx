@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
 import { TEACHER, teacherMessage } from './lib/teacherWords.js'
-import { contrastAvailable, contrastVersion, withFrequencies } from './lib/sonify.js'
+import { contrastAvailable, contrastVersion, panAtX, withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
@@ -313,7 +313,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     setPlayheadX(notes[k].x)
     try {
-      engine.playTone(notes[k].freq)
+      engine.playTone(notes[k].freq, panAtX(notes, notes[k].x))
     } catch (error) {
       if (!practice) throw error
       setTableMode(true)

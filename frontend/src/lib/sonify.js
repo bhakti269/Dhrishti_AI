@@ -43,6 +43,21 @@ export function freqAtX(notes, x) {
   return last.freq
 }
 
+// How far to each side the sound goes (1 would be one ear only). Kept below 1
+// so a student who listens with one earbud still hears the whole graph.
+export const PAN_WIDTH = 0.7
+
+// Where x is heard between the ears: the first reading on the left, the last
+// on the right. Always measured on the whole graph, so a replayed section or a
+// single reading is heard at its own place.
+export function panAtX(notes, x) {
+  const first = notes[0].x
+  const last = notes[notes.length - 1].x
+  if (!(last > first)) return 0
+  const t = Math.min(Math.max((x - first) / (last - first), 0), 1)
+  return PAN_WIDTH * (2 * t - 1)
+}
+
 // Positions of the soft clicks that mark each unit on the time axis.
 export function tickXs(fromX, toX, step) {
   if (![fromX, toX, step].every(Number.isFinite) || !(step > 0) || fromX + step <= fromX) return []
