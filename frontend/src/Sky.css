@@ -1,0 +1,81 @@
+/* Shared student, educator and account surfaces */
+html { scroll-padding-bottom: 7rem }
+body { background: radial-gradient(ellipse at 75% 0%,var(--tint),transparent 52rem),var(--bg); min-height:100vh }
+a { color:var(--brand) }
+.topbar { border-bottom:1px solid var(--line); box-shadow:0 3px 15px #163b7608 }
+.topbar-inner { gap:12px 20px; max-width:1280px }
+.topbar :focus-visible { outline-color:var(--accent) }
+.brand { font-weight:850; letter-spacing:-.045em; color:var(--heading); margin-right:12px }
+.brand-mark { background:linear-gradient(135deg,#13a8ee,#164bd0); border-radius:13px; stroke:white; padding:4px }
+.modes,.account-nav,.hands { display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0 }
+.modes { margin-right:auto; font-size:1rem }
+.modes a[aria-current=page] { color:var(--brand); background:var(--tint) }
+.account-nav { font-size:1rem; overflow-wrap:anywhere }
+.account-signin,.account-nav button { border-radius:12px; font-weight:700; padding:10px 19px; text-decoration:none; background:var(--brand); color:var(--on-brand); border:0 }
+.account-nav button:hover:not(:disabled) { color:var(--brand) }
+.runtime-status:not(.unavailable) { color:var(--muted); background:var(--tint); border-color:var(--line) }
+.app { padding:28px 24px 110px }
+.app .page-head h1 { font-size:clamp(1.65rem,3vw,2.4rem); letter-spacing:-.035em; font-weight:800 }
+button,select { min-height:44px; border-width:1px; border-radius:12px; font-weight:600 }
+button { transition:background .16s, box-shadow .16s }
+button.primary { box-shadow:0 4px 10px #1458a51c }
+button:disabled { cursor:default; opacity:.7 }
+.app :is(.player,.player-controls,.card,.practice-card,.help,.tutor,.teacher-login,.account-card,.evidence-card,.graph-list) {
+  background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:0 8px 24px #0d387008
+}
+.app .practice-card,.auth-intro {
+  background:radial-gradient(circle at 100% 0,transparent 0 65px,#53bdf329 66px 94px,transparent 95px 115px,#53bdf31c 116px 143px,transparent 144px),linear-gradient(110deg,var(--surface),var(--tint));
+  padding:22px 26px
+}
+.practice-card h2 { margin-top:0; font-size:1.45rem }
+.practice-card p { max-width:72ch }
+.start .field { flex:1 1 28rem }
+.start select { flex:1; min-width:min(100%,16rem); padding:14px; color:var(--brand) }
+.question { border:0; border-radius:16px; background:var(--tint); padding:16px 22px }
+.question h2,.group-title,.teacher h2 { color:var(--brand) }
+.question p { font-size:clamp(1.15rem,2vw,1.45rem) }
+.workspace.solo { display:block }
+.listen-side,.player,.group,.group-buttons,.workspace > * { min-width:0 }
+.player { overflow:auto }
+.status { font-size:1.15rem; padding:16px 20px; border-width:1px }
+.group { padding:16px 2px; grid-template-columns:minmax(0,1fr) }
+.group-title { font-size:1.03rem }
+.group-buttons button { padding:10px; overflow-wrap:anywhere }
+kbd { border:1px solid; font-size:.78em }
+@media(min-width:980px){
+  .solo .listen-side { display:grid; grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr); gap:20px; align-items:start }
+  .solo .player-controls { margin:0; padding:4px 20px }
+  .solo .group-buttons { display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .solo .group-buttons button:last-child:nth-child(odd) { grid-column:1/-1 }
+}
+.hands { margin:0 0 16px; font-size:1rem; color:var(--muted) }
+.hands summary { cursor:pointer; font-weight:750; color:var(--brand); padding:10px 14px; border-radius:12px; background:var(--surface); border:1px solid var(--border) }
+.hands details[open] { padding:14px; background:var(--surface); border-radius:16px; max-width:76ch }
+.hands button { margin:6px 6px 0 0 }
+.mic-off { color:var(--danger); border-color:currentColor }
+.launcher,.tutor.floating { position:fixed; z-index:20; right:clamp(12px,3vw,48px); bottom:22px; max-width:calc(100vw - 24px) }
+button.launcher { background:linear-gradient(120deg,#026bad,#2541bf); color:white; border:2px solid white; border-radius:40px; padding:13px 22px; box-shadow:0 8px 24px #163f9340 }
+.launcher span { font-size:1.35rem; margin-right:6px }
+.tutor[hidden] { display:none }
+.app .tutor.floating { width:26rem; max-height:85dvh; overflow:auto; display:block; box-shadow:0 16px 65px #102f6750; border-top:5px solid var(--brand); animation:arrive .22s ease-out }
+.app .tutor.floating[hidden] { display:none }
+@keyframes arrive { from { opacity:0;transform:translateY(24px) } }
+.dismiss { float:right; font-size:1.5rem; padding:2px 14px; margin-left:10px }
+.turns { overflow:auto; max-height:32vh; overflow-wrap:anywhere }
+.auth-page { display:grid; grid-template-columns:1fr 1fr; max-width:980px; align-items:center; gap:28px; margin-top:5vh }
+.auth-intro { border-radius:28px }
+.auth-orb { font-size:3rem; color:var(--brand) }
+.teacher-login,.account-card { padding:26px; width:100%; min-width:0 }
+.account-create,.account-row { display:flex; flex-wrap:wrap; align-items:end; gap:16px; padding:16px 0; overflow-wrap:anywhere }
+.account-row + .account-row { border-top:1px solid var(--line) }
+:is(.teacher-login,.account-create,.account-row) .field { display:grid; gap:6px; font-size:1rem; flex:1 1 13rem; min-width:0 }
+:is(.teacher-login,.account-create,.account-row) input:not([type=checkbox]) { font:inherit; font-weight:450; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); padding:12px; min-width:0; width:100% }
+@media(max-width:960px){
+  .topbar { position:static }
+  .auth-page { grid-template-columns:minmax(0,1fr); margin-top:0 }
+  .modes { order:3; width:100% }
+  .app { padding:18px 12px 108px }
+  .app .practice-card { padding:16px }
+  .topbar .language span { position:absolute; clip-path:inset(100%) }
+  .readings td,.readings th { padding:7px }
+}
