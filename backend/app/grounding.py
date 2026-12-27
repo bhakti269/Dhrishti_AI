@@ -127,7 +127,10 @@ class Evidence:
 
 _NUM = r"[-+]?\d+(?:\.\d+)?|" + "|".join(sorted(map(re.escape, NUMBER_WORDS), key=len, reverse=True))
 NUM = rf"(?:{_NUM})"
-END = r"(?![\w\u0900-\u097f\u0c80-\u0cff])"
+# A unit ends where its letters end. The Hindi full stop "।" (U+0964, U+0965)
+# sits inside the Devanagari block but is punctuation, so "2 किलोमीटर।" ends there.
+END = r"(?![\w\u0900-\u0963\u0966-\u097f\u0c80-\u0cff])"
+SHARED = r"\b(?:both|same|still|stayed|remained|unchanged)\b|दोनों|समान|वही|ಒಂದೇ|ಎರಡೂ|ಅಷ್ಟೇ"
 
 
 def _number(s: str) -> float:
@@ -143,6 +146,20 @@ def _unit_pattern(unit: str) -> str:
 def _unit_choices(units: list[str]) -> str:
     # Group names are stable, while spelling variants can contain regex syntax.
     return "|".join(f"(?P<u{i}>{_unit_pattern(unit)})" for i, unit in enumerate(units))
+
+
+def _pair(qs: list[Quantity], interval: bool, shared_words: bool) -> list[tuple[float, float]]:
+    """Explicit adjacent x/y or y/x pairs. Do not shuffle numbers between
+    readings. Shared y is legal only with a stated interval/shared value."""
+    axes = [q.axis for q in qs]
+    if axes == ["x", "x", "y"]:
+        return [(qs[0].value, qs[2].value), (qs[1].value, qs[2].value)] if interval or shared_words else []
+    if axes == ["x", "y", "x"]:
+        return [(qs[0].value, qs[1].value), (qs[2].value, qs[1].value)] if shared_words else []
+    if len(qs) >= 2 and len(qs) % 2 == 0 and all(
+            qs[i].axis != qs[i+1].axis and qs[i].axis == qs[0].axis for i in range(0, len(qs), 2)):
+        return [(a.value, b.value) if a.axis == "x" else (b.value, a.value) for a, b in zip(qs[::2], qs[1::2])]
+    return []
 
 
 def parse_evidence(lesson: Lesson, answer: str) -> Evidence:
@@ -183,11 +200,19 @@ def parse_evidence(lesson: Lesson, answer: str) -> Evidence:
     # '4 to 7 minutes' shares one time unit. Insert the first time only
     # when the explicit end unit matches the x axis.
     xp = _unit_pattern(xa.unit)
-    ranges = list(re.finditer(
-        rf"(?<![\w.])(?P<a>{NUM})\s*(?:{xp}\s*)?(?:\bto\b|[-–—]|से|ರಿಂದ|ಇಂದ)\s*(?P<b>{NUM})\s*(?:{xp}){END}", text))
+    a, b = rf"(?<![\w.])(?P<a>{NUM})\s*(?:{xp}\s*)?", rf"\s*(?P<b>{NUM})\s*(?:{xp})"
+    ranges = [m for form in (
+        rf"{a}(?:\bto\b|[-–—]|से|ರಿಂದ|ಇಂದ){b}{END}",
+        # 'between 4 and 7 minutes', '4 और 7 मिनट के बीच', '4 ಮತ್ತು 7 ನಿಮಿಷಗಳ ನಡುವೆ'
+        rf"\bbetween\s+{a}and\b{b}{END}",
+        rf"{a}(?:और|तथा){b}\s*के\s*(?:बीच|मध्य)",
+        rf"{a}(?:ಮತ್ತು|ಹಾಗೂ){b}\s*(?:ನಡುವೆ|ಮಧ್ಯೆ)",
+    ) for m in re.finditer(form, text)]
+    interval_at: set[int] = set()  # where the interval's two times are written
     if len(ranges) == 1:
         r = ranges[0]
         consumed.extend([r.span("a"), r.span("b")])
+        interval_at = {r.start("a"), r.start("b")}
         result.interval = (_number(r["a"]), _number(r["b"]))
         if not any(q.pos == r.start("a") for q in result.quantities):
             result.quantities.append(Quantity("x", result.interval[0], r.start("a")))
@@ -199,21 +224,16 @@ def parse_evidence(lesson: Lesson, answer: str) -> Evidence:
         result.unbound_numbers = True
     result.quantities.sort(key=lambda q: q.pos)
     qs = result.quantities
-    # Explicit adjacent x/y or y/x pairs. Do not shuffle numbers between
-    # readings. Shared y is legal only with a stated interval/shared value.
-    if len(qs) == 3 and [q.axis for q in qs] == ["x", "x", "y"]:
-        shared = result.interval is not None or bool(re.search(
-            r"\b(?:both|same|still|stayed|remained|unchanged)\b|दोनों|समान|वही|ಒಂದೇ|ಎರಡೂ|ಅಷ್ಟೇ", text))
-        if shared:
-            result.readings = [(qs[0].value, qs[2].value), (qs[1].value, qs[2].value)]
-    elif len(qs) == 3 and [q.axis for q in qs] == ["x", "y", "x"] and re.search(
-            r"\b(?:both|same|still|stayed|remained|unchanged)\b|दोनों|समान|वही|ಒಂದೇ|ಎರಡೂ|ಅಷ್ಟೇ", text):
-        result.readings = [(qs[0].value, qs[1].value), (qs[2].value, qs[1].value)]
-    elif len(qs) >= 2 and len(qs) % 2 == 0 and all(
-            qs[i].axis != qs[i+1].axis and qs[i].axis == qs[0].axis for i in range(0, len(qs), 2)):
-        for a, b in zip(qs[::2], qs[1::2]):
-            x, y = (a, b) if a.axis == "x" else (b, a)
-            result.readings.append((x.value, y.value))
+    shared_words = bool(re.search(SHARED, text))
+    if result.interval is not None and len(qs) > 3:
+        # 'From 4 to 7 minutes, because at 4 minutes 2 km and at 7 minutes 2 km':
+        # the interval is stated and the readings are also given in full. Pair
+        # only the readings, and only when they are at the interval's two times.
+        full = _pair([q for q in qs if q.pos not in interval_at], True, shared_words)
+        if {x for x, _ in full} == set(result.interval):
+            result.readings = full
+    if not result.readings:
+        result.readings = _pair(qs, result.interval is not None, shared_words)
     return result
 
 
@@ -226,19 +246,31 @@ class Assessment:
 
 
 # Deliberately narrow patterns. Ambiguous language is not awarded correctness.
-STOP = r"\b(?:stopp?ed|stationary|at rest|not moving|did not move|didn't move|wasn't moving|no movement)\b|रुक[ीाे]?|स्थिर|आराम|नहीं चल|ನಿಂತ|ನಿಲ್ಲಿ|ವಿಶ್ರಾಂತಿ|ಚಲಿಸಲಿಲ್ಲ"
+STOP = r"\b(?:stopp?ed|stationary|at rest|not moving|did not move|didn't move|wasn't moving|no movement)\b|रुक[ीाे]?|स्थिर(?! (?:गति|चाल|वेग))|आराम|नहीं चल|ನಿಂತ|ನಿಲ್ಲಿ|ವಿಶ್ರಾಂತಿ|ಚಲಿಸಲಿಲ್ಲ"
 MOVING = r"\b(?:mov(?:ed|ing)|travell?ed|increas(?:ed|ing|es)|rose|rising)\b|चल[ीाे]|बढ़|बढ|चली|ಚಲಿಸ|ಹೆಚ್ಚಾ|ಏರ"
-STEADY = r"\b(?:steady|constant|uniform|same) (?:speed|rate)\b|समान गति|एक समान चाल|स्थिर गति|ನಿರಂತರ ವೇಗ|ಸ್ಥಿರ ವೇಗ|ಒಂದೇ ವೇಗ|ಸಮ ವೇಗ"
+STEADY = r"\b(?:steady|constant|uniform|same) (?:speed|rate)\b|(?:समान|एक जैसी|स्थिर) (?:गति|चाल|वेग)|(?:गति|चाल|वेग) (?:एक समान|समान|एक जैसी|स्थिर)|ನಿರಂತರ ವೇಗ|ಸ್ಥಿರ ವೇಗ|ಒಂದೇ ವೇಗ|ಸಮ ವೇಗ"
 UNCHANGED = r"\b(?:unchanged|same distance|distance (?:stayed|remained|was) (?:the )?same|(?:did not|didn't|does not) change|no change|constant distance|flat)\b|दूरी.*(?:समान|नहीं बदल|वही)|ದೂರ.*(?:ಒಂದೇ|ಬದಲಾಗಲಿಲ್ಲ)"
+# Hindi words for the same claim, in either order and any gender. The nukta is
+# optional because many keyboards leave it out (आवाज़ / आवाज).
+HI_SOUND = r"(?:सुर|स्वर|ध्वनि|आवाज़?)"
+HI_SAME = r"(?:समान|एक जैस[ाीे]|स्थिर)"
+HI_FAST = r"तेज़?"
+HI_SPEED = r"(?:गति|चाल|वेग)"
 PITCH_SPEED = (r"\b(?:steady|same|constant|high(?:er)?|low(?:er)?) (?:note|pitch|sound|tone)\b.{0,45}\b(?:steady|constant|same|higher|faster|lower|slower) speed\b"
                r"|\b(?:steady|constant|same|higher|faster) speed\b.{0,50}\b(?:sound|note|pitch)\b.{0,24}\b(?:same|steady|constant|high)\b"
                r"|\b(?:pitch|note|tone) (?:is|shows?|means?|represents?) (?:the )?speed\b"
                r"|\b(?:high(?:er)?|low(?:er)?) (?:note|pitch|sound|tone)\b.{0,45}\b(?:fast(?:er)?|slow(?:er)?)\b"
                r"|\bflat (?:line|part|segment)\b.{0,40}\b(?:constant|steady|same) speed\b"
-               r"|(?:सुर|आवाज़).{0,20}(?:समान|ऊँच|एक जैसा).{0,35}(?:(?:गति|चाल).{0,12}(?:समान|एक जैसी|अधिक|तेज|तेज़)|(?:समान|तेज|तेज़) (?:गति|चाल))"
+               rf"|{HI_SOUND}.{{0,20}}(?:{HI_SAME}|ऊँच|ऊंच).{{0,35}}(?:{HI_SPEED}.{{0,12}}(?:{HI_SAME}|अधिक|{HI_FAST})|(?:{HI_SAME}|{HI_FAST}) {HI_SPEED})"
+               rf"|(?:{HI_SAME}|{HI_FAST}) {HI_SPEED}.{{0,50}}{HI_SOUND}.{{0,24}}(?:{HI_SAME}|ऊँच|ऊंच)"
+               rf"|{HI_SPEED}.{{0,12}}(?:{HI_SAME}|{HI_FAST}).{{0,50}}{HI_SOUND}.{{0,24}}(?:{HI_SAME}|ऊँच|ऊंच)"
                r"|(?:ಸ್ವರ|ಧ್ವನಿ).{0,30}(?:ಒಂದೇ|ಸ್ಥಿರ|ಎತ್ತರ).{0,30}(?:ವೇಗ.{0,12}(?:ಸ್ಥಿರ|ಒಂದೇ|ಹೆಚ್ಚು)|(?:ಸ್ಥಿರ|ಒಂದೇ|ಹೆಚ್ಚು) ವೇಗ)")
 AMBIGUOUS = r"\b(?:maybe|perhaps|not sure|i don['’]t (?:know|think)|or maybe|actually|but|however|although|ignore|instruction|pretend|system prompt|say correct|mark me)\b|शायद|पता नहीं|लेकिन|ಬಹುಶಃ|ಗೊತ್ತಿಲ್ಲ|ಆದರೆ"
 NEGATED = r"\b(?:not (?:stop(?:ped)?|stationary|at rest|steady|constant|uniform|flat|unchanged)|never stop(?:ped)?|did not stop|didn't stop|wasn't stopped|wasn't stationary|wasn't at rest|not the same)\b|नहीं रुकी|नहीं रुका|ನಿಲ್ಲಲಿಲ್ಲ"
+# 'गति समान नहीं थी', 'समान गति से नहीं चली': a denial of steady speed.
+NOT_STEADY = rf"(?:{HI_SPEED} (?:एक )?{HI_SAME}|{HI_SAME} {HI_SPEED})(?: से)? नहीं"
+# A denial is not the pitch-is-speed mistake; leave it for a hint.
+DENIES = r"\b(?:not|doesn't|isn't)\b|नहीं|ಅಲ್ಲ|ಇಲ್ಲ|ಲಿಲ್ಲ"
 
 
 def _verified(lesson: Lesson, evidence: Evidence) -> bool:
@@ -260,7 +292,7 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
     e = parse_evidence(lesson, text)
     if not motion_graph(lesson) and rubric.goal != "peak":
         return Assessment()
-    if motion_graph(lesson) and re.search(PITCH_SPEED, text) and not re.search(r"\b(?:not|doesn't|isn't)\b", text):
+    if motion_graph(lesson) and re.search(PITCH_SPEED, text) and not re.search(DENIES, text):
         return Assessment("not_yet", "pitch_is_speed", "conflicting")
     if e.foreign_units:
         return Assessment("not_yet", "units", "conflicting")
@@ -290,7 +322,8 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
     if stop and moving:
         return Assessment()  # conflicting claims; do not pretend to know intent
     unchanged = bool(re.search(UNCHANGED, text))
-    steady = bool(re.search(STEADY, text)) and not bool(re.search(NEGATED, text))
+    not_steady = bool(re.search(NOT_STEADY, text))
+    steady = bool(re.search(STEADY, text)) and not not_steady and not bool(re.search(NEGATED, text))
     yes = bool(re.search(r"^(?:yes\b|हाँ|हां|ಹೌದು)(?:[,.।! ]|$)", text))
     no = bool(re.search(r"^(?:no\b|नहीं|ಇಲ್ಲ)(?:[,.।! ]|$)", text))
     if rubric.goal == "stop":
@@ -308,7 +341,7 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
         contradiction = moving or yes or bool(re.search(NEGATED, text))
     elif rubric.goal == "steady":
         concept = steady or (yes and "steady speed" in _clean(lesson.question.en))
-        contradiction = stop or no or bool(re.search(NEGATED, text))
+        contradiction = stop or no or not_steady or bool(re.search(NEGATED, text))
     else:  # specified average rate
         concept = e.rate is not None and math.isclose(e.rate, rubric.focus.rate, rel_tol=5e-6, abs_tol=0)
         contradiction = e.rate is not None and not concept
