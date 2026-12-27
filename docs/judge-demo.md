@@ -54,7 +54,8 @@ Optional Kannada TTS is verified if its model is installed.
 | 3:25–4:35 | While signed in, start a Rehearsal / demo pilot for fictional code DEMO1. Sign out in the teacher view (use a second tab), explore, finish the answer. Sign back in and mark correctness and two readings. | Tutor verdict and teacher assessment are separate. |
 | 4:35–5:00 | Open teacher Pilot results, show rehearsal export and switch to Participant study evidence. | Demo records do not count; actual pilot remains pending. |
 
-Use headphones if practical. Typing works without microphone permissions.
+Use headphones if practical: the graph then travels from the left ear to the right as time
+passes. Record the demo video in stereo to keep this. Typing works without microphone permissions.
 If browser voices are missing, use table mode and the visible text;
 the optional Kannada Piper model can be installed in advance (README).
 Use the browser's screen reader only if it has been rehearsed on the actual machine.
@@ -90,7 +91,7 @@ without a backend once the frontend is loaded.
 |---|---|
 | The prototype is runnable keylessly | Launcher and isolated end-to-end smoke check |
 | Published lessons are human-verified | Review/lock gate, revision and authentication tests; built-in reference tables |
-| Real extraction accuracy | **Pending:** mock evaluation is not a model accuracy measurement. See [extraction evaluation](extraction-evaluation.md). |
+| Real extraction accuracy | **Partly measured:** live Gemini run on 10 evenly lit test images, 9/10 handled correctly and 30/30 readings exact. The other 40 views (tilt, blur, dim light) and real camera photos are pending. See [extraction evaluation](extraction-evaluation.md). |
 | Accessible workflow | Implemented controls, browser accessibility/reflow checks documented in [accessibility validation](accessibility-validation.md); manual assistive-technology sessions pending. |
 | Learning improvement | **Pending:** consented 5-learner, 15-task pilot; see [study protocol](pilot-study-protocol.md). No fabricated or rehearsal results count. |
 | Live provider and voice | Optional; check actual credentials, quotas, network and device before recording. |

@@ -1,15 +1,20 @@
 import HandsFree from './components/HandsFree.jsx'
-import { help } from './lib/commands.js'
+import { HELP } from './lib/commands.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
 import { TEACHER, teacherMessage } from './lib/teacherWords.js'
-import { contrastAvailable, contrastVersion, withFrequencies } from './lib/sonify.js'
+import { contrastAvailable, contrastVersion, panAtX, withFrequencies } from './lib/sonify.js'
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
 import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
+import { loadPlace, savePlace } from './lib/place.js'
+import { restingRobot, robotPose } from './lib/robot.js'
+import { VOICE } from './lib/voiceWords.js'
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
+import AssistantButton from './components/AssistantButton.jsx'
+import Icon from './components/Icon.jsx'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
 import PracticeGuide from './components/PracticeGuide.jsx'
@@ -49,6 +54,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const tutorMode = health?.tutor ?? null
   const judgeMode = health?.judge_mode === true
   const [listening, setListening] = useState(false)
+  const [place, setPlace] = useState(loadPlace) // the assistant button's side and height
+  const movePlace = (next) => {
+    savePlace(next)
+    setPlace(next)
+  }
   const [voiceNote, setVoiceNote] = useState('')
   const speakTimer = useRef(null)
   const playerRef = useRef(null)
@@ -88,6 +98,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const mode = voiceMode === 'local' || (voiceMode === 'cloud' && useCloud) ? voiceMode : null
   const floating = coachingOn && !pilot
   function cancelInput() {
+    if (stopListening.current) setVoiceNote('') // it said "Listening"
     stopListening.current?.cancel()
     stopListening.current = null
     setListening(false)
@@ -124,6 +135,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   function voiceCommand({ action, value, wake }) {
     if (pilotBusy || pilot?.source === 'participant') return
     const say = text => announce(() => text)
+    const tell = key => announce(l => VOICE[l][key])
     if (wake && floating) openTutor(false)
     if (action === 'keyboard shortcuts') {
       document.querySelector('details.help').open = true
@@ -132,7 +144,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const lessons = [...SAMPLES, ...teacherGraphs]
     const pos = lessons.findIndex(item => item.id === graphId)
     const selectLesson = i => {
-      if (practice || pilot || !lessons[i]) return say('Lesson unavailable.')
+      if (practice || pilot || !lessons[i]) return tell('noLesson')
       changeGraph(lessons[i].id)
     }
     const lesson = action.match(/^(?:open|select|go to) lesson (.+)$/)
@@ -143,8 +155,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     const readStep = () => announce(l => PRACTICE_WORDS[l].steps[practice.step].instruction)
     const actions = {
-      wake: () => say('I’m listening. Say play, repeat question, or help.'),
-      help: () => say(help),
+      wake: () => tell('woke'),
+      help: () => announce(l => HELP[l]),
       'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
       'read feedback': () => say(tutor.turns.filter(turn => turn.role === 'tutor').at(-1)?.text || message),
       'repeat': () => say(message),
@@ -169,18 +181,17 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       ...(!practice && !tutor.busy && {
         hint: askHint, compare: playContrast, 'dictate answer': toggleListening,
         draft: () => { openTutor(false); setAnswer(value.slice(0,600)); announce(l => UI[l].youSaid(value)) },
-        'clear answer': () => { setAnswer(''); say('Answer cleared.') },
+        'clear answer': () => { setAnswer(''); tell('cleared') },
         'read answer': () => say(answer || t.emptyAnswer),
-        'submit answer': () => { openTutor(false); if (!coachingOn) return say('Say save final answer.'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
+        'submit answer': () => { openTutor(false); if (!coachingOn) return tell('saveFinal'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
         ...(pilot && { 'save final answer': finishPilot }),
       }),
     }
     const aliases = { 'play graph':'play', 'play the graph':'play', 'read the next reading':'next', 'read the previous reading':'previous', 'read all':'play', resume:'play', stop:'pause', 'give me a hint':'hint',
-      'read question':'repeat question', 'voice commands':'help', 'चलाओ':'play', 'रुको':'pause', 'अगला':'next',
-      'पिछला':'previous', 'संकेत':'hint', 'ಮುಂದೆ':'next', 'ಹಿಂದೆ':'previous', 'ನಿಲ್ಲಿಸಿ':'pause', 'ಸುಳಿವು':'hint' }
+      'read question':'repeat question', 'voice commands':'help' }
     const key = Object.hasOwn(aliases, action) ? aliases[action] : action.replace(/ reading$/, '').replace(/^switch to /,'')
     if (Object.hasOwn(actions,key)) actions[key]()
-    else say('Command unavailable. Say help, or say ask followed by your question.')
+    else tell('unknown')
   }
 
   const voiceInputAvailable = canListen(mode) && pilot?.source !== 'participant'
@@ -312,7 +323,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     setPlayheadX(notes[k].x)
     try {
-      engine.playTone(notes[k].freq)
+      engine.playTone(notes[k].freq, panAtX(notes, notes[k].x))
     } catch (error) {
       if (!practice) throw error
       setTableMode(true)
@@ -1076,11 +1087,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                 <p className="group-title" id="group-listen">{t.groupListen}</p>
                 <div className="group-buttons">
                   <button className="primary play" onClick={togglePlay}>
-                    {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
+                    <Icon name={!inTable && playing ? 'pause' : 'play'} />{inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
                   </button>
-                  <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
-                  <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
-                  <button onClick={info}>{t.info} <kbd>I</kbd></button>
+                  <button onClick={() => step(index - 1)}><Icon name="previous" />{t.prev} <kbd>←</kbd></button>
+                  <button onClick={() => step(index + 1)}><Icon name="next" />{t.next} <kbd>→</kbd></button>
+                  <button onClick={info}><Icon name="info" />{t.info} <kbd>I</kbd></button>
                 </div>
               </div>
               {!inTable && (
@@ -1089,7 +1100,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   <div className="group-buttons">
                     <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
                     <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
-                    <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
+                    <button onClick={replaySection}><Icon name="replay" />{t.replay} <kbd>R</kbd></button>
                   </div>
                 </div>
               )}
@@ -1098,15 +1109,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                 <div className="group-buttons">
                   {!inTable && (
                     <button onClick={toggleSpeed} aria-pressed={slow}>
-                      {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+                      <Icon name="speed" />{slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
                     </button>
                   )}
                   <button onClick={toggleVoice} aria-pressed={!appVoice}>
-                    {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
+                    <Icon name={appVoice ? 'voiceOn' : 'voiceOff'} />{appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
                   </button>
                   {!pilot && (
                     <button onClick={toggleTable} aria-pressed={tableMode}>
-                      {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
+                      <Icon name="table" />{tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
                     </button>
                   )}
                 </div>
@@ -1115,8 +1126,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
           </div>
 
-          {!practice && <section id="assistant" hidden={floating && !panel} className={floating ? 'tutor floating' : 'tutor'} aria-labelledby="tutor-title" onKeyDown={e => { if (floating && e.key === 'Escape') closeTutor() }}>
-            {floating && <button className="dismiss" aria-label="Close assistant" onClick={closeTutor}>×</button>}
+          {!practice && <section id="assistant" hidden={floating && !panel} className={floating ? `tutor floating ${place.side}` : 'tutor'} aria-labelledby="tutor-title" onKeyDown={e => { if (floating && e.key === 'Escape') closeTutor() }}>
+            {floating && <button className="dismiss" aria-label={VOICE[lang].closeAssistant} onClick={closeTutor}>×</button>}
+            {coachingOn && <img className="robot" src={`/robot/${robotPose(tutor, listening)}.webp`} alt="" width="104" height="104" />}
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
             <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
             {pilot?.source === 'participant' && <p className="hint-text">{TEACHER[lang].noAnswerHelp}</p>}
@@ -1160,11 +1172,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                     aria-pressed={listening}
                     disabled={tutor.busy}
                   >
-                    <span aria-hidden="true">🎤</span> {listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
+                    <Icon name={listening ? 'stop' : 'speak'} />{listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
                   </button>
                 )}
                 <button type="submit" className="primary" disabled={listening || tutor.busy || pilotBusy}>
-                  {coachingOn ? t.send : t.saveFinal}
+                  {coachingOn ? <><Icon name="send" />{t.send}</> : t.saveFinal}
                 </button>
               </div>
               <p className="voice-note" aria-live={appVoice ? 'off' : 'polite'}>
@@ -1176,12 +1188,17 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
               {!voiceInputAvailable && <p className="note">{pilot?.source === 'participant' ? TEACHER[lang].participantVoiceOff : t.noListen}</p>}
               {coachingOn && (
                 <button onClick={askHint} disabled={listening || tutor.busy}>
-                  {t.hint} <kbd>H</kbd>
+                  <Icon name="hint" />{t.hint} <kbd>H</kbd>
                 </button>
               )}
               {coachingOn && !inTable && tutor.offerContrast && contrastAvailable(graph.points) && (
                 <button onClick={playContrast}>
                   {t.contrast} <kbd>C</kbd>
+                </button>
+              )}
+              {floating && (
+                <button type="button" onClick={() => movePlace({ ...place, side: place.side === 'left' ? 'right' : 'left' })}>
+                  <Icon name={place.side === 'left' ? 'toRight' : 'toLeft'} />{place.side === 'left' ? VOICE[lang].toRight : VOICE[lang].toLeft}
                 </button>
               )}
               {coachingOn && tutor.level > 0 && (
@@ -1208,7 +1225,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
           </section>}
         </div>
 
-        {floating && !panel && <button className="primary launcher" aria-controls="assistant" aria-expanded={panel} onClick={() => openTutor()}><span aria-hidden="true">✦</span> {t.tutorTitle}</button>}
+        {floating && !panel && <AssistantButton place={place} onPlace={movePlace} onOpen={() => openTutor()} picture={`/robot/${restingRobot()}.webp`}>{t.tutorTitle}</AssistantButton>}
         <details className="help">
           <summary>{t.keysTitle}</summary>
           <p className="shortcut-note">{PRACTICE_WORDS[lang].shortcutHelp}</p>

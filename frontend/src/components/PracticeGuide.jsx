@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import Icon from './Icon.jsx'
 import { PRACTICE_STEPS, PRACTICE_WORDS } from '../lib/practice.js'
 import { UI } from '../lib/words.js'
 
@@ -26,7 +27,7 @@ export default function PracticeGuide({
         <div className="practice-actions">
           <button ref={introRef} className="primary" type="button" disabled={disabled} onClick={onStart}>{words.start}</button>
           <button type="button" onClick={onDismiss} disabled={disabled}>{words.skip}</button>
-          <button type="button" onClick={onVoice} aria-pressed={!appVoice}>{appVoice ? t.voiceOn : t.voiceOff}</button>
+          <button type="button" onClick={onVoice} aria-pressed={!appVoice}><Icon name={appVoice ? 'voiceOn' : 'voiceOff'} />{appVoice ? t.voiceOn : t.voiceOff}</button>
         </div>
       </section>
     )
@@ -49,7 +50,7 @@ export default function PracticeGuide({
         {!ready && <button className="primary" type="button" onClick={() => onTry(PRACTICE_STEPS[stepIndex])}>{action}</button>}
         <button type="button" onClick={onFocus}>{words.focus}</button>
         {appVoice && <button type="button" onClick={onRead}>{words.read}</button>}
-        <button type="button" onClick={onVoice} aria-pressed={!appVoice}>{appVoice ? t.voiceOn : t.voiceOff}</button>
+        <button type="button" onClick={onVoice} aria-pressed={!appVoice}><Icon name={appVoice ? 'voiceOn' : 'voiceOff'} />{appVoice ? t.voiceOn : t.voiceOff}</button>
       </div>
       {!ready && <p className="practice-feedback" role="status">{session.tried ? words.tried : words.pending}</p>}
       <div className="practice-actions practice-navigation">

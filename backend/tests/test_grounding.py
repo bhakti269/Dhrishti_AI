@@ -62,6 +62,30 @@ CASES = [
     ("motion-object", "en", "The distance is unchanged from 0 to 10 minutes at 3 km.", "correct", "none"),
     ("motion-walker", "en", "Yes, 0 seconds 20 m and 5 seconds 30 m.", "correct", "none"),
     ("motion-delivery-cycle", "en", "The cyclist stopped from 9 to 12 minutes at 4 km.", "correct", "none"),
+    # The interval and both readings in full.
+    ("bus-a", "en", "It stopped from 4 to 7 minutes because at 4 minutes the distance was 2 km and at 7 minutes it was also 2 km.", "correct", "none"),
+    ("bus-a", "hi", "बस 4 से 7 मिनट तक रुकी क्योंकि 4 मिनट पर दूरी 2 किलोमीटर और 7 मिनट पर भी 2 किलोमीटर थी।", "correct", "none"),
+    ("bus-a", "kn", "ಬಸ್ 4 ರಿಂದ 7 ನಿಮಿಷ ನಿಂತಿತ್ತು, ಏಕೆಂದರೆ 4 ನಿಮಿಷದಲ್ಲಿ ದೂರ 2 ಕಿಲೋಮೀಟರ್ ಮತ್ತು 7 ನಿಮಿಷದಲ್ಲಿ 2 ಕಿಲೋಮೀಟರ್ ಇತ್ತು.", "correct", "none"),
+    ("bus-a", "en", "It stopped from 4 to 7 minutes because at 4 minutes it was 2 km and at 7 minutes it was 3 km.", "not_yet", "wrong_reading"),
+    ("bus-a", "en", "It stopped from 2 to 4 minutes because at 4 minutes it was 2 km and at 7 minutes it was 2 km.", "not_yet", "wrong_interval"),
+    # 'Between 4 and 7' is the same interval as 'from 4 to 7'.
+    ("bus-a", "en", "It stopped between 4 and 7 minutes because the distance stayed 2 km.", "correct", "none"),
+    ("bus-a", "hi", "बस 4 और 7 मिनट के बीच रुकी, दूरी 2 किलोमीटर थी।", "correct", "none"),
+    ("bus-a", "kn", "ಬಸ್ 4 ಮತ್ತು 7 ನಿಮಿಷಗಳ ನಡುವೆ ನಿಂತಿತ್ತು, ದೂರ 2 ಕಿಲೋಮೀಟರ್.", "correct", "none"),
+    ("bus-a", "en", "It stopped between 4 and 7 minutes at 3 km.", "not_yet", "wrong_reading"),
+    # The Hindi full stop straight after a unit.
+    ("bus-a", "hi", "बस रुकी। 4 मिनट पर 2 किलोमीटर और 7 मिनट पर 2 किलोमीटर।", "correct", "none"),
+    ("bus-a", "hi", "बस 4 से 7 मिनट तक रुकी, दूरी 3 किलोमीटर।", "not_yet", "wrong_reading"),
+    ("bus-a", "hi", "बस रुकी 4 7 2।", None, "none"),
+    # Hindi pitch-is-speed: either order, any gender, with or without the nukta.
+    ("bus-a", "hi", "बस स्थिर गति से चली क्योंकि आवाज़ एक जैसी रही।", "not_yet", "pitch_is_speed"),
+    ("bus-a", "hi", "आवाज एक जैसी थी इसलिए बस की गति एक जैसी थी।", "not_yet", "pitch_is_speed"),
+    ("bus-a", "hi", "बस 4 से 7 मिनट तक रुकी, दूरी 2 किलोमीटर रही, इसलिए आवाज़ एक जैसी थी।", "correct", "none"),
+    # 'स्थिर' alone is at rest; 'स्थिर गति' and 'समान चाल' are steady speed.
+    ("bus-a", "hi", "बस 4 से 7 मिनट तक स्थिर थी, दूरी 2 किलोमीटर थी।", "correct", "none"),
+    ("motion-walker", "hi", "हाँ, समान चाल से, 0 सेकंड पर 20 मीटर और 5 सेकंड पर 30 मीटर।", "correct", "none"),
+    ("motion-walker", "hi", "स्थिर गति थी, 0 सेकंड पर 20 मीटर और 5 सेकंड पर 30 मीटर।", "correct", "none"),
+    ("motion-walker", "hi", "गति समान नहीं थी, 0 सेकंड पर 20 मीटर और 5 सेकंड पर 30 मीटर।", "not_yet", "wrong_trend"),
 ]
 
 

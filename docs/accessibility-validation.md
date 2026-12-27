@@ -40,11 +40,35 @@ npm run test:accessibility
 The final command runs the optional isolated Chromium smoke script with Node
 22+ and an installed Chrome (or set CHROME_BIN). It starts its own mock/offline
 servers with temporary ports, browser profile and SQLite database and removes
-them on exit. This environment prevented launching a new headless Chrome
-process, so the automated browser command itself could not complete here.
-Its main checks were instead performed in an actual Chrome tab using the
-existing browser connection as documented above. Unit/HTTP tests, lint and
-build were executed normally.
+them on exit.
+
+## Automated browser run
+
+The results in the first table came from an earlier inspection in an actual
+Chrome tab, when the automated command could not complete. The command has
+since been run on 27 December 2026, on Windows 11 with Node 22.17.0 and
+headless Chrome 156.0.8078.80, against the app code at commit 100e6af.
+
+**Result:** three runs in a row each passed all 7 checks and exited with 0. No
+temporary folder or process from the runs was left behind.
+
+| Check | What the script confirms |
+|---|---|
+| Keyboard bypass | Tab reaches the skip link first; Enter moves focus to the main content |
+| Guided practice | Practice heading receives focus; I counts as the practice action; Tab leaves the player; exit returns to the lesson |
+| Screen-reader mode and table | V makes the status a polite live region; T shows the table; Right moves the current row to 2; Chrome's accessibility tree exposes the table and its Time column header |
+| Languages | Document language changes for Hindi, Kannada and English, and the table keeps a caption |
+| Narrow screen and contrast | No sideways page scroll at 320 CSS px; five representative colour pairs meet 4.5:1 for text and 3:1 for focus, in light and dark |
+| Teacher evidence | Teacher signs in; the evidence page opens at 0/15 and "Evidence incomplete" |
+| Study consent and finish | Start stays disabled until consent is ticked; the baseline shows the table without microphone or tutor conversation; saving an answer ends the task |
+
+The script itself had to be corrected first: how it presses Enter, one mistyped
+selector after teacher sign-in, and its cleanup on Windows. The app was not
+changed to make it pass.
+
+This is an engineering check. No screen reader was running and nobody listened
+to the speech or graph sounds. The study check used an invented answer under
+the code L1 in a temporary database, not a real participant.
 
 ## Manual validation still required before claiming accessibility
 
@@ -56,7 +80,7 @@ technology rather than judging only the visual interface or browser tree.
 | VoiceOver on macOS + Safari/Chrome | Navigate headings, links, form labels, table captions; enter graph player and exit | Pending |
 | NVDA + Chrome/Firefox on Windows | Browse/focus modes, heading order, live message once, table navigation, shortcuts in player only | Pending |
 | Screen-reader speech interaction | With app voice off, ensure updates are spoken once and no duplicate audio; verify native buttons remain operable | Pending human listening |
-| App speech and graph sonification | Listen to notes, grid clicks, pause, replay, slow speed, compare rising and flat segments; confirm no overlap with announcements | Pending human listening |
+| App speech and graph sonification | Listen to notes, grid clicks, pause, replay, slow speed, compare rising and flat segments; with headphones, confirm the sound travels left to right and single readings are heard at their place; repeat with one earbud; confirm no overlap with announcements | Partial: on 27 December 2026 a team member heard the sound travel left to right on Bluetooth headphones, with Windows Mono audio off. Everything else pending human listening |
 | Localized speech | Actual English/Hindi/Kannada voices, fallback announcements, voice availability on test devices | Pending; optional local Kannada voice not set up on development machine |
 | Keyboard only end-to-end | Practice, change graph, play/step/mark, tutor/finish, return focus; no trap | Partial software checks passed; human end-to-end pending |
 | Magnification | 200% browser zoom and 400%/equivalent reflow; look for clipped controls, sticky headers, long Hindi/Kannada labels | 320px reflow observed; actual zoom manual test pending |

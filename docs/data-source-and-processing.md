@@ -22,6 +22,8 @@ This page explains where our data comes from and what we do with it, step by ste
 ### Source 1: Teacher uploads
 - Graphs come from school textbooks, mainly distance-time and similar line graphs in science and maths.
 - The teacher takes a phone photo of the page or uploads a scan (JPEG, PNG or WEBP, up to 10 MB).
+  On a phone the teacher page has **Take a photo** and **Choose a photo**; the browser first makes a
+  large photo smaller (at most 1600 pixels), so phone photos are never refused for their size.
 - The teacher also types the question for the class, for example *"When did bus A stop, and how do you know?"*
 
 ### Source 2: Test images with known answers

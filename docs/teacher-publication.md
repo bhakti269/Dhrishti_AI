@@ -71,8 +71,11 @@ for withdrawn lessons immediately.
 
 This is a single-teacher/local-pilot safeguard, not multi-school identity,
 individual teacher accounts, or tamper-proof audit logging. Sessions and login
-throttling are process-local. The launcher binds to loopback and uses HTTP;
-for network deployment use HTTPS, set `DRISHTI_TEACHER_COOKIE_SECURE=1`, configure
+throttling are process-local. The launcher binds to loopback and uses HTTP.
+Only `run.py --phone` opens the built frontend to the local Wi-Fi, still over
+HTTP, so a teacher's phone can photograph a graph: use it on a network you
+trust, such as the phone's own hotspot. The backend stays on loopback.
+For network deployment use HTTPS, set `DRISHTI_TEACHER_COOKIE_SECURE=1`, configure
 trusted origins, a strong secret, and an appropriate network/auth perimeter.
 A previously delivered lesson cannot be erased from a learner's memory or copied
 data. Retain only anonymized pilot data and never commit credentials or private

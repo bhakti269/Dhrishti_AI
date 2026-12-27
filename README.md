@@ -22,7 +22,8 @@ An AI Voice Assistant asks guiding questions and only explains the answer at the
 | Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
 | Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
 
-No real participant results or live extraction accuracy are claimed. See the
+No real participant results are claimed. Live graph reading has been measured on ten evenly lit
+test images only ([results and limits](docs/extraction-evaluation.md)). See the
 [judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
@@ -154,12 +155,37 @@ free-tier key; check privacy requirements before involving real learners.
 The health endpoint reports the mode but never the key. A configured key does not
 guarantee that the provider's model, quota or network is available.
 
+### Add a graph from a phone
+
+1. Put the phone and this computer on the same Wi-Fi. If the Wi-Fi blocks devices from
+   seeing each other (many public networks do), turn on the phone's hotspot and connect
+   the computer to it instead.
+2. Start with `python3.13 run.py --phone` (add `--live` for Gemini reading). The launcher
+   prints a **Phone** address such as `http://192.168.1.23:5173/#/teacher`.
+3. Open that address in the phone's browser and sign in as the teacher.
+4. Under **Upload a graph** press **Take a photo** (opens the back camera) or
+   **Choose a photo** (the phone's saved photos). Check the preview, type the question
+   and press **Upload and read**.
+
+The browser makes a large photo smaller (at most 1600 pixels on its longer side) before
+sending it, so a 12 to 200 megapixel photo uploads quickly and is not refused for its size.
+With `--phone` anyone on that network can open the app while it runs; teacher pages still
+need the password. The phone gets the built app, not the development server. The first
+time, Windows may ask to allow Node.js through the firewall: allow it for private networks.
+The microphone needs HTTPS on a phone, so voice input stays a computer feature here.
+
+On the computer itself, **Take a photo** shows the laptop's own camera on the page: hold the
+page up to it, press **Take the photo now**, and check the preview. A laptop camera has far
+less detail than a phone's, so use the phone for small print.
+
 ### Setup, troubleshooting and tests
 
 - `python3.13 run.py --verify --skip-install`: build the frontend, run an isolated end-to-end HTTP smoke check and exit.
 - `python3.13 run.py`: persistent local demo/development and consented pilot workflow (offline tutor).
 - `python3.13 run.py --setup-only`: install/check dependencies without starting.
 - `python3.13 run.py --skip-install`: validate existing dependencies and start without package downloads.
+- `python3.13 run.py --phone`: also let a phone open the app, so a teacher can photograph a graph
+  (see [Add a graph from a phone](#add-a-graph-from-a-phone)). Works with `--live` and `--judge`.
 - If ports 8000/5173 are busy, stop your earlier servers or run
   `python3.13 run.py --judge --backend-port 8001 --frontend-port 5174`.
 - If your default Python is too old, use the explicit Python 3.13 command above.
@@ -250,6 +276,8 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 
 - Time runs left to right: at normal speed, one grid step on the time axis lasts one second (two when slow).
 - The value is mapped to pitch in equal musical steps over two octaves (220 Hz to 880 Hz), because people hear pitch on a logarithmic scale.
+- With headphones or stereo speakers, the sound also travels from left to right: the first reading is on the left, the last on the right. A single reading or a replayed section is heard at its own place. Left to right shows time only, so the sound keeps travelling while the bus is stopped.
+- Both ears always get some of the sound, so one earbud is enough. With one earbud the graph gets louder or softer as it travels; turn on mono audio in the device's accessibility settings to avoid that.
 - A soft click marks each grid step on the time axis.
 - A flat part of the graph (the same value at two times) gives a steady tone.
 
@@ -296,17 +324,15 @@ The tutor first helps the learner reason. Each hint goes one step further (the h
 ## Accounts and hands-free learning
 
 Run `python3 run.py` from the repository root. Sign in at `#/login` with
-`admin` or `teacher` and the corresponding private password printed by the launcher.
+`teacher` and the private password printed by the launcher.
 To keep a bootstrap password set DRISHTI_ADMIN_PASSWORD or DRISHTI_TEACHER_PASSWORD
 in backend/.env (12–256 characters). Direct Uvicorn runs do not generate passwords.
-Use **Manage accounts** as admin to create named users, change their roles, disable
-access or reset passwords. Updates revoke that user's sessions. Managed accounts
-are configured at startup. Each runtime has its own accounts.db and eight-hour
+The app has no page for managing accounts: the `teacher` login is configured at
+startup. An `admin` login also exists and opens the same teacher pages. Each runtime has its own accounts.db and eight-hour
 sessions. Judge mode uses a temporary database. Keep runtime files private.
 
 Students and guests can explore published lessons and use the tutor. Teachers
-also manage graphs, publication and study results. Administrators additionally
-manage accounts. This is a shared local classroom with no per-school isolation.
+also manage graphs, publication and study results. This is a shared local classroom with no per-school isolation.
 
 Open **Voice controls → Enable hands-free** and grant microphone access on
 localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,
@@ -316,7 +342,8 @@ followed by a question to draft a tutor message. “Help” reads the command li
 After 30 seconds without a command use the wake phrase again. Enable once per
 page visit. Recognition pauses for hidden tabs, app speech and dictation.
 Participant studies keep voice input disabled. English has the full command set.
-Some common Hindi and Kannada commands and wake phrases are recognized too.
+Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and
+turning listening off. Say “मदद” or “ಸಹಾಯ” to hear them. A native reader still needs to check these phrases.
 
 - The browser can send ambient sound to its recognition provider. Installed
   browser speech packs are preferred. If the speech service fails, use **Install

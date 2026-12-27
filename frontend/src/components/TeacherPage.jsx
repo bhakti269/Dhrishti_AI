@@ -1,10 +1,12 @@
 import { Capture } from './Capture.jsx'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
+import { canOpenCamera, fileSize, openCamera, preparePhoto, snapshot } from '../lib/photo.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
+import Icon from './Icon.jsx'
 import ResultsPage from './ResultsPage.jsx'
-import ReviewScreen from './ReviewScreen.jsx'
+import ReviewScreen, { DeleteGraph } from './ReviewScreen.jsx'
 
 // Windows keeps the backend's Python in another place than a Mac or Linux.
 const VENV_PYTHON = navigator.userAgent.includes('Windows') ? '.venv\\Scripts\\python' : '.venv/bin/python'
@@ -21,10 +23,10 @@ export default function TeacherPage({ id, lang, judgeMode }) {
       </div>
       <nav className="tabs" aria-label={t.navLabel}>
         <a href="#/teacher" aria-current={id === 'results' ? undefined : id ? 'true' : 'page'}>
-          {t.navGraphs}
+          <Icon name="graphs" />{t.navGraphs}
         </a>
         <a href="#/teacher/results" aria-current={id === 'results' ? 'page' : undefined}>
-          {t.navResults}
+          <Icon name="results" />{t.navResults}
         </a>
       </nav>
       <main id="main-content" tabIndex={-1}>
@@ -45,6 +47,16 @@ function GraphList({ lang }) {
   const [graphs, setGraphs] = useState(null)
   const [health, setHealth] = useState(null)
   const [error, setError] = useState('')
+  const [deleted, setDeleted] = useState('') // the title of the graph deleted last
+  const heading = useRef(null)
+
+  function removed(graph) {
+    setGraphs((all) => all.filter((g) => g.id !== graph.id))
+    setDeleted(graphTitle(graph, lang))
+    heading.current?.focus() // the button that had the focus is gone
+  }
+
+  const reload = () => api.graphs().then(setGraphs, (e) => setError(e.message))
 
   useEffect(() => {
     Promise.all([api.health(), api.graphs()])
@@ -73,7 +85,8 @@ function GraphList({ lang }) {
     <>
       <Upload health={health} lang={lang} />
       <section aria-labelledby="graphs-title">
-        <h2 id="graphs-title">{t.yourGraphs}</h2>
+        <h2 id="graphs-title" ref={heading} tabIndex={-1}>{t.yourGraphs}</h2>
+        <p role="status" className="list-status">{deleted && t.graphDeleted(deleted)}</p>
         {waiting > 0 && <p>{t.waiting(waiting)}</p>}
         {graphs === null && <p>{t.loading}</p>}
         {graphs?.length === 0 && <p>{t.noGraphs}</p>}
@@ -85,6 +98,7 @@ function GraphList({ lang }) {
                 <th role="columnheader">{t.colGraph}</th>
                 <th role="columnheader">{t.colStatus}</th>
                 <th role="columnheader">{t.colUploaded}</th>
+                <th role="columnheader">{t.colDelete}</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -97,6 +111,20 @@ function GraphList({ lang }) {
                     <span className={`badge ${g.status}`}>{t.status[g.status] ?? g.status}</span>
                   </td>
                   <td role="cell">{teacherDate(g.created_at, lang)}</td>
+                  <td role="cell" className="delete-cell">
+                    {g.status === 'LOCKED' ? (
+                      <span className="hint">{t.deleteLocked}</span>
+                    ) : (
+                      <DeleteGraph
+                        id={g.id}
+                        revision={g.revision}
+                        lang={lang}
+                        title={graphTitle(g, lang)}
+                        onDeleted={() => removed(g)}
+                        onConflict={reload}
+                      />
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -120,9 +148,17 @@ function GraphList({ lang }) {
   )
 }
 
+// Only a phone or tablet opens its camera app from a file input: "phone".
+// A laptop would show its file window again, so the page shows the laptop's
+// camera itself: "laptop". With neither there is no camera button.
+const cameraKind = () => ('capture' in document.createElement('input') ? 'phone' : canOpenCamera() ? 'laptop' : null)
+
+const OWN_ERRORS = ['chooseFirst', 'photoUnreadable', 'cameraBlocked', 'cameraFailed'] // the rest come from the backend
+
 function Upload({ health, lang }) {
   const t = TEACHER[lang]
-  const [file, setFile] = useState(null)
+  const [photo, setPhoto] = useState(null) // { file, width, height, url }
+  const [preparing, setPreparing] = useState(false)
   const [crop, setCrop] = useState(null)
   const [result, setResult] = useState(null)
   const ready = result?.decision === 'ready' || (result?.decision === 'check' && result.confirmed)
@@ -134,10 +170,100 @@ function Upload({ health, lang }) {
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [camera] = useState(cameraKind)
+  const [live, setLive] = useState(null) // the laptop camera's picture, while it is open
+  const cameraInput = useRef(null)
+  const galleryInput = useRef(null)
+  const video = useRef(null)
+  const takeButton = useRef(null)
+  const chooseButton = useRef(null)
+  const focusBack = useRef(false)
+  const onPage = useRef(true)
+  const waiting = busy || preparing
+
+  // The preview holds the photo in memory until it is let go.
+  useEffect(() => () => photo && URL.revokeObjectURL(photo.url), [photo])
+
+  useEffect(() => {
+    onPage.current = true
+    return () => {
+      onPage.current = false
+    }
+  }, [])
+
+  // Show the laptop camera, and switch it off (its light too) when it is
+  // closed or the teacher leaves the page.
+  useEffect(() => {
+    if (!live) return
+    video.current.srcObject = live
+    return () => live.getTracks().forEach((track) => track.stop())
+  }, [live])
+
+  // The camera's buttons are gone once it closes: put the keyboard back on
+  // the button that opened it, as soon as that button can be used again.
+  useEffect(() => {
+    if (!focusBack.current || live || waiting) return
+    focusBack.current = false
+    takeButton.current?.focus()
+  }, [live, waiting])
+
+  async function openLive() {
+    setError('')
+    try {
+      const stream = await openCamera()
+      // The teacher may have left while the browser asked for permission.
+      if (onPage.current) setLive(stream)
+      else stream.getTracks().forEach((track) => track.stop())
+    } catch (err) {
+      setError(err.name === 'NotAllowedError' ? 'cameraBlocked' : 'cameraFailed')
+    }
+  }
+
+  function closeLive() {
+    focusBack.current = true
+    setLive(null)
+  }
+
+  async function snap() {
+    try {
+      const file = await snapshot(video.current)
+      closeLive()
+      pick(file)
+    } catch (err) {
+      closeLive()
+      setError(err.message)
+    }
+  }
+
+  async function pick(file) {
+    if (!file) return
+    setError('')
+    setPreparing(true)
+    try {
+      const ready = await preparePhoto(file)
+      setPhoto({ ...ready, url: URL.createObjectURL(ready.file) })
+    } catch (err) {
+      setPhoto(null)
+      setError(err.message)
+    }
+    setPreparing(false)
+  }
+
+  function removePhoto() {
+    setPhoto(null)
+    setError('')
+    chooseButton.current?.focus() // the remove button is gone
+  }
+
+  function chosen(e) {
+    const file = e.target.files[0]
+    e.target.value = '' // so the same photo can be chosen again
+    pick(file)
+  }
 
   async function submit(e) {
     e.preventDefault()
-    if (!file) {
+    if (!photo) {
       setError('chooseFirst')
       return
     }
@@ -183,7 +309,7 @@ function Upload({ health, lang }) {
           {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">
-          {error === 'chooseFirst' ? t.chooseFirst : teacherMessage(error, lang)}
+          {OWN_ERRORS.includes(error) ? t[error] : teacherMessage(error, lang)}
         </p>
       </form>
     </section>
