@@ -11,6 +11,7 @@ import { canListen, listen } from './lib/listen.js'
 import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
 import { VOICE } from './lib/voiceWords.js'
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
+import Icon from './components/Icon.jsx'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
 import PracticeGuide from './components/PracticeGuide.jsx'
@@ -1077,11 +1078,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                 <p className="group-title" id="group-listen">{t.groupListen}</p>
                 <div className="group-buttons">
                   <button className="primary play" onClick={togglePlay}>
-                    {inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
+                    <Icon name={!inTable && playing ? 'pause' : 'play'} />{inTable ? t.readAll : playing ? t.pause : t.play} <kbd>Space</kbd>
                   </button>
-                  <button onClick={() => step(index - 1)}>{t.prev} <kbd>←</kbd></button>
-                  <button onClick={() => step(index + 1)}>{t.next} <kbd>→</kbd></button>
-                  <button onClick={info}>{t.info} <kbd>I</kbd></button>
+                  <button onClick={() => step(index - 1)}><Icon name="previous" />{t.prev} <kbd>←</kbd></button>
+                  <button onClick={() => step(index + 1)}><Icon name="next" />{t.next} <kbd>→</kbd></button>
+                  <button onClick={info}><Icon name="info" />{t.info} <kbd>I</kbd></button>
                 </div>
               </div>
               {!inTable && (
@@ -1090,7 +1091,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   <div className="group-buttons">
                     <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
                     <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
-                    <button onClick={replaySection}>{t.replay} <kbd>R</kbd></button>
+                    <button onClick={replaySection}><Icon name="replay" />{t.replay} <kbd>R</kbd></button>
                   </div>
                 </div>
               )}
@@ -1099,15 +1100,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                 <div className="group-buttons">
                   {!inTable && (
                     <button onClick={toggleSpeed} aria-pressed={slow}>
-                      {slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
+                      <Icon name="speed" />{slow ? t.speedSlow : t.speedNormal} <kbd>S</kbd>
                     </button>
                   )}
                   <button onClick={toggleVoice} aria-pressed={!appVoice}>
-                    {appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
+                    <Icon name={appVoice ? 'voiceOn' : 'voiceOff'} />{appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
                   </button>
                   {!pilot && (
                     <button onClick={toggleTable} aria-pressed={tableMode}>
-                      {tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
+                      <Icon name="table" />{tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
                     </button>
                   )}
                 </div>
@@ -1161,11 +1162,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                     aria-pressed={listening}
                     disabled={tutor.busy}
                   >
-                    <span aria-hidden="true">🎤</span> {listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
+                    <Icon name={listening ? 'stop' : 'speak'} />{listening ? t.stopListening : t.speakAnswer} <kbd>M</kbd>
                   </button>
                 )}
                 <button type="submit" className="primary" disabled={listening || tutor.busy || pilotBusy}>
-                  {coachingOn ? t.send : t.saveFinal}
+                  {coachingOn ? <><Icon name="send" />{t.send}</> : t.saveFinal}
                 </button>
               </div>
               <p className="voice-note" aria-live={appVoice ? 'off' : 'polite'}>
@@ -1177,7 +1178,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
               {!voiceInputAvailable && <p className="note">{pilot?.source === 'participant' ? TEACHER[lang].participantVoiceOff : t.noListen}</p>}
               {coachingOn && (
                 <button onClick={askHint} disabled={listening || tutor.busy}>
-                  {t.hint} <kbd>H</kbd>
+                  <Icon name="hint" />{t.hint} <kbd>H</kbd>
                 </button>
               )}
               {coachingOn && !inTable && tutor.offerContrast && contrastAvailable(graph.points) && (
@@ -1209,7 +1210,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
           </section>}
         </div>
 
-        {floating && !panel && <button className="primary launcher" aria-controls="assistant" aria-expanded={panel} onClick={() => openTutor()}><span aria-hidden="true">✦</span> {t.tutorTitle}</button>}
+        {floating && !panel && <button className="primary launcher" aria-controls="assistant" aria-expanded={panel} onClick={() => openTutor()}><Icon name="assistant" />{t.tutorTitle}</button>}
         <details className="help">
           <summary>{t.keysTitle}</summary>
           <p className="shortcut-note">{PRACTICE_WORDS[lang].shortcutHelp}</p>

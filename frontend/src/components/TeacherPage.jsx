@@ -3,6 +3,7 @@ import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
 import { canOpenCamera, fileSize, openCamera, preparePhoto, snapshot } from '../lib/photo.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
+import Icon from './Icon.jsx'
 import ResultsPage from './ResultsPage.jsx'
 import ReviewScreen, { DeleteGraph } from './ReviewScreen.jsx'
 
@@ -21,10 +22,10 @@ export default function TeacherPage({ id, lang, judgeMode }) {
       </div>
       <nav className="tabs" aria-label={t.navLabel}>
         <a href="#/teacher" aria-current={id === 'results' ? undefined : id ? 'true' : 'page'}>
-          {t.navGraphs}
+          <Icon name="graphs" />{t.navGraphs}
         </a>
         <a href="#/teacher/results" aria-current={id === 'results' ? 'page' : undefined}>
-          {t.navResults}
+          <Icon name="results" />{t.navResults}
         </a>
       </nav>
       <main id="main-content" tabIndex={-1}>
@@ -311,11 +312,11 @@ function Upload({ health, lang }) {
                   disabled={waiting}
                   onClick={camera === 'phone' ? () => cameraInput.current.click() : openLive}
                 >
-                  {t.takePhoto}
+                  <Icon name="camera" />{t.takePhoto}
                 </button>
               )}
               <button ref={chooseButton} type="button" disabled={waiting} onClick={() => galleryInput.current.click()}>
-                {t.choosePhoto}
+                <Icon name="photo" />{t.choosePhoto}
               </button>
             </div>
           )}

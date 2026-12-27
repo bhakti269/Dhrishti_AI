@@ -19,7 +19,7 @@ export function SignIn({ lang, session, onLogin, defaultUsername = '', onRefresh
     finally { setPassword(''); setVisible(false); setBusy(false) }
   }
   return <main id="main-content" className="app auth-page" tabIndex={-1}>
-    <section className="auth-intro"><div className="auth-orb" aria-hidden="true">✦</div><h1>{t.title}</h1><p>{t.subtitle}</p></section>
+    <section className="auth-intro"><img className="auth-logo" src="/logo.png" alt="" width="112" height="112" /><h1>{t.title}</h1><p>{t.subtitle}</p></section>
     <section className="teacher-login" aria-labelledby="login-heading">
       <div className="login-title">
         <svg className="login-lock" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

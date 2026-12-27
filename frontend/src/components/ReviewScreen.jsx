@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import Icon from './Icon.jsx'
 import { api } from '../lib/api.js'
 import { AudioEngine } from '../lib/audioEngine.js'
 import { applyFills, fillJobs, hasAuto, runJobs } from '../lib/fillLanguages.js'
@@ -206,7 +207,7 @@ export default function ReviewScreen({ id, lang }) {
           </p>
           {record.status !== 'REVIEW_REQUIRED' && <p>{t.tryAgainHelp}</p>}
           <button type="button" disabled={busy} onClick={() => run(() => api.readAgain(id, record.revision), 'readAgainDone')}>
-            {busy ? t.readingGraph : t.readAgain}
+            <Icon name="readAgain" />{busy ? t.readingGraph : t.readAgain}
           </button>
         </div>
       )}
@@ -430,12 +431,12 @@ export default function ReviewScreen({ id, lang }) {
         </div>
         {locked ? (
           <button type="button" disabled={busy} onClick={() => run(() => api.unlock(id, record.revision), 'unlockDone')}>
-            {t.unlock}
+            <Icon name="unlock" />{t.unlock}
           </button>
         ) : (
           <>
             <button type="button" className={dirty ? 'primary' : undefined} disabled={busy || !dirty} onClick={save}>
-              {t.save}
+              <Icon name="save" />{t.save}
             </button>
             <button
               type="button"
@@ -443,7 +444,7 @@ export default function ReviewScreen({ id, lang }) {
               disabled={!canLock || busy}
               onClick={() => (confirmed ? run(() => api.lock(id, record.revision), 'lockDone') : confirmRef.current?.focus())}
             >
-              {t.lock}
+              <Icon name="lock" />{t.lock}
             </button>
           </>
         )}
@@ -502,7 +503,7 @@ export function DeleteGraph({ id, revision, lang, title, onDeleted, onConflict }
           aria-label={title && t.deleteOne(title)}
           onClick={() => setAsking(true)}
         >
-          {title ? t.deleteShort : t.deleteGraph}
+          {title ? t.deleteShort : <><Icon name="delete" />{t.deleteGraph}</>}
         </button>
       )}
       <p role="alert" className="form-error">
