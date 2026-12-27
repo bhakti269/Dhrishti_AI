@@ -1,46 +1,44 @@
+@import '@fontsource-variable/reddit-sans';
 :root {
-  /* Colours match the Round 2 deck: dark teal, teal and amber on warm paper. */
-  --bg: #f2efe6;
-  --surface: #fdfcf8;
-  --text: #13201f;
-  --heading: #10302e;
-  --muted: #364b4a;
-  --border: #6b7f7b; /* controls: at least 3:1 against the page */
-  --line: #c4d6d3; /* card edges */
-  --grid: #cfd8d5;
-  --brand: #0b5f58;
+  --bg: #f3f8ff;
+  --surface: #ffffff;
+  --text: #142945;
+  --heading: #0b2446;
+  --muted: #415b75;
+  --border: #728aa4;
+  --line: #cfdff1;
+  --grid: #dbe7f5;
+  --brand: #075bbd;
   --on-brand: #ffffff;
-  --tint: #e3eeeb; /* tutor messages */
-  --accent: #b86e00; /* focus ring, current reading */
-  --topbar: #10302e;
-  --on-topbar: #ffffff;
-  --gold: #e8a13d; /* amber on the dark top bar */
-  --danger: #a3271f;
+  --tint: #e4f3ff;
+  --accent: #8241c6;
+  --topbar: #ffffff;
+  --on-topbar: #203b59;
+  --gold: #76caff;
+  --danger: #ab1b32;
   color-scheme: light;
 }
-
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0f1716;
-    --surface: #17221f;
-    --text: #eef3f1;
-    --heading: #eef3f1;
-    --muted: #b7c9c5;
-    --border: #8aa29d;
-    --line: #34504b;
-    --grid: #2f403d;
-    --brand: #4fd1c1;
-    --on-brand: #0f1716;
-    --tint: #1e302d;
-    --accent: #ffb547;
-    --topbar: #0a1211;
-    --on-topbar: #eef3f1;
-    --gold: #ffb547;
-    --danger: #ff8a80;
+    --bg: #091529;
+    --surface: #11243c;
+    --text: #f1f7ff;
+    --heading: #f4faff;
+    --muted: #bbd2ea;
+    --border: #88a6c7;
+    --line: #304c6a;
+    --grid: #355272;
+    --brand: #87d4ff;
+    --on-brand: #09203f;
+    --tint: #193657;
+    --accent: #d0a9ff;
+    --topbar: #102139;
+    --on-topbar: #f1f7ff;
+    --gold: #76caff;
+    --danger: #ff98a9;
     color-scheme: dark;
   }
 }
-
 * {
   box-sizing: border-box;
 }
@@ -49,7 +47,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: 'Segoe UI', 'Nirmala UI', system-ui, -apple-system, Roboto, 'Noto Sans Devanagari', 'Noto Sans Kannada', sans-serif;
+  font-family: 'Reddit Sans Variable', 'Segoe UI', 'Nirmala UI', system-ui, -apple-system, Roboto, 'Noto Sans Devanagari', 'Noto Sans Kannada', sans-serif;
   font-size: 18px;
   line-height: 1.5;
 }

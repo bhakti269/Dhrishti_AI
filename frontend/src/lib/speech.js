@@ -130,3 +130,7 @@ export function stopSpeaking() {
   playing = null
   if (supported()) window.speechSynthesis.cancel()
 }
+
+export function isSpeaking() {
+  return Boolean((playing && !playing.paused) || (supported() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)))
+}

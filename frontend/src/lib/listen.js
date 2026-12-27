@@ -1,16 +1,12 @@
-// Voice typing with the browser's built-in speech recognition.
-// Chrome and Edge send the audio to Google or Microsoft to turn it into text,
-// so the app says so on screen, and typing always works instead.
-// The text is put in the answer box for the student to check and correct
-// before it is sent: a misheard word never reaches the tutor.
+import { api } from './api.js'
 
 function Recognition() {
   if (typeof window === 'undefined') return null
   return window.SpeechRecognition || window.webkitSpeechRecognition || null
 }
 
-export function canListen() {
-  return Recognition() !== null
+export function canListen(mode) {
+  return !mode ? Recognition() !== null : Boolean(globalThis.navigator?.mediaDevices?.getUserMedia && globalThis.MediaRecorder)
 }
 
 // Turn the browser's error codes into our message keys (see words.js).
@@ -31,37 +27,100 @@ export function errorKeyFor(code) {
   return ERRORS[code] ?? 'listenFailed'
 }
 
-// Start listening. Calls onText(text) as words come in, then onEnd(errorKey),
-// where errorKey is null when all went well. Returns a function that stops.
-export function listen(lang, { onText, onEnd }) {
-  const R = Recognition()
-  if (!R) {
-    onEnd('listenFailed')
-    return () => {}
-  }
-  const recognition = new R()
-  recognition.lang = `${lang}-IN`
-  recognition.interimResults = true
-  recognition.continuous = false
-  recognition.maxAlternatives = 1
+const locales = lang => lang === 'en' ? ['en-IN', 'en-US', 'en-GB'] : [lang + '-IN']
 
-  let error = null
-  recognition.onresult = (event) => {
-    const text = Array.from(event.results)
-      .map((result) => result[0].transcript)
-      .join('')
-    onText(text)
+async function pack(lang, install = false) {
+  const R = Recognition()
+  if (!R?.available) return null
+  for (const locale of locales(lang)) {
+    const options = { langs: [locale], processLocally: true }
+    const state = await R.available(options).catch(() => 'unavailable')
+    if (state === 'available') return locale
+    if (install && state === 'downloadable' && await R.install(options)) return locale
   }
-  recognition.onerror = (event) => {
-    error = errorKeyFor(event.error)
-    // The raw code helps when someone reports a problem.
-    if (error) console.warn('Voice typing error:', event.error)
+  return null
+}
+
+export async function installSpeech(lang) {
+  try { return Boolean(await pack(lang, true)) } catch { return false }
+}
+
+// Native speech and bounded MediaRecorder sessions share one cancellable handle.
+export function listen(lang, { onText, onEnd, mode, commands = false, onStatus = () => {} }) {
+  let done = false, recognition, stream, recorder, timer, stopping = false
+  const controller = new AbortController()
+  function release() {
+    clearTimeout(timer)
+    stream?.getTracks().forEach(track => track.stop())
   }
-  recognition.onend = () => onEnd(error)
-  try {
+  function finish(error = null) {
+    if (done) return
+    done = true
+    release()
+    onEnd(error)
+  }
+  async function record() {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true } })
+    if (done) return release()
+    recorder = new MediaRecorder(stream)
+    const chunks = []
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
+    recorder.onerror = () => finish('listenFailed')
+    recorder.onstop = async () => {
+      release()
+      if (done) return
+      onStatus('processing')
+      timer = setTimeout(() => { controller.abort(); finish('transcriptionFailed') }, 30000)
+      try {
+        const blob = new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
+        const { text } = await api.transcribe(blob, lang, controller.signal, mode, commands)
+        if (!done && text) onText(text)
+        finish(text ? null : 'noSpeech')
+      } catch { finish('transcriptionFailed') }
+    }
+    recorder.start()
+    timer = setTimeout(stop, commands ? 4500 : 12000)
+  }
+  async function begin() {
+    if (done) return
+    if (mode) {
+      if (!globalThis.MediaRecorder || !navigator.mediaDevices?.getUserMedia) return finish('listenFailed')
+      return record()
+    }
+    const R = Recognition()
+    if (!R) return finish('listenFailed')
+    const locale = await pack(lang)
+    if (done) return
+    recognition = new R()
+    if (locale) recognition.processLocally = true
+    recognition.lang = locale || lang + '-IN'
+    recognition.interimResults = !commands
+    recognition.continuous = false
+    recognition.onresult = e => {
+      const text = Array.from(e.results).filter(r => !commands || r.isFinal).map(r => r[0].transcript).join(' ')
+      if (text && !done) onText(text.slice(0, 600))
+    }
+    recognition.onerror = e => finish(errorKeyFor(e.error))
+    recognition.onend = () => finish()
     recognition.start()
-  } catch {
-    onEnd('listenFailed')
+    if (!done) timer = setTimeout(stop, 15000)
   }
-  return () => recognition.stop()
+  function stop() {
+    if (done || stopping) return
+    stopping = true
+    clearTimeout(timer)
+    if (recorder?.state === 'recording') recorder.stop()
+    else if (recognition) {
+      timer = setTimeout(() => finish(), 1500)
+      try { recognition.stop() } catch { finish() }
+    } else finish()
+  }
+  stop.cancel = () => {
+    done = true
+    controller.abort()
+    release()
+    try { recognition?.abort() } catch { /* already closed */ }
+  }
+  Promise.resolve().then(begin).catch(e => finish(e.name === 'NotAllowedError' ? 'micBlocked' : e.name === 'NotFoundError' ? 'noMic' : 'listenFailed'))
+  return stop
 }

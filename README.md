@@ -267,12 +267,54 @@ The tutor first helps the learner reason. Each hint goes one step further (the h
   See [grounded tutoring and regression evidence](docs/grounded-tutoring.md).
 - **Steady version to compare:** for a graph like bus A, the tutor can offer the same trip at one steady
   speed. Hearing both shows that a steady note means "not moving", not "steady speed".
-- **Voice answers** use the browser's speech recognition (Chrome or Edge). What it heard goes into the
+- **Voice answers** use browser recognition or the selected transcription service. What it heard goes into the
   answer box for the student to check and correct before sending; typing always works too.
 - **Privacy:** only when language interpretation is needed does Gemini receive the latest answer text
   and verified graph context, not the conversation history, learner code or pilot ID. Free text may
   contain personal information: never include it. Use offline mode with real learners until privacy
   requirements are reviewed. Browser voice typing may separately send audio to a speech service.
+
+## Accounts and hands-free learning
+
+Run `python3 run.py` from the repository root. Sign in at `#/login` with
+`admin` or `teacher` and the corresponding private password printed by the launcher.
+To keep a bootstrap password set DRISHTI_ADMIN_PASSWORD or DRISHTI_TEACHER_PASSWORD
+in backend/.env (12–256 characters). Direct Uvicorn runs do not generate passwords.
+Use **Manage accounts** as admin to create named users, change their roles, disable
+access or reset passwords. Updates revoke that user's sessions. Managed accounts
+are configured at startup. Each runtime has its own accounts.db and eight-hour
+sessions. Judge mode uses a temporary database. Keep runtime files private.
+
+Students and guests can explore published lessons and use the tutor. Teachers
+also manage graphs, publication and study results. Administrators additionally
+manage accounts. This is a shared local classroom with no per-school isolation.
+
+Open **Voice controls → Enable hands-free** and grant microphone access on
+localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,
+“hint”, “answer four minutes”, “read answer”, then “submit answer”. Say “ask”
+followed by a question to draft a tutor message. “Help” reads the command list.
+“Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
+After 30 seconds without a command use the wake phrase again. Enable once per
+page visit. Recognition pauses for hidden tabs, app speech and dictation.
+Participant studies keep voice input disabled. English has the full command set.
+Some common Hindi and Kannada commands and wake phrases are recognized too.
+
+- The browser can send ambient sound to its recognition provider. Installed
+  browser speech packs are preferred. If the speech service fails, use **Install
+  offline speech** where supported, then retry. Device dictation also works in
+  the text box.
+- To bypass browser recognition, install `backend/.venv/bin/python -m pip install -r backend/requirements-stt.txt`
+  then run `backend/.venv/bin/python backend/scripts/get_whisper.py` from the repo root.
+  Alternatively set DRISHTI_STT_MODEL_DIR to an existing multilingual faster-whisper
+  CTranslate2 model folder (including model.bin and tokenizer files). Restart.
+  The server processes short clips locally and removes temporary audio. No model
+  downloads at runtime. With a remote server, audio travels to that server.
+- Optional cloud transcription needs DRISHTI_STT_CLOUD=1, GEMINI_API_KEY,
+  `python3 run.py --live` and **Use Gemini for voice input**. This sends microphone
+  clips to Gemini and can incur API usage. Local transcription takes precedence.
+  Judge mode disables Gemini. Server recording uses 4.5-second command clips
+  and up to 12 seconds for dictation. Pause between commands during processing.
+  Avoid cloud listening around sensitive conversations.
 
 ## The pilot study
 

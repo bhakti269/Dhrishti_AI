@@ -1,0 +1,3 @@
+# Optional offline speech-to-text engine; supply a local multilingual CTranslate2 Whisper model.
+faster-whisper>=1.1,<2
+av>=14,<17  # faster-whisper 1.2.1 requires av.open(metadata_errors=...)

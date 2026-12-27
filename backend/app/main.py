@@ -53,6 +53,7 @@ from .schemas import (
 )
 from .validation import MAX_POINTS, validate_table
 from .teacher_auth import TeacherAuth
+from .transcription import MAX_AUDIO_BYTES, Transcriber
 from .voice import MAX_CHARS, KannadaVoice, VoiceError
 
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
@@ -62,6 +63,22 @@ ATTEMPT_ID = ApiPath(pattern=r"^[0-9a-f]{32}$", description="The attempt's id")
 
 class TeacherLogin(BaseModel):
     password: str = Field(min_length=1, max_length=256)
+
+
+class AccountLogin(TeacherLogin):
+    username: str = Field(min_length=1, max_length=40)
+
+
+class AccountCreate(BaseModel):
+    username: str = Field(min_length=3, max_length=40)
+    role: Literal["student", "teacher", "admin"]
+    password: str = Field(min_length=12, max_length=256)
+
+
+class AccountUpdate(BaseModel):
+    role: Literal["student", "teacher", "admin"]
+    active: bool
+    password: str | None = Field(default=None, min_length=12, max_length=256)
 
 
 class SpeechRequest(BaseModel):
@@ -109,6 +126,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     if settings.judge_mode and (settings.extractor != "mock" or settings.tutor != "offline" or settings.gemini_api_key):
         raise ValueError("Judge mode requires mock extraction, offline tutoring and no Gemini key.")
     voice = KannadaVoice(settings.voice_dir)
+    transcriber = Transcriber(settings)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -126,13 +144,14 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         allow_headers=["*"],
     )
 
-    auth = TeacherAuth(settings.teacher_password, settings.teacher_cookie_secure, settings.allowed_origins)
+    auth = TeacherAuth(settings.teacher_password, settings.teacher_cookie_secure, settings.allowed_origins,
+                       path=settings.data_dir / "accounts.db", admin_password=settings.admin_password)
     teacher_only = [Depends(auth.require_teacher)]
 
     @app.middleware("http")
     async def no_cache(request: Request, call_next):
         response = await call_next(request)
-        if request.url.path.startswith(("/teacher", "/graphs", "/attempts", "/lessons", "/tutor", "/health")):
+        if request.url.path.startswith(("/auth", "/voice", "/teacher", "/graphs", "/attempts", "/lessons", "/tutor", "/health")):
             response.headers["Cache-Control"] = "no-store"
         return response
 
@@ -149,6 +168,32 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     def teacher_logout(request: Request, response: Response):
         auth.logout(request, response)
         return {"configured": auth.configured, "authenticated": False}
+
+    @app.get("/auth/session")
+    def account_session(request: Request):
+        return {"configured": auth.accounts_configured, "user": auth.user(request)}
+
+    @app.post("/auth/login")
+    def account_login(body: AccountLogin, request: Request, response: Response):
+        user = auth.login(request, response, body.password, body.username, legacy=False)
+        return {"configured": True, "user": user}
+
+    @app.post("/auth/logout")
+    def account_logout(request: Request, response: Response):
+        auth.logout(request, response)
+        return {"configured": auth.accounts_configured, "user": None}
+
+    @app.get("/auth/users", dependencies=[Depends(auth.require_admin)])
+    def account_list():
+        return auth.users()
+
+    @app.post("/auth/users", status_code=201, dependencies=[Depends(auth.require_admin)])
+    def account_create(body: AccountCreate):
+        return auth.create_user(body.username, body.role, body.password)
+
+    @app.put("/auth/users/{username}")
+    def account_update(username: str, body: AccountUpdate, actor=Depends(auth.require_admin)):
+        return auth.update_user(actor, username, body.role, body.active, body.password)
 
     if settings.seed_demo:
         seed_demo(settings)
@@ -210,6 +255,21 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         if open_only and attempt.ended_at:
             raise HTTPException(status_code=409, detail="This attempt is already finished.")
         return attempt
+
+    @app.get("/voice/status")
+    def voice_status():
+        return {"mode": transcriber.mode}
+
+    @app.post("/voice/transcribe")
+    def transcribe(request: Request, file: UploadFile = File(...),
+                   lang: Literal["en", "hi", "kn"] = Form(...),
+                   mode: Literal["local", "cloud"] = Form("local"), commands: bool = Form(False)):
+        auth.check_origin(request)
+        # A restart or stale tab must never switch a local recording to cloud.
+        if transcriber.mode and mode != transcriber.mode:
+            raise HTTPException(409, "Speech provider changed. Review voice settings.")
+        audio = file.file.read(MAX_AUDIO_BYTES + 1)
+        return {"text": transcriber.transcribe(audio, (file.content_type or "").split(";")[0], lang, commands)}
 
     @app.post("/speech")
     def speech(request: SpeechRequest) -> Response:

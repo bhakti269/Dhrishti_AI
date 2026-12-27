@@ -22,7 +22,7 @@ async function request(path, options = {}) {
     } catch {
       // keep the plain message
     }
-    if (response.status === 401 && path !== '/teacher/login') {
+    if (response.status === 401 && !['/teacher/login', '/auth/login'].includes(path)) {
       window.dispatchEvent(new Event('drishti:teacher-session-expired'))
     }
     const error = new Error(detail)
@@ -45,6 +45,21 @@ function sendJson(method, path, body, options = {}) {
 
 export const api = {
   health: () => request('/health'),
+  session: () => request('/auth/session'),
+  login: (username, password) => sendJson('POST', '/auth/login', { username, password }),
+  logout: () => sendJson('POST', '/auth/logout', {}),
+  accounts: () => request('/auth/users'),
+  createAccount: (body) => sendJson('POST', '/auth/users', body),
+  updateAccount: (username, body) => sendJson('PUT', '/auth/users/' + encodeURIComponent(username), body),
+  voiceStatus: () => request('/voice/status'),
+  transcribe(blob, lang, signal, mode, commands) {
+    const form = new FormData()
+    form.append('file', blob, 'recording')
+    form.append('lang', lang)
+    form.append('mode', mode)
+    form.append('commands', String(commands))
+    return request('/voice/transcribe', { method: 'POST', body: form, signal })
+  },
   teacherSession: () => request('/teacher/session'),
   teacherLogin: (password) => sendJson('POST', '/teacher/login', { password }),
   teacherLogout: () => sendJson('POST', '/teacher/logout', {}),
