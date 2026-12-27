@@ -257,6 +257,8 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 
 - Time runs left to right: at normal speed, one grid step on the time axis lasts one second (two when slow).
 - The value is mapped to pitch in equal musical steps over two octaves (220 Hz to 880 Hz), because people hear pitch on a logarithmic scale.
+- With headphones or stereo speakers, the sound also travels from left to right: the first reading is on the left, the last on the right. A single reading or a replayed section is heard at its own place. Left to right shows time only, so the sound keeps travelling while the bus is stopped.
+- Both ears always get some of the sound, so one earbud is enough. With one earbud the graph gets louder or softer as it travels; turn on mono audio in the device's accessibility settings to avoid that.
 - A soft click marks each grid step on the time axis.
 - A flat part of the graph (the same value at two times) gives a steady tone.
 

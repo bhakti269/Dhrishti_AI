@@ -56,7 +56,7 @@ technology rather than judging only the visual interface or browser tree.
 | VoiceOver on macOS + Safari/Chrome | Navigate headings, links, form labels, table captions; enter graph player and exit | Pending |
 | NVDA + Chrome/Firefox on Windows | Browse/focus modes, heading order, live message once, table navigation, shortcuts in player only | Pending |
 | Screen-reader speech interaction | With app voice off, ensure updates are spoken once and no duplicate audio; verify native buttons remain operable | Pending human listening |
-| App speech and graph sonification | Listen to notes, grid clicks, pause, replay, slow speed, compare rising and flat segments; confirm no overlap with announcements | Pending human listening |
+| App speech and graph sonification | Listen to notes, grid clicks, pause, replay, slow speed, compare rising and flat segments; with headphones, confirm the sound travels left to right and single readings are heard at their place; repeat with one earbud; confirm no overlap with announcements | Partial: on 27 December 2026 a team member heard the sound travel left to right on Bluetooth headphones, with Windows Mono audio off. Everything else pending human listening |
 | Localized speech | Actual English/Hindi/Kannada voices, fallback announcements, voice availability on test devices | Pending; optional local Kannada voice not set up on development machine |
 | Keyboard only end-to-end | Practice, change graph, play/step/mark, tutor/finish, return focus; no trap | Partial software checks passed; human end-to-end pending |
 | Magnification | 200% browser zoom and 400%/equivalent reflow; look for clipped controls, sticky headers, long Hindi/Kannada labels | 320px reflow observed; actual zoom manual test pending |

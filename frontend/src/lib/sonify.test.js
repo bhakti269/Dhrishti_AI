@@ -4,6 +4,8 @@ import {
   contrastVersion,
   detectSegments,
   freqAtX,
+  PAN_WIDTH,
+  panAtX,
   tickXs,
   validateTable,
   valueRange,
@@ -49,6 +51,28 @@ describe('freqAtX', () => {
   it('holds the first and last note outside the readings', () => {
     expect(freqAtX(notes, -1)).toBe(notes[0].freq)
     expect(freqAtX(notes, 20)).toBe(notes[4].freq)
+  })
+})
+
+describe('panAtX', () => {
+  const notes = withFrequencies(busA.points) // 0 to 9 minutes
+
+  it('goes from left to right with time, not with the value', () => {
+    expect(panAtX(notes, 0)).toBe(-PAN_WIDTH)
+    expect(panAtX(notes, 4.5)).toBeCloseTo(0, 6)
+    expect(panAtX(notes, 9)).toBeCloseTo(PAN_WIDTH, 6)
+    // The bus is stopped from 4 to 7 minutes, but time still passes.
+    expect(panAtX(notes, 7)).toBeGreaterThan(panAtX(notes, 4))
+  })
+
+  it('never leaves one ear silent, so one earbud is enough', () => {
+    expect(PAN_WIDTH).toBeLessThan(1)
+    expect(panAtX(notes, -5)).toBe(-PAN_WIDTH)
+    expect(panAtX(notes, 50)).toBeCloseTo(PAN_WIDTH, 6)
+  })
+
+  it('stays in the middle when there is only one time', () => {
+    expect(panAtX([{ x: 3, y: 1 }], 3)).toBe(0)
   })
 })
 
@@ -134,6 +158,12 @@ describe('words', () => {
   it('never gives away the answer in the graph description', () => {
     const text = describeGraph(busA, 'en').toLowerCase()
     expect(text).not.toMatch(/stop|flat|steady|constant/)
+  })
+
+  it('says what left to right means, in every language', () => {
+    expect(describeGraph(busA, 'en')).toContain('Left to right is time.')
+    expect(describeGraph(busA, 'hi')).toContain('बाएँ से दाएँ: समय')
+    expect(describeGraph(busA, 'kn')).toContain('ಎಡದಿಂದ ಬಲಕ್ಕೆ: ಸಮಯ')
   })
 })
 
