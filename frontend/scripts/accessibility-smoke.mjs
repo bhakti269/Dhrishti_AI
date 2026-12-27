@@ -4,7 +4,7 @@
  * Run: npm run test:accessibility (Node >=22, Chrome installed, backend .venv).
  */
 import assert from 'node:assert/strict'
-import { spawn, spawnSync } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
@@ -13,6 +13,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(frontend, '..')
@@ -29,6 +30,7 @@ let ws
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const password = randomBytes(24).toString('hex')
 const passed = []
+const SLOW = 60000 // limit for starting and stopping programs, which can be slow on a busy computer
 
 async function until(fn, description, timeout = 15000) {
   const deadline = Date.now() + timeout
@@ -55,14 +57,16 @@ function launch(command, args, cwd, env = process.env) {
   children.push(child)
   return child
 }
+const running = (child) => child.exitCode === null && child.signalCode === null
 async function stop(child) {
-  if (child.exitCode !== null || child.signalCode !== null) return
-  const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) })
+  if (!running(child)) return
   // On Windows kill() ends one process and leaves its helpers (Chrome's crash
   // handler, for example) holding files open, so end the whole tree.
-  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
-  else child.kill('SIGTERM')
-  await exited
+  if (process.platform === 'win32') {
+    await promisify(execFile)('taskkill', ['/pid', String(child.pid), '/t', '/f']).catch(() => { /* already gone, or caught below */ })
+  } else child.kill('SIGTERM')
+  // Start the time limit only now: taskkill itself is slow on a busy computer.
+  if (running(child)) await once(child, 'exit', { signal: AbortSignal.timeout(SLOW) })
 }
 async function cleanup() {
   ws?.close()
@@ -91,12 +95,12 @@ try {
   launch(process.execPath, [join(frontend, 'node_modules/vite/bin/vite.js'), '--strictPort', '--port', String(fePort)], frontend, {
     ...process.env, DRISHTI_TEACHER_PASSWORD: '', DRISHTI_TEMP_TEACHER_PASSWORD: '', GEMINI_API_KEY: '', DRISHTI_BACKEND_PORT: String(bePort),
   })
-  await until(async () => (await fetch(base + '/api/health')).ok, 'local servers')
+  await until(async () => (await fetch(base + '/api/health')).ok, 'local servers', SLOW)
   const profile = join(work, 'chrome')
   launch(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900', 'about:blank'], root)
-  const debugPort = await until(() => Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]), 'temporary Chrome')
+  const debugPort = await until(() => Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]), 'temporary Chrome', SLOW)
   const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
   ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl)
   await new Promise((done, reject) => { ws.addEventListener('open', done, { once: true }); ws.addEventListener('error', reject, { once: true }) })
@@ -120,7 +124,7 @@ try {
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
     return result.result.value
   }
-  const waitPage = (expression, description) => until(() => evalPage(expression), description)
+  const waitPage = (expression, description, timeout) => until(() => evalPage(expression), description, timeout)
   // Chrome presses a button or submits a form on Enter only when the key also types text.
   const key = async (key, code, vk, text) => {
     await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, text })
@@ -137,7 +141,7 @@ try {
   await cdp('Page.enable')
   await cdp('Accessibility.enable')
   await cdp('Page.navigate', { url: base + '/#/' })
-  await waitPage('!!document.querySelector(".skip-link")', 'student root')
+  await waitPage('!!document.querySelector(".skip-link")', 'student root', SLOW)
   await tab()
   assert.equal(await evalPage('document.activeElement.className'), 'skip-link')
   await enter()
