@@ -61,3 +61,26 @@ it.each(['en', 'hi', 'kn'])('waits for consent, wakes, changes view, drafts with
     vi.unstubAllGlobals()
   }
 })
+
+it('does not keep saying "Listening" after the assistant is closed', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('SpeechRecognition', class {
+    start() {}
+    abort() {}
+  })
+  vi.spyOn(api, 'lessons').mockResolvedValue([])
+  const root = createRoot(document.body.appendChild(document.createElement('div')))
+  const find = selector => document.querySelector(selector)
+  try {
+    await act(async () => root.render(<App lang="en" studentChange={{current:null}} />))
+    await act(async () => find('.launcher').click())
+    await act(async () => find('.mic').click())
+    expect(find('.voice-note').textContent).toContain('Listening')
+    await act(async () => find('.dismiss').click())
+    expect(find('.voice-note').textContent).toBe('')
+  } finally {
+    await act(async () => root.unmount())
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  }
+})

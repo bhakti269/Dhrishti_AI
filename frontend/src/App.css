@@ -46,13 +46,8 @@
 }
 
 .brand-mark {
-  width: 40px;
-  height: 40px;
-  fill: none;
-  stroke: var(--gold);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 48px;
+  height: 48px;
 }
 
 .modes {
@@ -81,6 +76,24 @@
 .topbar .language {
   gap: 8px;
   font-size: 1rem;
+}
+
+/* An icon always sits just before its words. */
+.icon {
+  flex: none;
+  width: 1.35em;
+  height: 1.35em;
+  margin-right: 0.45em;
+  vertical-align: -0.3em;
+  fill: none;
+  stroke: currentColor; /* follows light, dark and selected colours */
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.language .icon {
+  margin-right: 0;
 }
 
 /* ----- Page ----- */
@@ -667,8 +680,8 @@ kbd {
   }
 
   .topbar .brand-mark {
-    width: 30px;
-    height: 30px;
+    width: 40px;
+    height: 40px;
   }
 
   .topbar .modes {

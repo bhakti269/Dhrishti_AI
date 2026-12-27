@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import App from './App.jsx'
 import { api } from './lib/api.js'
+import Icon from './components/Icon.jsx'
 import RuntimeStatus from './components/RuntimeStatus.jsx'
 import TeacherPage from './components/TeacherPage.jsx'
 import { SignIn, Forbidden } from './components/AccountPage.jsx'
@@ -117,18 +118,17 @@ export default function Root() {
       <header className="topbar">
         <div className="topbar-inner">
           <a className="brand" href="#/">
-            <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-              <path d="M3 16h4l3-7 4 14 4-18 4 15 3-4h4" />
-            </svg>
+            <img className="brand-mark" src="/logo.png" alt="" width="48" height="48" />
             <span>Drishti AI</span>
           </a>
           <nav className="modes" aria-label={t.navLabel}>
             <a href="#/" aria-current={route.page === 'student' ? 'page' : undefined}>
-              {t.navStudent}
+              <Icon name="student" />{t.navStudent}
             </a>
-            {(!user || canTeach) && <a href="#/teacher" aria-current={route.page === 'teacher' ? 'page' : undefined}>{t.navTeacher}</a>}
+            {(!user || canTeach) && <a href="#/teacher" aria-current={route.page === 'teacher' ? 'page' : undefined}><Icon name="teacher" />{t.navTeacher}</a>}
           </nav>
           <label className="field language">
+            <Icon name="language" />
             <span>
               {t.language}
             </span>
@@ -140,7 +140,7 @@ export default function Root() {
               ))}
             </select>
           </label>
-          <div className="account-nav">{user ? <><span className="account-name">{user.username} · {roleName(user.role, lang)}</span><button onClick={signOut}>{accounts.signOut}</button></> : <a className="account-signin" href="#/login">{accounts.signIn}</a>}</div>
+          <div className="account-nav">{user ? <><span className="account-name">{user.username} · {roleName(user.role, lang)}</span><button onClick={signOut}><Icon name="signOut" />{accounts.signOut}</button></> : <a className="account-signin" href="#/login"><Icon name="signIn" />{accounts.signIn}</a>}</div>
         </div>
       </header>
       <RuntimeStatus health={health} lang={lang} />

@@ -34,7 +34,7 @@ describe('the teacher page in three languages', () => {
   it('keeps all its text in this file, not in the pages', () => {
     for (const page of ['TeacherPage', 'ReviewScreen', 'ResultsPage']) {
       const source = readFileSync(new URL(`../components/${page}.jsx`, import.meta.url), 'utf8')
-      const code = source.replace(/^\s*\/\/.*$|\s\/\/ .*$|\{\/\*[^]*?\*\/\}/gm, '')
+      const code = source.replace(/^import .*$|^\s*\/\/.*$|\s\/\/ .*$|\{\/\*[^]*?\*\/\}/gm, '')
       // Two words like "Read by", but not a component such as <Upload health
       expect(code.match(/(?<![\w<])[A-Z][a-z]+ [a-z]+.*/g) ?? [], page).toEqual([])
     }
