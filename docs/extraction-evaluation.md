@@ -83,4 +83,26 @@ Full 50-view mock run: **not Gemini accuracy**. The mock extractor deliberately 
 | Geometry match | 0/30 |
 | Stops match | 0/30 |
 
-**Live Gemini evidence is pending**: the development environment does not permit access to Google's API. Before claiming AI accuracy for GHCI, run the live diffuse and all-view evaluation and inspect failures, save reports from the actual run, and test additional real camera photos with teacher-verified ground truth. Suggested goals (not measured claims): zero unsupported acceptances in this suite, at least 90% marker recall and precision on supported views, and at least 90% strict passes overall. Teacher approval and accessibility testing remain mandatory independently of these goals.
+## Actual live run, one view per graph (26 December 2026, 20:46 UTC)
+
+`--mode live --views diffuse`: the evenly lit view of each of the ten graphs, so **10 of the 50 views**. The run was set up with `gemini-3.8-flash` and `gemini-3.5-flash-lite` as the backup; the backup model gave the final answer for all ten images.
+
+| Metric | Measured live |
+|---|---:|
+| Completed | 10/10 |
+| Decision accuracy | 9/10 |
+| Strict pass | 9/10 |
+| Unsafe acceptance | 1/4 review/reject views |
+| Axis fields | 48/48 |
+| Marker recall | 30/30 |
+| Marker precision | 30/30 |
+| Exact marker recall | 30/30 |
+| Geometry match | 6/6 |
+| Stops match | 6/6 |
+| Median time per image | 6.9 s |
+
+**The one failure:** G01 should have been sent for manual review, but the model proposed a table. The app's own validation found the table invalid (a reading of 40.5 km on an axis that ends at 40), and an invalid table cannot be locked, so students would not have received it as it was. A wrong table that happened to be valid would be stopped only by the teacher's check.
+
+**What this does and does not show:** the six supported graphs were read without error in good light. It says nothing yet about tilted, dim or blurred photos, about the primary model, or about graphs outside this set, which was also used to guide the prompt.
+
+**Still pending:** the other 40 views. Before claiming accuracy beyond this run, run the all-view evaluation, inspect failures, save its reports, and test additional real camera photos with teacher-verified ground truth. Suggested goals (not measured claims): zero unsupported acceptances in this suite, at least 90% marker recall and precision on supported views, and at least 90% strict passes overall. Teacher approval and accessibility testing remain mandatory independently of these goals.

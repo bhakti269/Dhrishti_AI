@@ -22,7 +22,8 @@ An AI Voice Assistant asks guiding questions and only explains the answer at the
 | Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
 | Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
 
-No real participant results or live extraction accuracy are claimed. See the
+No real participant results are claimed. Live graph reading has been measured on ten evenly lit
+test images only ([results and limits](docs/extraction-evaluation.md)). See the
 [judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
@@ -322,7 +323,8 @@ followed by a question to draft a tutor message. “Help” reads the command li
 After 30 seconds without a command use the wake phrase again. Enable once per
 page visit. Recognition pauses for hidden tabs, app speech and dictation.
 Participant studies keep voice input disabled. English has the full command set.
-Some common Hindi and Kannada commands and wake phrases are recognized too.
+Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and
+turning listening off. Say “मदद” or “ಸಹಾಯ” to hear them. A native reader still needs to check these phrases.
 
 - The browser can send ambient sound to its recognition provider. Installed
   browser speech packs are preferred. If the speech service fails, use **Install
