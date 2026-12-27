@@ -9,8 +9,11 @@ import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
 import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
+import { loadPlace, savePlace } from './lib/place.js'
+import { restingRobot, robotPose } from './lib/robot.js'
 import { VOICE } from './lib/voiceWords.js'
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
+import AssistantButton from './components/AssistantButton.jsx'
 import Icon from './components/Icon.jsx'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
@@ -51,6 +54,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const tutorMode = health?.tutor ?? null
   const judgeMode = health?.judge_mode === true
   const [listening, setListening] = useState(false)
+  const [place, setPlace] = useState(loadPlace) // the assistant button's side and height
+  const movePlace = (next) => {
+    savePlace(next)
+    setPlace(next)
+  }
   const [voiceNote, setVoiceNote] = useState('')
   const speakTimer = useRef(null)
   const playerRef = useRef(null)
@@ -90,6 +98,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const mode = voiceMode === 'local' || (voiceMode === 'cloud' && useCloud) ? voiceMode : null
   const floating = coachingOn && !pilot
   function cancelInput() {
+    if (stopListening.current) setVoiceNote('') // it said "Listening"
     stopListening.current?.cancel()
     stopListening.current = null
     setListening(false)
@@ -1117,8 +1126,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
           </div>
 
-          {!practice && <section id="assistant" hidden={floating && !panel} className={floating ? 'tutor floating' : 'tutor'} aria-labelledby="tutor-title" onKeyDown={e => { if (floating && e.key === 'Escape') closeTutor() }}>
+          {!practice && <section id="assistant" hidden={floating && !panel} className={floating ? `tutor floating ${place.side}` : 'tutor'} aria-labelledby="tutor-title" onKeyDown={e => { if (floating && e.key === 'Escape') closeTutor() }}>
             {floating && <button className="dismiss" aria-label={VOICE[lang].closeAssistant} onClick={closeTutor}>×</button>}
+            {coachingOn && <img className="robot" src={`/robot/${robotPose(tutor, listening)}.webp`} alt="" width="104" height="104" />}
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
             <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
             {pilot?.source === 'participant' && <p className="hint-text">{TEACHER[lang].noAnswerHelp}</p>}
@@ -1186,6 +1196,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   {t.contrast} <kbd>C</kbd>
                 </button>
               )}
+              {floating && (
+                <button type="button" onClick={() => movePlace({ ...place, side: place.side === 'left' ? 'right' : 'left' })}>
+                  <Icon name={place.side === 'left' ? 'toRight' : 'toLeft'} />{place.side === 'left' ? VOICE[lang].toRight : VOICE[lang].toLeft}
+                </button>
+              )}
               {coachingOn && tutor.level > 0 && (
                 <span className="hint-count">
                   {t.hintLevel(tutor.level)} · {t.hintStages[tutor.level - 1]}
@@ -1210,7 +1225,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
           </section>}
         </div>
 
-        {floating && !panel && <button className="primary launcher" aria-controls="assistant" aria-expanded={panel} onClick={() => openTutor()}><Icon name="assistant" />{t.tutorTitle}</button>}
+        {floating && !panel && <AssistantButton place={place} onPlace={movePlace} onOpen={() => openTutor()} picture={`/robot/${restingRobot()}.webp`}>{t.tutorTitle}</AssistantButton>}
         <details className="help">
           <summary>{t.keysTitle}</summary>
           <p className="shortcut-note">{PRACTICE_WORDS[lang].shortcutHelp}</p>

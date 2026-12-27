@@ -53,7 +53,13 @@ kbd { border:1px solid; font-size:.78em }
 .hands button { margin:6px 6px 0 0 }
 .mic-off { color:var(--danger); border-color:currentColor }
 .launcher,.tutor.floating { position:fixed; z-index:20; right:clamp(12px,3vw,48px); bottom:22px; max-width:calc(100vw - 24px) }
-button.launcher { background:linear-gradient(120deg,#026bad,#2541bf); color:white; border:2px solid white; border-radius:40px; padding:13px 22px; box-shadow:0 8px 24px #163f9340 }
+button.launcher { background:linear-gradient(120deg,#026bad,#2541bf); color:white; border:2px solid white; border-radius:40px; padding:4px 22px 4px 10px; display:flex; align-items:center; gap:8px; box-shadow:0 8px 24px #163f9340 }
+.launcher.left,.tutor.floating.left { right:auto; left:clamp(12px,3vw,48px) }
+.launcher { touch-action:none; user-select:none; -webkit-user-select:none }
+button.launcher:hover:not(:disabled) { background:linear-gradient(120deg,#025c94,#1f389f); color:white }
+.launcher.dragging { cursor:grabbing; box-shadow:0 14px 34px #163f9370 }
+.launcher img { flex:none; width:68px; height:68px }
+.robot { float:left; align-self:flex-start; width:104px; height:104px; margin:0 12px 4px 0 }
 .tutor[hidden] { display:none }
 .app .tutor.floating { width:26rem; max-height:85dvh; overflow:auto; display:block; box-shadow:0 16px 65px #102f6750; border-top:5px solid var(--brand); animation:arrive .22s ease-out }
 .app .tutor.floating[hidden] { display:none }
