@@ -4,13 +4,16 @@
  * Run: npm run test:accessibility (Node >=22, Chrome installed, backend .venv).
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { once } from 'node:events'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
 
 const frontend = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const root = resolve(frontend, '..')
@@ -27,17 +30,20 @@ let ws
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 const password = randomBytes(24).toString('hex')
 const passed = []
+const SLOW = 60000 // limit for starting and stopping programs, which can be slow on a busy computer
 
 async function until(fn, description, timeout = 15000) {
   const deadline = Date.now() + timeout
+  let lastError
   while (Date.now() < deadline) {
     try {
       const result = await fn()
       if (result) return result
-    } catch { /* startup or re-render */ }
+      lastError = undefined
+    } catch (error) { lastError = error /* expected during startup or re-render */ }
     await sleep(80)
   }
-  throw new Error(`Timed out: ${description}`)
+  throw new Error(`Timed out: ${description}`, { cause: lastError })
 }
 async function port() {
   const listener = createServer()
@@ -50,6 +56,25 @@ function launch(command, args, cwd, env = process.env) {
   const child = spawn(command, args, { cwd, env, stdio: 'ignore' })
   children.push(child)
   return child
+}
+const running = (child) => child.exitCode === null && child.signalCode === null
+async function stop(child) {
+  if (!running(child)) return
+  // On Windows kill() ends one process and leaves its helpers (Chrome's crash
+  // handler, for example) holding files open, so end the whole tree.
+  if (process.platform === 'win32') {
+    await promisify(execFile)('taskkill', ['/pid', String(child.pid), '/t', '/f']).catch(() => { /* already gone, or caught below */ })
+  } else child.kill('SIGTERM')
+  // Start the time limit only now: taskkill itself is slow on a busy computer.
+  if (running(child)) await once(child, 'exit', { signal: AbortSignal.timeout(SLOW) })
+}
+async function cleanup() {
+  ws?.close()
+  const stopped = await Promise.allSettled(children.map(stop))
+  // Windows can keep a file locked briefly after its process has gone.
+  await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  const failed = stopped.find(({ status }) => status === 'rejected')
+  if (failed) throw failed.reason
 }
 function report(name) {
   passed.push(name)
@@ -70,12 +95,12 @@ try {
   launch(process.execPath, [join(frontend, 'node_modules/vite/bin/vite.js'), '--strictPort', '--port', String(fePort)], frontend, {
     ...process.env, DRISHTI_TEACHER_PASSWORD: '', DRISHTI_TEMP_TEACHER_PASSWORD: '', GEMINI_API_KEY: '', DRISHTI_BACKEND_PORT: String(bePort),
   })
-  await until(async () => (await fetch(base + '/api/health')).ok, 'local servers')
+  await until(async () => (await fetch(base + '/api/health')).ok, 'local servers', SLOW)
   const profile = join(work, 'chrome')
   launch(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check',
     '--disable-background-networking', '--disable-component-update', '--disable-sync',
     '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--window-size=1280,900', 'about:blank'], root)
-  const debugPort = await until(() => Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]), 'temporary Chrome')
+  const debugPort = await until(() => Number(readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0]), 'temporary Chrome', SLOW)
   const targets = await (await fetch(`http://127.0.0.1:${debugPort}/json/list`)).json()
   ws = new WebSocket(targets.find((t) => t.type === 'page').webSocketDebuggerUrl)
   await new Promise((done, reject) => { ws.addEventListener('open', done, { once: true }); ws.addEventListener('error', reject, { once: true }) })
@@ -96,17 +121,18 @@ try {
   })
   const evalPage = async (expression) => {
     const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
     return result.result.value
   }
-  const waitPage = (expression, description) => until(() => evalPage(expression), description)
-  const key = async (key, code, vk) => {
-    await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk })
+  const waitPage = (expression, description, timeout) => until(() => evalPage(expression), description, timeout)
+  // Chrome presses a button or submits a form on Enter only when the key also types text.
+  const key = async (key, code, vk, text) => {
+    await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, text })
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk })
     await sleep(120)
   }
   const tab = () => key('Tab', 'Tab', 9)
-  const enter = () => key('Enter', 'Enter', 13)
+  const enter = () => key('Enter', 'Enter', 13, '\r')
   const focus = (selector) => evalPage(`document.querySelector(${JSON.stringify(selector)}).focus(); true`)
   const click = async (selector) => { await focus(selector); await enter() }
   const select = (selector, value) => evalPage(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
@@ -115,7 +141,7 @@ try {
   await cdp('Page.enable')
   await cdp('Accessibility.enable')
   await cdp('Page.navigate', { url: base + '/#/' })
-  await waitPage('!!document.querySelector(".skip-link")', 'student root')
+  await waitPage('!!document.querySelector(".skip-link")', 'student root', SLOW)
   await tab()
   assert.equal(await evalPage('document.activeElement.className'), 'skip-link')
   await enter()
@@ -168,9 +194,10 @@ try {
   await cdp('Emulation.setEmulatedMedia', { features: [] })
   await evalPage('location.hash="#/teacher";true')
   await waitPage('!!document.querySelector("input[type=password]")', 'teacher sign-in')
+  assert.equal(await evalPage('document.querySelector("input[autocomplete=username]").value'), 'teacher')
   await type('input[type=password]', password)
   await enter()
-  await waitPage('!!document.querySelector("a[href=\"#/teacher/results\"]")', 'teacher session')
+  await waitPage(`!!document.querySelector('a[href="#/teacher/results"]')`, 'teacher session')
   await click('a[href="#/teacher/results"]')
   await waitPage('!!document.querySelector(".evidence-card")', 'participant evidence')
   assert(await evalPage('document.querySelector(".evidence-card").textContent.includes("Evidence incomplete")'))
@@ -194,8 +221,11 @@ try {
   report('Participant consent gate, assigned baseline, typing-only and finish (synthetic isolated DB)')
   console.log(`Accessibility smoke: ${passed.length} checks passed. Not a screen-reader or participant certification.`)
 } finally {
-  ws?.close()
-  for (const child of children.reverse()) child.kill('SIGTERM')
-  await sleep(500)
-  rmSync(work, { recursive: true, force: true })
+  // Report a cleanup problem without replacing the error that stopped the checks.
+  try {
+    await cleanup()
+  } catch (error) {
+    console.error('Cleanup failed:', error)
+    process.exitCode = 1
+  }
 }
