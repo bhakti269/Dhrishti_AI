@@ -181,6 +181,12 @@ export const TEACHER = {
     deleteGraphHelp: 'This deletes the photo and the table. It cannot be undone.',
     deleteGraphYes: 'Yes, delete it',
     deleteGraphNo: 'Keep it',
+    colDelete: 'Delete',
+    deleteShort: 'Delete',
+    deleteOne: (title) => `Delete: ${title}`,
+    deleteLocked: 'Locked. Open it and unlock it first.',
+    graphDeleted: (title) => `Deleted: ${title}`,
+    removePhoto: 'Remove this photo',
 
     // Pilot results
     resultsTitle: 'Pilot results',
@@ -445,6 +451,12 @@ export const TEACHER = {
     deleteGraphHelp: 'इससे फ़ोटो और तालिका दोनों हट जाएँगे। इसे वापस नहीं लाया जा सकता।',
     deleteGraphYes: 'हाँ, हटाएँ',
     deleteGraphNo: 'रहने दें',
+    colDelete: 'हटाएँ',
+    deleteShort: 'हटाएँ',
+    deleteOne: (title) => `हटाएँ: ${title}`,
+    deleteLocked: 'लॉक है। पहले इसे खोलकर अनलॉक करें।',
+    graphDeleted: (title) => `हटाया गया: ${title}`,
+    removePhoto: 'यह फ़ोटो हटाएँ',
 
     resultsTitle: 'पायलट के नतीजे',
     attemptsTitle: (n) => `प्रयास (${n})`,
@@ -715,6 +727,12 @@ export const TEACHER = {
     deleteGraphHelp: 'ಇದರಿಂದ ಫೋಟೋ ಮತ್ತು ಕೋಷ್ಟಕ ಎರಡೂ ಅಳಿಸಿಹೋಗುತ್ತವೆ. ಇದನ್ನು ಹಿಂತಿರುಗಿ ಪಡೆಯಲು ಆಗುವುದಿಲ್ಲ.',
     deleteGraphYes: 'ಹೌದು, ಅಳಿಸಿ',
     deleteGraphNo: 'ಇರಲಿ',
+    colDelete: 'ಅಳಿಸಿ',
+    deleteShort: 'ಅಳಿಸಿ',
+    deleteOne: (title) => `ಅಳಿಸಿ: ${title}`,
+    deleteLocked: 'ಲಾಕ್ ಆಗಿದೆ. ಮೊದಲು ಇದನ್ನು ತೆರೆದು ಅನ್‌ಲಾಕ್ ಮಾಡಿ.',
+    graphDeleted: (title) => `ಅಳಿಸಲಾಗಿದೆ: ${title}`,
+    removePhoto: 'ಈ ಫೋಟೋ ತೆಗೆಯಿರಿ',
 
     resultsTitle: 'ಪೈಲಟ್ ಫಲಿತಾಂಶಗಳು',
     attemptsTitle: (n) => `ಪ್ರಯತ್ನಗಳು (${n})`,

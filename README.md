@@ -303,17 +303,15 @@ The tutor first helps the learner reason. Each hint goes one step further (the h
 ## Accounts and hands-free learning
 
 Run `python3 run.py` from the repository root. Sign in at `#/login` with
-`admin` or `teacher` and the corresponding private password printed by the launcher.
+`teacher` and the private password printed by the launcher.
 To keep a bootstrap password set DRISHTI_ADMIN_PASSWORD or DRISHTI_TEACHER_PASSWORD
 in backend/.env (12–256 characters). Direct Uvicorn runs do not generate passwords.
-Use **Manage accounts** as admin to create named users, change their roles, disable
-access or reset passwords. Updates revoke that user's sessions. Managed accounts
-are configured at startup. Each runtime has its own accounts.db and eight-hour
+The app has no page for managing accounts: the `teacher` login is configured at
+startup. An `admin` login also exists and opens the same teacher pages. Each runtime has its own accounts.db and eight-hour
 sessions. Judge mode uses a temporary database. Keep runtime files private.
 
 Students and guests can explore published lessons and use the tutor. Teachers
-also manage graphs, publication and study results. Administrators additionally
-manage accounts. This is a shared local classroom with no per-school isolation.
+also manage graphs, publication and study results. This is a shared local classroom with no per-school isolation.
 
 Open **Voice controls → Enable hands-free** and grant microphone access on
 localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,

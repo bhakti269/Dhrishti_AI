@@ -455,18 +455,27 @@ export default function ReviewScreen({ id, lang }) {
 }
 
 // For a wrong upload. It asks once more, because the photo cannot be brought back.
-function DeleteGraph({ id, revision, lang, onConflict }) {
+// In the list of graphs, `title` says which graph the button is for and
+// `onDeleted` updates the list.
+export function DeleteGraph({ id, revision, lang, title, onDeleted, onConflict }) {
   const t = TEACHER[lang]
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState(null) // null until the teacher first asks
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
+  const done = () => (onDeleted ? onDeleted() : (window.location.hash = '#/teacher'))
+
   async function remove() {
+    setBusy(true)
+    setError('')
     try {
       await api.deleteGraph(id, revision)
-      window.location.hash = '#/teacher'
+      done()
     } catch (e) {
+      if (e.status === 404) return done() // already deleted, for example in another tab
       if (e.status === 409) onConflict?.()
       setError(e.message)
+      setBusy(false)
     }
   }
 
@@ -479,14 +488,21 @@ function DeleteGraph({ id, revision, lang, onConflict }) {
             <button type="button" autoFocus onClick={() => setAsking(false)}>
               {t.deleteGraphNo}
             </button>
-            <button type="button" className="danger" onClick={remove}>
+            <button type="button" className="danger" disabled={busy} onClick={remove}>
               {t.deleteGraphYes}
             </button>
           </div>
         </>
       ) : (
-        <button type="button" className="danger" onClick={() => setAsking(true)}>
-          {t.deleteGraph}
+        // After "Keep it" the keyboard goes back to this button.
+        <button
+          type="button"
+          className="danger"
+          autoFocus={asking === false}
+          aria-label={title && t.deleteOne(title)}
+          onClick={() => setAsking(true)}
+        >
+          {title ? t.deleteShort : t.deleteGraph}
         </button>
       )}
       <p role="alert" className="form-error">

@@ -7,7 +7,7 @@ import { preparePhoto, snapshot } from '../lib/photo.js'
 import TeacherPage from './TeacherPage.jsx'
 
 vi.mock('../lib/api.js', () => ({
-  api: { health: vi.fn(), graphs: vi.fn(), upload: vi.fn() },
+  api: { health: vi.fn(), graphs: vi.fn(), upload: vi.fn(), deleteGraph: vi.fn() },
 }))
 vi.mock('../lib/photo.js', async (original) => ({ ...(await original()), preparePhoto: vi.fn(), snapshot: vi.fn() }))
 
@@ -182,4 +182,51 @@ it('asks for a photo first, and says when a file is not a photo', async () => {
     'यह फ़ाइल फ़ोटो के रूप में नहीं खुल सकी। फ़ोटो दोबारा लें, या JPEG या PNG चुनें।',
   )
   expect(document.querySelector('.photo-preview')).toBeNull()
+})
+
+const click = (text) =>
+  act(async () => [...document.querySelectorAll('button')].find((b) => b.textContent === text).click())
+
+it('removes a wrongly chosen photo before it is uploaded', async () => {
+  await open({ phone: false })
+  await choose(inputs()[1], small)
+  await click('Remove this photo')
+  expect(document.querySelector('.photo-preview')).toBeNull()
+  expect(document.activeElement.textContent).toBe('Choose a photo')
+  await send()
+  expect(api.upload).not.toHaveBeenCalled()
+})
+
+const graph = (id, title, status) => ({ id, revision: 3, status, table: { title }, created_at: '2026-12-20T10:00:00Z' })
+const titles = () => [...document.querySelectorAll('.graph-list a')].map((a) => a.textContent)
+
+it('deletes a graph from the list only after asking, and never a locked one', async () => {
+  api.graphs.mockResolvedValue([graph('a', 'Wrong upload', 'NEEDS_REVIEW'), graph('b', 'Bus', 'LOCKED')])
+  api.deleteGraph.mockResolvedValue(null)
+  await open({ phone: false })
+  expect(document.querySelectorAll('.graph-list button')).toHaveLength(1)
+  expect(document.querySelector('.graph-list button').getAttribute('aria-label')).toBe('Delete: Wrong upload')
+
+  await click('Delete')
+  await click('Keep it')
+  expect(api.deleteGraph).not.toHaveBeenCalled()
+  expect(document.activeElement.textContent).toBe('Delete')
+
+  await click('Delete')
+  await click('Yes, delete it')
+  expect(api.deleteGraph).toHaveBeenCalledWith('a', 3)
+  expect(titles()).toEqual(['Bus'])
+  expect(document.querySelector('.list-status').textContent).toBe('Deleted: Wrong upload')
+  expect(document.activeElement.id).toBe('graphs-title')
+})
+
+it('keeps a graph that changed, and loads the newest list', async () => {
+  api.graphs.mockResolvedValue([graph('a', 'Mine', 'NEEDS_REVIEW')])
+  api.deleteGraph.mockRejectedValue(Object.assign(new Error('This graph changed.'), { status: 409 }))
+  await open({ phone: false })
+  await click('Delete')
+  await click('Yes, delete it')
+  expect(titles()).toEqual(['Mine'])
+  expect(api.graphs).toHaveBeenCalledTimes(2)
+  expect(document.querySelector('.graph-list .form-error').textContent).toBe('This graph changed.')
 })
