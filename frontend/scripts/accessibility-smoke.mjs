@@ -4,9 +4,11 @@
  * Run: npm run test:accessibility (Node >=22, Chrome installed, backend .venv).
  */
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { once } from 'node:events'
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve, dirname } from 'node:path'
@@ -30,14 +32,16 @@ const passed = []
 
 async function until(fn, description, timeout = 15000) {
   const deadline = Date.now() + timeout
+  let lastError
   while (Date.now() < deadline) {
     try {
       const result = await fn()
       if (result) return result
-    } catch { /* startup or re-render */ }
+      lastError = undefined
+    } catch (error) { lastError = error /* expected during startup or re-render */ }
     await sleep(80)
   }
-  throw new Error(`Timed out: ${description}`)
+  throw new Error(`Timed out: ${description}`, { cause: lastError })
 }
 async function port() {
   const listener = createServer()
@@ -50,6 +54,23 @@ function launch(command, args, cwd, env = process.env) {
   const child = spawn(command, args, { cwd, env, stdio: 'ignore' })
   children.push(child)
   return child
+}
+async function stop(child) {
+  if (child.exitCode !== null || child.signalCode !== null) return
+  const exited = once(child, 'exit', { signal: AbortSignal.timeout(10000) })
+  // On Windows kill() ends one process and leaves its helpers (Chrome's crash
+  // handler, for example) holding files open, so end the whole tree.
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore' })
+  else child.kill('SIGTERM')
+  await exited
+}
+async function cleanup() {
+  ws?.close()
+  const stopped = await Promise.allSettled(children.map(stop))
+  // Windows can keep a file locked briefly after its process has gone.
+  await rm(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+  const failed = stopped.find(({ status }) => status === 'rejected')
+  if (failed) throw failed.reason
 }
 function report(name) {
   passed.push(name)
@@ -96,17 +117,18 @@ try {
   })
   const evalPage = async (expression) => {
     const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
-    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text)
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text)
     return result.result.value
   }
   const waitPage = (expression, description) => until(() => evalPage(expression), description)
-  const key = async (key, code, vk) => {
-    await cdp('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk })
+  // Chrome presses a button or submits a form on Enter only when the key also types text.
+  const key = async (key, code, vk, text) => {
+    await cdp('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, text })
     await cdp('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: vk })
     await sleep(120)
   }
   const tab = () => key('Tab', 'Tab', 9)
-  const enter = () => key('Enter', 'Enter', 13)
+  const enter = () => key('Enter', 'Enter', 13, '\r')
   const focus = (selector) => evalPage(`document.querySelector(${JSON.stringify(selector)}).focus(); true`)
   const click = async (selector) => { await focus(selector); await enter() }
   const select = (selector, value) => evalPage(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));return true})()`)
@@ -168,9 +190,10 @@ try {
   await cdp('Emulation.setEmulatedMedia', { features: [] })
   await evalPage('location.hash="#/teacher";true')
   await waitPage('!!document.querySelector("input[type=password]")', 'teacher sign-in')
+  assert.equal(await evalPage('document.querySelector("input[autocomplete=username]").value'), 'teacher')
   await type('input[type=password]', password)
   await enter()
-  await waitPage('!!document.querySelector("a[href=\"#/teacher/results\"]")', 'teacher session')
+  await waitPage(`!!document.querySelector('a[href="#/teacher/results"]')`, 'teacher session')
   await click('a[href="#/teacher/results"]')
   await waitPage('!!document.querySelector(".evidence-card")', 'participant evidence')
   assert(await evalPage('document.querySelector(".evidence-card").textContent.includes("Evidence incomplete")'))
@@ -194,8 +217,11 @@ try {
   report('Participant consent gate, assigned baseline, typing-only and finish (synthetic isolated DB)')
   console.log(`Accessibility smoke: ${passed.length} checks passed. Not a screen-reader or participant certification.`)
 } finally {
-  ws?.close()
-  for (const child of children.reverse()) child.kill('SIGTERM')
-  await sleep(500)
-  rmSync(work, { recursive: true, force: true })
+  // Report a cleanup problem without replacing the error that stopped the checks.
+  try {
+    await cleanup()
+  } catch (error) {
+    console.error('Cleanup failed:', error)
+    process.exitCode = 1
+  }
 }
