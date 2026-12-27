@@ -168,6 +168,22 @@ def stop(processes):
             process.wait()
 
 
+def remove_temporary(temporary, timeout=10):
+    """Delete the judge's temporary folder.
+
+    On Windows the virtual environment's Python runs the server in a second
+    process, which can hold the database for a moment after it was stopped.
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            return temporary.cleanup()
+        except PermissionError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(0.2)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -285,7 +301,7 @@ def main():
     finally:
         stop(processes)
         if temporary is not None:
-            temporary.cleanup()
+            remove_temporary(temporary)
 
 
 if __name__ == "__main__":
