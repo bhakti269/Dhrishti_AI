@@ -27,7 +27,7 @@ No real participant results or live extraction accuracy are claimed. See the
 
 ## How a graph reaches a student
 
-1. **Teacher page** (`#/teacher`): the teacher uploads a photo and types the question. Gemini reads it into a table.
+1. **Teacher page** (`#/teacher`): select a photo, frame one graph and enter the question. After the capture checks, Gemini reads the crop into a table in live mode.
 2. **Review screen**: the photo sits next to the table. The teacher fixes any value (warnings show the nearest grid
    value as a one-click suggestion), adds Hindi and Kannada text, and saves; the backend checks the table again.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
@@ -36,6 +36,25 @@ No real participant results or live extraction accuracy are claimed. See the
 5. **AI Voice Assistant**: the student speaks or types; the assistant replies aloud with one guiding question or hint.
 
 Students only ever get teacher-locked graphs through the backend's `/lessons` endpoint, plus the built-in reference-checked library: never the photo, the warnings or an unchecked table. Teacher review, images, publication and pilot results require a private teacher session. The launcher binds both servers to localhost; this is not a public multi-school deployment.
+
+### Teacher photo check
+
+Drag a rectangle or use the four keyboard-accessible sliders. Keep the axis labels,
+units and complete plotted line. The full file goes to the Drishti backend for
+preflight, so remove sensitive content before selecting the image. Preflight does
+not create a draft or send the photo to Gemini. Upload checks the crop again,
+then stores and reads only the cleaned crop. Changing the crop resets confirmation.
+
+- **Ready** means no obvious capture issues were detected. It says nothing about
+  whether the graph is supported or the readings are accurate.
+- **Check** means inspect the warning and confirm readability or retake the photo.
+- **Retake** blocks extraction even with confirmation. Adjust the crop or replace the photo.
+
+OpenCV estimates perspective from long lines in opposite parts of the chart.
+Sparse or irregular grids may give no estimate. This does not automatically
+rectify perspective. The thresholds are provisional. Unattended benchmark runs
+defer flagged images to review and record the capture decision per image.
+
 The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
 Choose the language once in the top bar; it applies to both pages.
 

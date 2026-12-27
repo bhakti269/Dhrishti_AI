@@ -127,15 +127,23 @@ def main():
     try:
         for i, r in enumerate(selected):
             start = time.perf_counter()
+            quality = None
             try:
                 prepared = prepare_image((DATASET / r["file"]).read_bytes())
-                result = read_graph(reader, prepared.png, prepared.rotated_by, metadata["models"][0])
+                quality = prepared.quality
+                # Unattended runs cannot provide a teacher confirmation.
+                if quality.decision != "ready":
+                    result = ExtractionOutcome("REVIEW_REQUIRED", None, [], [], kind,
+                                               ", ".join(quality.issues), "capture_" + quality.decision)
+                else:
+                    result = read_graph(reader, prepared.png, prepared.rotated_by, metadata["models"][0])
                 tilt = prepared.rotated_by
             except ImageError as exc:
                 result = ExtractionOutcome("EXTRACTION_FAILED", None, [], [], kind, str(exc), "image_error")
                 tilt = None
             row = {"file": r["file"], "graph": r["graph"], "lighting": r["lighting"],
                    "reference_rotation": float(r["rotation_degrees"]), "corrected_tilt": tilt,
+                   "capture": quality.decision if quality else None, "capture_issues": quality.issues if quality else [],
                    "seconds": round(time.perf_counter() - start, 3),
                    **score(refs[r["graph"]], result), "problems": result.problems, "error": result.error,
                    "predicted_table": result.table.model_dump() if result.table else None,

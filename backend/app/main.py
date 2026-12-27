@@ -40,7 +40,8 @@ from .pilot import (
 from .samples import SAMPLE_LESSONS
 from .study import Source, StudyPlan, plan_for
 from .tutor import TOP_LEVEL, Tutor, TutorReply, TutorRequest, make_tutor
-from .images import MAX_BYTES, ImageError, prepare_image
+from .images import MAX_BYTES, ImageError, prepare_image, capture_image
+from .capture import assess
 from .schemas import (
     GraphRecord,
     Lesson,
@@ -297,8 +298,22 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     # ----- Teacher -----
 
+    def crop_region(left: int = Form(0), top: int = Form(0),
+                    right: int = Form(100), bottom: int = Form(100)):
+        return left, top, right, bottom
+
+    @app.post("/graphs/quality", dependencies=teacher_only)
+    def check_capture(file: UploadFile = File(...), crop=Depends(crop_region)):
+        """Local-only preflight. Do not create drafts, persist images or invoke the reader."""
+        try:
+            return assess(capture_image(file.file.read(MAX_BYTES + 1), crop))
+        except ImageError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.post("/graphs", status_code=201, dependencies=teacher_only)
     def upload_graph(
+        crop=Depends(crop_region),
+        quality_confirmed: bool = Form(False),
         file: UploadFile = File(..., description="A photo or scan of the graph (JPEG, PNG or WEBP)"),
         question: str = Form("", max_length=500, description="The teacher's question about the graph"),
     ) -> GraphRecord:
@@ -312,7 +327,11 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """
         data = file.file.read(MAX_BYTES + 1)
         try:
-            prepared = prepare_image(data)
+            prepared = prepare_image(data, crop)
+            if prepared.quality.decision == "retake":
+                raise HTTPException(422, "Retake the photo before extraction.")
+            if prepared.quality.decision == "check" and not quality_confirmed:
+                raise HTTPException(422, "Check the crop and confirm image quality first.")
         except ImageError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
+from .capture import Quality, assess
+
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_SIDE = 1600  # pixels; enough detail to read a textbook graph
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
@@ -22,6 +24,7 @@ class ImageError(ValueError):
 @dataclass
 class PreparedImage:
     png: bytes
+    quality: Quality
     rotated_by: float  # degrees turned to straighten it (0 when it was straight)
 
 
@@ -55,11 +58,9 @@ def estimate_tilt(img: Image.Image) -> float:
     return round(fine, 1)
 
 
-def prepare_image(data: bytes) -> PreparedImage:
-    """Return a cleaned PNG: upright, straightened, at most MAX_SIDE pixels, better contrast.
+def capture_image(data: bytes, crop: tuple[int, int, int, int] | None = None) -> Image.Image:
+    """Crop percentages refer to the upright image, before downsampling."""
 
-    Saving as a new PNG also drops the photo's metadata (camera, place, time).
-    """
     if not data:
         raise ImageError("The file is empty.")
     if len(data) > MAX_BYTES:
@@ -73,8 +74,21 @@ def prepare_image(data: bytes) -> PreparedImage:
         raise ImageError("Please upload a JPEG, PNG or WEBP image.")
 
     img = ImageOps.exif_transpose(img).convert("RGB")
+    if crop is not None:
+        left, top, right, bottom = crop
+        if not (0 <= left < right <= 100 and 0 <= top < bottom <= 100):
+            raise ImageError("Invalid crop.")
+        box = tuple(round(value * img.size[i % 2] / 100) for i, value in enumerate(crop))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            raise ImageError("Invalid crop.")
+        img = img.crop(box)
     img.thumbnail((MAX_SIDE, MAX_SIDE))
+    return img
 
+
+def prepare_image(data: bytes, crop: tuple[int, int, int, int] | None = None) -> PreparedImage:
+    img = capture_image(data, crop)
+    quality = assess(img)
     tilt = estimate_tilt(img)
     if abs(tilt) >= MIN_TILT_TO_FIX:
         img = img.rotate(tilt, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
@@ -86,4 +100,4 @@ def prepare_image(data: bytes) -> PreparedImage:
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
-    return PreparedImage(png=out.getvalue(), rotated_by=tilt)
+    return PreparedImage(quality=quality, png=out.getvalue(), rotated_by=tilt)

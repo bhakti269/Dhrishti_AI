@@ -978,6 +978,10 @@ const MESSAGES = [
     () => 'ದಯವಿಟ್ಟು JPEG, PNG ಅಥವಾ WEBP ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.',
   ],
 
+  [/^Invalid crop\.$/, () => 'चित्र की सीमा ठीक करें।', () => 'ಚಿತ್ರದ ಅಂಚು ಸರಿಪಡಿಸಿ.'],
+  [/^Retake the photo before extraction\.$/, () => 'फिर से फ़ोटो लें।', () => 'ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ.'],
+  [/^Check the crop and confirm image quality first\.$/, () => 'पहले चित्र की गुणवत्ता जाँचें।', () => 'ಮೊದಲು ಚಿತ್ರದ ಗುಣಮಟ್ಟ ಪರಿಶೀಲಿಸಿ.'],
+
   // extractors.py
   [
     /^(\S+) refused the request \(HTTP (\d+)\)\.$/,
@@ -1077,4 +1081,32 @@ export function teacherDate(iso, lang) {
 export function graphTitle(record, lang) {
   const own = { hi: record.hindi, kn: record.kannada }[lang]
   return own?.title || record.table?.title || TEACHER[lang].untitled
+}
+
+export const CAPTURE = {
+  en: {
+    title:'Frame the graph', guide:'Drag a box or adjust the edges. Keep both axes, tick labels, units and every marker. Exclude other graphs and personal information.',
+    edges:['Left','Top','Right','Bottom'], reset:'Reset crop', checking:'Checking the crop on the server before extraction…',
+    ready:'No obvious capture issues', check:'Check this crop before continuing', retake:'Retake the photo or adjust the crop',
+    small:'Move closer so the graph fills the frame.', blur:'Tap to focus on the tick labels and hold the phone steady.',
+    contrast:'Use even light. Move away from glare and shadows.', perspective:'The grid may be distorted. Flatten the page and hold the phone directly above it.',
+    confirm:'I can read the labels and all plotted points in this crop.', unknown:'Perspective could not be assessed. Check that the grid looks rectangular.',
+    retry:'Retry check', alt:'Selected graph photograph with crop boundary',
+  },
+  hi: {
+    title:'ग्राफ़ का भाग चुनें', guide:'बॉक्स खींचें या किनारे बदलें। दोनों अक्ष, अंक, इकाइयाँ और सभी बिंदु रखें। दूसरे ग्राफ़ और निजी जानकारी हटाएँ।',
+    edges:['बायाँ','ऊपर','दायाँ','नीचे'], reset:'पूरा चित्र', checking:'सर्वर पर चित्र की जाँच हो रही है…',
+    ready:'चित्र में कोई स्पष्ट समस्या नहीं मिली', check:'आगे बढ़ने से पहले जाँचें', retake:'फ़ोटो फिर लें या किनारे बदलें',
+    small:'पास से फ़ोटो लें ताकि ग्राफ़ पूरा दिखे।', blur:'अंकों पर फ़ोकस करें और फ़ोन स्थिर रखें।', contrast:'समान रोशनी रखें। छाया और चमक से बचें।',
+    perspective:'ग्रिड टेढ़ा लग रहा है। पन्ना सीधा रखें और ठीक ऊपर से फ़ोटो लें।', confirm:'मुझे सभी अंक और बिंदु साफ़ दिख रहे हैं।',
+    unknown:'कोण की जाँच नहीं हो सकी। देखें कि ग्रिड आयताकार है।', retry:'फिर जाँचें', alt:'चुनी हुई सीमा सहित ग्राफ़',
+  },
+  kn: {
+    title:'ಗ್ರಾಫ್ ಭಾಗ ಆಯ್ಕೆಮಾಡಿ', guide:'ಚೌಕ ಎಳೆಯಿರಿ ಅಥವಾ ಅಂಚುಗಳನ್ನು ಬದಲಿಸಿ. ಎರಡೂ ಅಕ್ಷ, ಅಂಕಿ, ಘಟಕ ಮತ್ತು ಎಲ್ಲಾ ಬಿಂದುಗಳನ್ನು ಉಳಿಸಿ. ಇತರ ಗ್ರಾಫ್ ಹಾಗೂ ಖಾಸಗಿ ಮಾಹಿತಿ ತೆಗೆದುಹಾಕಿ.',
+    edges:['ಎಡ','ಮೇಲೆ','ಬಲ','ಕೆಳಗೆ'], reset:'ಪೂರ್ಣ ಚಿತ್ರ', checking:'ಸರ್ವರ್‌ನಲ್ಲಿ ಚಿತ್ರ ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…',
+    ready:'ಸ್ಪಷ್ಟ ಸಮಸ್ಯೆ ಕಂಡುಬಂದಿಲ್ಲ', check:'ಮುಂದುವರಿಯುವ ಮೊದಲು ಪರಿಶೀಲಿಸಿ', retake:'ಮತ್ತೆ ಫೋಟೋ ತೆಗೆಯಿರಿ ಅಥವಾ ಅಂಚು ಬದಲಿಸಿ',
+    small:'ಗ್ರಾಫ್ ದೊಡ್ಡದಾಗಿ ಕಾಣಲು ಹತ್ತಿರ ಹೋಗಿ.', blur:'ಅಂಕಿಗಳ ಮೇಲೆ ಫೋಕಸ್ ಮಾಡಿ, ಫೋನ್ ಸ್ಥಿರವಾಗಿಡಿ.', contrast:'ಸಮ ಬೆಳಕು ಬಳಸಿ. ನೆರಳು ಹಾಗೂ ಹೊಳಪು ತಪ್ಪಿಸಿ.',
+    perspective:'ಗ್ರಿಡ್ ಓರೆಯಾಗಿರಬಹುದು. ಪುಟ ಸಮವಾಗಿಟ್ಟು ನೇರ ಮೇಲಿನಿಂದ ಫೋಟೋ ತೆಗೆಯಿರಿ.', confirm:'ಎಲ್ಲ ಅಂಕಿ ಮತ್ತು ಬಿಂದುಗಳನ್ನು ಓದಬಲ್ಲೆ.',
+    unknown:'ಕೋನ ಪರಿಶೀಲಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಗ್ರಿಡ್ ಆಯತಾಕಾರವಾಗಿದೆಯೇ ನೋಡಿ.', retry:'ಮತ್ತೆ ಪರಿಶೀಲಿಸಿ', alt:'ಆಯ್ದ ಗಡಿಯೊಂದಿಗೆ ಗ್ರಾಫ್',
+  },
 }

@@ -1,3 +1,4 @@
+import { Capture } from './Capture.jsx'
 import { useEffect, useState } from 'react'
 import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
@@ -122,6 +123,14 @@ function GraphList({ lang }) {
 function Upload({ health, lang }) {
   const t = TEACHER[lang]
   const [file, setFile] = useState(null)
+  const [crop, setCrop] = useState(null)
+  const [result, setResult] = useState(null)
+  const ready = result?.decision === 'ready' || (result?.decision === 'check' && result.confirmed)
+  function change(next) {
+    setResult(null)
+    setError('')
+    setCrop(next)
+  }
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -132,10 +141,11 @@ function Upload({ health, lang }) {
       setError('chooseFirst')
       return
     }
+    if (!ready || busy) return
     setBusy(true)
     setError('')
     try {
-      const record = await api.upload(file, question)
+      const record = await api.upload(file, question, crop, result.confirmed)
       window.location.hash = `#/teacher/${record.id}`
     } catch (err) {
       setError(err.message)
@@ -151,8 +161,12 @@ function Upload({ health, lang }) {
       <form onSubmit={submit}>
         <label className="stack">
           <span>{t.photoLabel}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files[0] ?? null)} />
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => {
+            change({left:0,top:0,right:100,bottom:100})
+            setFile(e.target.files[0] ?? null)
+          }} />
         </label>
+        {file && <Capture {...{file,crop,change,result,setResult,lang,busy}} />}
         <label className="stack">
           <span>{t.questionLabel}</span>
           <textarea
@@ -165,7 +179,7 @@ function Upload({ health, lang }) {
         </label>
         <p className="hint">{t.readBy(health ? reader : '…')}</p>
         {health?.extractor === 'mock' && <p className="hint">{t.demoMode}</p>}
-        <button className="primary" type="submit" disabled={busy}>
+        <button className="primary" type="submit" disabled={busy || !ready}>
           {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">
