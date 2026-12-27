@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../lib/api.js'
 import { AudioEngine } from '../lib/audioEngine.js'
+import { applyFills, fillJobs, hasAuto, runJobs } from '../lib/fillLanguages.js'
 import { applySuggestion, formToEdit, previewGraph, recordToForm, sameForm } from '../lib/review.js'
 import { withFrequencies } from '../lib/sonify.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import { LANGUAGES } from '../lib/words.js'
-import GraphPicture from './GraphPicture.jsx'
 
-const NO_MARK = { start: null, end: null }
+const SAVE_WAITS = 8000 // ms: saving waits this long for a translation, then goes on
 // The languages a graph's text can be typed in: the end of the form's field
 // names (title, title_hi, title_kn) and the names of the labels in TEACHER.
 const TEXT_LANGUAGES = [
@@ -30,19 +30,61 @@ export default function ReviewScreen({ id, lang }) {
   const [notice, setNotice] = useState(null) // the name of a message in TEACHER
   const [engine] = useState(() => new AudioEngine())
   const [listening, setListening] = useState(false)
-  const [textLang, setTextLang] = useState('en') // whose title, question and names are shown
+  const [textLang, setTextLang] = useState(lang) // whose title, question and names are shown
+  const [pageLang, setPageLang] = useState(lang)
+  if (pageLang !== lang) {
+    setPageLang(lang)
+    setTextLang(lang) // the text follows the page's language
+  }
+  const [auto, setAuto] = useState({}) // the texts this page filled in, see fillLanguages.js
+  const [fillState, setFillState] = useState(null) // the name of a message in TEACHER
+  const latest = useRef({ form: null, auto: {}, fills: 0 }) // what a finished translation is put into
   const confirmRef = useRef(null)
+
+  function change(update) {
+    latest.current.form = update(latest.current.form)
+    setForm(latest.current.form)
+  }
 
   function show(r) {
     const f = recordToForm(r)
     setRecord(r)
-    setForm(f)
+    change(() => f)
     setSaved(f)
   }
 
+  // Fills the empty languages from the one the teacher typed. `quiet`: the page
+  // just opened, so a translator that needs a click first is not an error yet.
+  async function fill(prefer, quiet = false) {
+    const now = latest.current
+    const jobs = fillJobs(now.form, now.auto, prefer)
+    if (jobs.length === 0) return
+    now.fills += 1
+    const mine = now.fills
+    if (!quiet) setFillState('filling')
+    // One at a time, so a finished text does not wait for a slow language pack
+    const failures = await Promise.all(
+      jobs.map(async (job) => {
+        const { done, failed } = await runJobs([job], () => setFillState('fillDownloading'))
+        const next = applyFills(now.form, now.auto, done)
+        now.auto = next.auto
+        setAuto(next.auto)
+        change(() => next.form)
+        return failed
+      }),
+    )
+    if (mine !== now.fills) return // a newer one is running and will report
+    if (failures.some(Boolean)) setFillState(quiet ? null : 'fillFailed')
+    else setFillState('filled')
+  }
+
   useEffect(() => {
-    api.graph(id).then(show, (e) => setError(e.message))
+    api.graph(id).then((r) => {
+      show(r)
+      if (r.table && !['LOCKED', 'UNSUPPORTED'].includes(r.status)) fill('en', true)
+    }, (e) => setError(e.message))
     return () => engine.stop()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once for each graph
   }, [id, engine])
 
   const preview = useMemo(() => (form ? previewGraph(form) : null), [form])
@@ -87,10 +129,10 @@ export default function ReviewScreen({ id, lang }) {
   const incomplete = ({ end }) =>
     [form[`title${end}`], form[`question${end}`], form.x[`label${end}`], form.y[`label${end}`]].some((v) => !v.trim())
 
-  const set = (key, value) => setForm((f) => ({ ...f, [key]: value }))
-  const setAxis = (name, key, value) => setForm((f) => ({ ...f, [name]: { ...f[name], [key]: value } }))
+  const set = (key, value) => change((f) => ({ ...f, [key]: value }))
+  const setAxis = (name, key, value) => change((f) => ({ ...f, [name]: { ...f[name], [key]: value } }))
   const setPoint = (i, key, value) =>
-    setForm((f) => ({ ...f, points: f.points.map((p, k) => (k === i ? { ...p, [key]: value } : p)) }))
+    change((f) => ({ ...f, points: f.points.map((p, k) => (k === i ? { ...p, [key]: value } : p)) }))
 
   async function run(action, done) {
     engine.stop()
@@ -101,6 +143,7 @@ export default function ReviewScreen({ id, lang }) {
     try {
       const result = await action()
       show(result)
+      setFillState(null)
       setNotice(done === 'readAgainDone' && result.status !== 'NEEDS_REVIEW' ? null : done)
       setConfirmed(false)
     } catch (e) {
@@ -112,8 +155,12 @@ export default function ReviewScreen({ id, lang }) {
     }
   }
 
-  function save() {
-    const { edit, errors } = formToEdit(form)
+  async function save() {
+    // The teacher may press Save while the other languages are still being filled in
+    setBusy(true)
+    await Promise.race([fill(textLang), new Promise((resolve) => setTimeout(resolve, SAVE_WAITS))])
+    setBusy(false)
+    const { edit, errors } = formToEdit(latest.current.form)
     if (errors.length) {
       setNotice(null)
       setError(errors.join(' '))
@@ -182,17 +229,35 @@ export default function ReviewScreen({ id, lang }) {
             </div>
           )}
 
-          <h3 id="words-title">{t.words}</h3>
+          <h3 id="language-title">{t.textLanguage}</h3>
           {/* Outside the fieldset, so a locked graph can still be read in every language */}
-          <div className="text-languages" role="group" aria-label={t.textLanguage}>
+          <div className="text-languages" role="group" aria-labelledby="language-title">
             {TEXT_LANGUAGES.map((l) => (
-              <button key={l.code} type="button" aria-pressed={textLang === l.code} onClick={() => setTextLang(l.code)}>
+              <button key={l.code} type="button" aria-pressed={textLang === l.code} onClick={() => {
+                if (!locked) fill(textLang)
+                setTextLang(l.code)
+              }}>
                 <span lang={l.code}>{LANGUAGES.find((x) => x.code === l.code).name}</span>
-                {incomplete(l) && <small>{t.incomplete}</small>}
+                {incomplete(l) ? (
+                  <small>{t.incomplete}</small>
+                ) : (
+                  !locked && hasAuto(form, auto, l.code) && <small>{t.filledTab}</small>
+                )}
               </button>
             ))}
           </div>
-          <fieldset className="plain" disabled={locked || busy} aria-labelledby="words-title">
+          <h3 id="words-title">{t.words}</h3>
+          {!locked && (
+            <p role="status" className={fillState ? 'notice fill-status' : 'fill-status'}>
+              {fillState && t[fillState]}
+            </p>
+          )}
+          <fieldset
+            className="plain"
+            disabled={locked || busy}
+            aria-labelledby="words-title"
+            onBlur={() => fill(textLang)}
+          >
             <label className="stack">
               <span>{t[text.title]}</span>
               <input
@@ -289,7 +354,7 @@ export default function ReviewScreen({ id, lang }) {
                         <div key={k} className="flag">
                           <span>{teacherMessage(w.message, lang)}</span>
                           {w.suggestion !== null && w.suggestion !== undefined && (
-                            <button type="button" className="small" onClick={() => setForm(applySuggestion(form, w))}>
+                            <button type="button" className="small" onClick={() => change((f) => applySuggestion(f, w))}>
                               {t.use(w.suggestion)}
                             </button>
                           )}
@@ -319,29 +384,13 @@ export default function ReviewScreen({ id, lang }) {
         </div>
       </div>
 
-      <section className="card preview" aria-labelledby="preview-title">
-        <h3 id="preview-title">{t.previewTitle}</h3>
-        {preview ? (
-          <>
-            <GraphPicture
-              graph={preview}
-              lang={lang}
-              label={t.previewLabel}
-              index={-1}
-              playheadX={null}
-              mark={NO_MARK}
-            />
-            <button type="button" onClick={listen}>
-              {listening ? t.stop : t.listen}
-            </button>
-          </>
-        ) : (
-          <p>{t.previewMissing}</p>
-        )}
-      </section>
-
       <section className="card lock" aria-labelledby="lock-title">
         <h3 id="lock-title">{locked ? t.locked : t.saveAndLock}</h3>
+        {preview && (
+          <button type="button" onClick={listen}>
+            {listening ? t.stop : t.listenAsStudents}
+          </button>
+        )}
         {locked ? (
           <p>{t.lockedHelp(teacherDate(record.locked_at, lang))}</p>
         ) : (
