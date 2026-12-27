@@ -34,6 +34,9 @@ class Settings:
     voice_dir: Path = BACKEND_DIR / "voices" / "kannada"  # optional, see voice.py
     keep_days: int = 90  # pilot logs older than this are deleted automatically
     teacher_password: str = field(default="", repr=False)
+    admin_password: str = field(default="", repr=False)
+    stt_model_dir: Path | None = None
+    stt_cloud: bool = False
     teacher_cookie_secure: bool = False
     allowed_origins: list[str] = field(
         default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
@@ -67,6 +70,9 @@ def get_settings() -> Settings:
         keep_days=int(os.environ.get("DRISHTI_KEEP_DAYS", "90")),
         data_dir=Path(os.environ.get("DRISHTI_DATA_DIR", BACKEND_DIR / ".runtime" / "local")),
         teacher_password=(os.environ.get("DRISHTI_TEACHER_PASSWORD") or os.environ.get("DRISHTI_TEMP_TEACHER_PASSWORD", "")),
+        admin_password=(os.environ.get("DRISHTI_ADMIN_PASSWORD") or os.environ.get("DRISHTI_TEMP_ADMIN_PASSWORD", "")),
+        stt_model_dir=Path(os.environ["DRISHTI_STT_MODEL_DIR"]) if os.environ.get("DRISHTI_STT_MODEL_DIR") else BACKEND_DIR / "voices" / "whisper-tiny",
+        stt_cloud=os.environ.get("DRISHTI_STT_CLOUD", "0") == "1",
         teacher_cookie_secure=os.environ.get("DRISHTI_TEACHER_COOKIE_SECURE", "0") == "1",
         allowed_origins=[origin.strip() for origin in os.environ.get(
             "DRISHTI_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"

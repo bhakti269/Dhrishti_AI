@@ -185,17 +185,20 @@ def main():
         env = app_environment(args.live, args.live_tutor)
         # Respect a configured password; otherwise generate a local, per-run code.
         env["DRISHTI_TEMP_TEACHER_PASSWORD"] = secrets.token_urlsafe(18)
+        env["DRISHTI_TEMP_ADMIN_PASSWORD"] = secrets.token_urlsafe(18)
         if judge:
             runtime = BACKEND / ".runtime"
             runtime.mkdir(exist_ok=True)
             temporary = tempfile.TemporaryDirectory(prefix="judge-", dir=runtime)
             env.update(DRISHTI_JUDGE_MODE="1", DRISHTI_DATA_DIR=temporary.name,
                        DRISHTI_TEACHER_PASSWORD=env["DRISHTI_TEMP_TEACHER_PASSWORD"],
+                       DRISHTI_ADMIN_PASSWORD=env["DRISHTI_TEMP_ADMIN_PASSWORD"], DRISHTI_STT_CLOUD="0",
                        DRISHTI_TEACHER_COOKIE_SECURE="0", DRISHTI_KEEP_DAYS="90")
         configured = judge or run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_TEACHER_PASSWORD')))"],
                          BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
         env["DRISHTI_ALLOWED_ORIGINS"] = f"http://localhost:{args.frontend_port},{frontend_url}"
-        frontend_env = {k: v for k, v in env.items() if k not in {"DRISHTI_TEACHER_PASSWORD", "DRISHTI_TEMP_TEACHER_PASSWORD", "GEMINI_API_KEY"}}
+        admin_configured = judge or run([PYTHON, "-c", "from app.config import get_settings; import os; get_settings(); print(bool(os.environ.get('DRISHTI_ADMIN_PASSWORD')))"], BACKEND, env=env, capture_output=True, text=True).stdout.strip() == "True"
+        frontend_env = {k: v for k, v in env.items() if k not in {"DRISHTI_TEACHER_PASSWORD", "DRISHTI_TEMP_TEACHER_PASSWORD", "DRISHTI_ADMIN_PASSWORD", "DRISHTI_TEMP_ADMIN_PASSWORD", "GEMINI_API_KEY"}}
         if args.live:
             result = run([PYTHON, "-c", "from app.config import get_settings; print(bool(get_settings().gemini_api_key))"],
                          BACKEND, env=env, capture_output=True, text=True)
@@ -238,6 +241,10 @@ def main():
             print(f"Temporary teacher password (private, valid for this run): {env['DRISHTI_TEMP_TEACHER_PASSWORD']}")
         else:
             print("Teacher password: use your configured DRISHTI_TEACHER_PASSWORD (at least 12 characters).")
+        if judge or not admin_configured:
+            print(f"Temporary admin password (username admin): {env['DRISHTI_TEMP_ADMIN_PASSWORD']}")
+        else:
+            print("Admin password: use your configured DRISHTI_ADMIN_PASSWORD (username admin).")
         print("Press Ctrl+C to stop both servers.", flush=True)
         while all(process.poll() is None for process in processes):
             time.sleep(0.5)
