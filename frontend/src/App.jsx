@@ -1,5 +1,5 @@
 import HandsFree from './components/HandsFree.jsx'
-import { help } from './lib/commands.js'
+import { HELP } from './lib/commands.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
@@ -9,6 +9,7 @@ import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
 import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
+import { VOICE } from './lib/voiceWords.js'
 import { EventLog, finalAnswer, formatSeconds, learnerCodeProblem } from './lib/pilot.js'
 import GraphPicture from './components/GraphPicture.jsx'
 import ReadingsTable from './components/ReadingsTable.jsx'
@@ -124,6 +125,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   function voiceCommand({ action, value, wake }) {
     if (pilotBusy || pilot?.source === 'participant') return
     const say = text => announce(() => text)
+    const tell = key => announce(l => VOICE[l][key])
     if (wake && floating) openTutor(false)
     if (action === 'keyboard shortcuts') {
       document.querySelector('details.help').open = true
@@ -132,7 +134,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const lessons = [...SAMPLES, ...teacherGraphs]
     const pos = lessons.findIndex(item => item.id === graphId)
     const selectLesson = i => {
-      if (practice || pilot || !lessons[i]) return say('Lesson unavailable.')
+      if (practice || pilot || !lessons[i]) return tell('noLesson')
       changeGraph(lessons[i].id)
     }
     const lesson = action.match(/^(?:open|select|go to) lesson (.+)$/)
@@ -143,8 +145,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     const readStep = () => announce(l => PRACTICE_WORDS[l].steps[practice.step].instruction)
     const actions = {
-      wake: () => say('I’m listening. Say play, repeat question, or help.'),
-      help: () => say(help),
+      wake: () => tell('woke'),
+      help: () => announce(l => HELP[l]),
       'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
       'read feedback': () => say(tutor.turns.filter(turn => turn.role === 'tutor').at(-1)?.text || message),
       'repeat': () => say(message),
@@ -169,18 +171,17 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       ...(!practice && !tutor.busy && {
         hint: askHint, compare: playContrast, 'dictate answer': toggleListening,
         draft: () => { openTutor(false); setAnswer(value.slice(0,600)); announce(l => UI[l].youSaid(value)) },
-        'clear answer': () => { setAnswer(''); say('Answer cleared.') },
+        'clear answer': () => { setAnswer(''); tell('cleared') },
         'read answer': () => say(answer || t.emptyAnswer),
-        'submit answer': () => { openTutor(false); if (!coachingOn) return say('Say save final answer.'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
+        'submit answer': () => { openTutor(false); if (!coachingOn) return tell('saveFinal'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
         ...(pilot && { 'save final answer': finishPilot }),
       }),
     }
     const aliases = { 'play graph':'play', 'play the graph':'play', 'read the next reading':'next', 'read the previous reading':'previous', 'read all':'play', resume:'play', stop:'pause', 'give me a hint':'hint',
-      'read question':'repeat question', 'voice commands':'help', 'चलाओ':'play', 'रुको':'pause', 'अगला':'next',
-      'पिछला':'previous', 'संकेत':'hint', 'ಮುಂದೆ':'next', 'ಹಿಂದೆ':'previous', 'ನಿಲ್ಲಿಸಿ':'pause', 'ಸುಳಿವು':'hint' }
+      'read question':'repeat question', 'voice commands':'help' }
     const key = Object.hasOwn(aliases, action) ? aliases[action] : action.replace(/ reading$/, '').replace(/^switch to /,'')
     if (Object.hasOwn(actions,key)) actions[key]()
-    else say('Command unavailable. Say help, or say ask followed by your question.')
+    else tell('unknown')
   }
 
   const voiceInputAvailable = canListen(mode) && pilot?.source !== 'participant'
@@ -1116,7 +1117,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
           </div>
 
           {!practice && <section id="assistant" hidden={floating && !panel} className={floating ? 'tutor floating' : 'tutor'} aria-labelledby="tutor-title" onKeyDown={e => { if (floating && e.key === 'Escape') closeTutor() }}>
-            {floating && <button className="dismiss" aria-label="Close assistant" onClick={closeTutor}>×</button>}
+            {floating && <button className="dismiss" aria-label={VOICE[lang].closeAssistant} onClick={closeTutor}>×</button>}
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
             <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
             {pilot?.source === 'participant' && <p className="hint-text">{TEACHER[lang].noAnswerHelp}</p>}

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { command, help } from '../lib/commands.js'
+import { command, HELP } from '../lib/commands.js'
 import { canListen, listen, installSpeech } from '../lib/listen.js'
 import { isSpeaking } from '../lib/speech.js'
 import { UI } from '../lib/words.js'
+import { VOICE } from '../lib/voiceWords.js'
 
 export default function HandsFree({ lang, mode, paused, run, mic, cloud, setCloud }) {
+  const v = VOICE[lang]
   const [enabled, enable] = useState(false)
   const [message, setMessage] = useState('')
   const [awake, setAwake] = useState(false)
@@ -55,17 +57,17 @@ export default function HandsFree({ lang, mode, paused, run, mic, cloud, setClou
       mic.current = null
     }
   }, [enabled, paused, lang, mode, mic])
-  return <div className="hands" lang="en">
+  return <div className="hands" lang={lang}>
     <details ref={details}>
-      <summary>Voice controls{mode === 'local' && ' · Local speech'}</summary>
-      <p id="mic-policy">{mode === 'local' ? 'Short audio clips go to the Drishti server for local transcription.' : cloud ? 'Short clips go through the Drishti server to Gemini.' : 'Your browser may send ambient audio to its speech service.'} Hands-free listens while this tab is visible. Say “Hey Drishti” or “Hi Dristi”, then a command. After 30 seconds of inactivity, say the name again.</p>
-      {setCloud && <label className="choice"><input type="checkbox" disabled={enabled || paused} checked={cloud} onChange={e => setCloud(e.target.checked)} />Use Gemini for voice input</label>}
-      {!enabled && <button className="primary" aria-describedby="mic-policy" disabled={paused || !canListen(mode)} onClick={() => { details.current.open = false; until.current = 0; setMessage(''); enable(true) }}>Enable hands-free</button>}
-      {!mode && window.SpeechRecognition?.install && !enabled && <button onClick={async () => setMessage(await installSpeech(lang) ? 'On-device speech ready. Try again.' : 'No local speech pack available for this language.')}>Install offline speech</button>}
+      <summary>{v.title}{mode === 'local' && ` · ${v.localSpeech}`}</summary>
+      <p id="mic-policy">{mode === 'local' ? v.policyLocal : cloud ? v.policyCloud : v.policyBrowser} {v.howTo}</p>
+      {setCloud && <label className="choice"><input type="checkbox" disabled={enabled || paused} checked={cloud} onChange={e => setCloud(e.target.checked)} />{v.useGemini}</label>}
+      {!enabled && <button className="primary" aria-describedby="mic-policy" disabled={paused || !canListen(mode)} onClick={() => { details.current.open = false; until.current = 0; setMessage(''); enable(true) }}>{v.enable}</button>}
+      {!mode && window.SpeechRecognition?.install && !enabled && <button onClick={async () => setMessage(await installSpeech(lang) ? v.installReady : v.installNone)}>{v.install}</button>}
       {!canListen(mode) && <p>{UI[lang].noListen}</p>}
-      <p>{help}</p>
+      <p>{HELP[lang]}</p>
     </details>
-    {enabled && <button className="mic-off" onClick={() => enable(false)}>Stop listening</button>}
-    <span role="status">{enabled ? paused ? 'Commands paused' : awake ? 'Listening for commands' : 'Listening for “Hey Drishti”' : message}</span>
+    {enabled && <button className="mic-off" onClick={() => enable(false)}>{v.stop}</button>}
+    <span role="status">{enabled ? paused ? v.paused : awake ? v.awake : v.waiting : message}</span>
   </div>
 }
