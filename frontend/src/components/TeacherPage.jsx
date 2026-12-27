@@ -4,7 +4,7 @@ import { api } from '../lib/api.js'
 import { canOpenCamera, fileSize, openCamera, preparePhoto, snapshot } from '../lib/photo.js'
 import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import ResultsPage from './ResultsPage.jsx'
-import ReviewScreen from './ReviewScreen.jsx'
+import ReviewScreen, { DeleteGraph } from './ReviewScreen.jsx'
 
 // Windows keeps the backend's Python in another place than a Mac or Linux.
 const VENV_PYTHON = navigator.userAgent.includes('Windows') ? '.venv\\Scripts\\python' : '.venv/bin/python'
@@ -45,6 +45,16 @@ function GraphList({ lang }) {
   const [graphs, setGraphs] = useState(null)
   const [health, setHealth] = useState(null)
   const [error, setError] = useState('')
+  const [deleted, setDeleted] = useState('') // the title of the graph deleted last
+  const heading = useRef(null)
+
+  function removed(graph) {
+    setGraphs((all) => all.filter((g) => g.id !== graph.id))
+    setDeleted(graphTitle(graph, lang))
+    heading.current?.focus() // the button that had the focus is gone
+  }
+
+  const reload = () => api.graphs().then(setGraphs, (e) => setError(e.message))
 
   useEffect(() => {
     Promise.all([api.health(), api.graphs()])
@@ -73,7 +83,8 @@ function GraphList({ lang }) {
     <>
       <Upload health={health} lang={lang} />
       <section aria-labelledby="graphs-title">
-        <h2 id="graphs-title">{t.yourGraphs}</h2>
+        <h2 id="graphs-title" ref={heading} tabIndex={-1}>{t.yourGraphs}</h2>
+        <p role="status" className="list-status">{deleted && t.graphDeleted(deleted)}</p>
         {waiting > 0 && <p>{t.waiting(waiting)}</p>}
         {graphs === null && <p>{t.loading}</p>}
         {graphs?.length === 0 && <p>{t.noGraphs}</p>}
@@ -85,6 +96,7 @@ function GraphList({ lang }) {
                 <th role="columnheader">{t.colGraph}</th>
                 <th role="columnheader">{t.colStatus}</th>
                 <th role="columnheader">{t.colUploaded}</th>
+                <th role="columnheader">{t.colDelete}</th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -97,6 +109,20 @@ function GraphList({ lang }) {
                     <span className={`badge ${g.status}`}>{t.status[g.status] ?? g.status}</span>
                   </td>
                   <td role="cell">{teacherDate(g.created_at, lang)}</td>
+                  <td role="cell" className="delete-cell">
+                    {g.status === 'LOCKED' ? (
+                      <span className="hint">{t.deleteLocked}</span>
+                    ) : (
+                      <DeleteGraph
+                        id={g.id}
+                        revision={g.revision}
+                        lang={lang}
+                        title={graphTitle(g, lang)}
+                        onDeleted={() => removed(g)}
+                        onConflict={reload}
+                      />
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -140,6 +166,7 @@ function Upload({ health, lang }) {
   const galleryInput = useRef(null)
   const video = useRef(null)
   const takeButton = useRef(null)
+  const chooseButton = useRef(null)
   const focusBack = useRef(false)
   const onPage = useRef(true)
   const waiting = busy || preparing
@@ -212,6 +239,12 @@ function Upload({ health, lang }) {
     setPreparing(false)
   }
 
+  function removePhoto() {
+    setPhoto(null)
+    setError('')
+    chooseButton.current?.focus() // the remove button is gone
+  }
+
   function chosen(e) {
     const file = e.target.files[0]
     e.target.value = '' // so the same photo can be chosen again
@@ -281,7 +314,7 @@ function Upload({ health, lang }) {
                   {t.takePhoto}
                 </button>
               )}
-              <button type="button" disabled={waiting} onClick={() => galleryInput.current.click()}>
+              <button ref={chooseButton} type="button" disabled={waiting} onClick={() => galleryInput.current.click()}>
                 {t.choosePhoto}
               </button>
             </div>
@@ -293,7 +326,16 @@ function Upload({ health, lang }) {
           <p role="status" className="photo-status">
             {preparing ? t.photoPreparing : photo ? t.photoReady(fileSize(photo.file.size)) : ''}
           </p>
-          {photo && <img className="photo-preview" src={photo.url} alt={t.photoPreviewAlt} />}
+          {photo && (
+            <>
+              <img className="photo-preview" src={photo.url} alt={t.photoPreviewAlt} />
+              <div className="row-buttons">
+                <button type="button" className="danger" disabled={waiting} onClick={removePhoto}>
+                  {t.removePhoto}
+                </button>
+              </div>
+            </>
+          )}
         </div>
         <label className="stack">
           <span>{t.questionLabel}</span>

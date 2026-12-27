@@ -78,6 +78,12 @@ textarea {
   color: var(--brand);
 }
 
+.photo-pick .row-buttons button.danger {
+  flex: 0 1 auto;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 /* The laptop's camera, shown on the page until the photo is taken */
 .camera-live video {
   display: block;
@@ -378,6 +384,20 @@ fieldset.plain {
 
 .delete-graph {
   margin-bottom: 24px;
+}
+
+.delete-cell {
+  max-width: 20rem;
+}
+
+.delete-cell .delete-graph,
+.delete-cell p {
+  margin: 0;
+}
+
+.delete-cell .form-error:empty,
+.list-status:empty {
+  display: none;
 }
 
 /* Not on short or zoomed-in screens, where it would cover too much */

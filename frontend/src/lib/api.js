@@ -48,9 +48,6 @@ export const api = {
   session: () => request('/auth/session'),
   login: (username, password) => sendJson('POST', '/auth/login', { username, password }),
   logout: () => sendJson('POST', '/auth/logout', {}),
-  accounts: () => request('/auth/users'),
-  createAccount: (body) => sendJson('POST', '/auth/users', body),
-  updateAccount: (username, body) => sendJson('PUT', '/auth/users/' + encodeURIComponent(username), body),
   voiceStatus: () => request('/voice/status'),
   transcribe(blob, lang, signal, mode, commands) {
     const form = new FormData()

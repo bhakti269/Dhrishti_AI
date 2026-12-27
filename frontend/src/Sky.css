@@ -20,7 +20,7 @@ button,select { min-height:44px; border-width:1px; border-radius:12px; font-weig
 button { transition:background .16s, box-shadow .16s }
 button.primary { box-shadow:0 4px 10px #1458a51c }
 button:disabled { cursor:default; opacity:.7 }
-.app :is(.player,.player-controls,.card,.practice-card,.help,.tutor,.teacher-login,.account-card,.evidence-card,.graph-list) {
+.app :is(.player,.player-controls,.card,.practice-card,.help,.tutor,.teacher-login,.evidence-card,.graph-list) {
   background:var(--surface); border:1px solid var(--line); border-radius:20px; box-shadow:0 8px 24px #0d387008
 }
 .app .practice-card,.auth-intro {
@@ -65,11 +65,9 @@ button.launcher { background:linear-gradient(120deg,#026bad,#2541bf); color:whit
 .auth-page { display:grid; grid-template-columns:1fr 1fr; max-width:980px; align-items:center; gap:28px; margin-top:5vh }
 .auth-intro { border-radius:28px }
 .auth-orb { font-size:3rem; color:var(--brand) }
-.teacher-login,.account-card { padding:26px; width:100%; min-width:0 }
-.account-create,.account-row { display:flex; flex-wrap:wrap; align-items:end; gap:16px; padding:16px 0; overflow-wrap:anywhere }
-.account-row + .account-row { border-top:1px solid var(--line) }
-:is(.teacher-login,.account-create,.account-row) .field { display:grid; gap:6px; font-size:1rem; flex:1 1 13rem; min-width:0 }
-:is(.teacher-login,.account-create,.account-row) input:not([type=checkbox]) { font:inherit; font-weight:450; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); padding:12px; min-width:0; width:100% }
+.teacher-login { padding:26px; width:100%; min-width:0 }
+.teacher-login .field { display:grid; gap:6px; font-size:1rem; flex:1 1 13rem; min-width:0 }
+.teacher-login input:not([type=checkbox]) { font:inherit; font-weight:450; border:1px solid var(--border); border-radius:10px; background:var(--surface); color:var(--text); padding:12px; min-width:0; width:100% }
 @media(max-width:960px){
   .topbar { position:static }
   .auth-page { grid-template-columns:minmax(0,1fr); margin-top:0 }
