@@ -79,6 +79,8 @@ flowchart LR
 - **Turn it upright** using the phone's rotation information.
 - **Shrink** it to at most 1600 pixels on the longest side. That is enough to read a textbook graph.
 - **Straighten a tilted page:** we try angles up to 10 degrees and pick the one that makes the grid lines most level. Tilts under 0.5 degrees are left alone. If we straighten a photo, the teacher is told.
+- **Flatten a photo taken at an angle:** when the lines near the sides of the page lean by up to 8 degrees, we make them
+  level and upright again. If the evidence is not clear, we leave the page as it is.
 - **Improve contrast** so faint grid lines show up better.
 - **Save as a new PNG.** This also removes hidden photo details such as camera, place and time.
 

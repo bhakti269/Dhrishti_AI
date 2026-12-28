@@ -22,8 +22,9 @@ An AI Voice Assistant asks guiding questions and only explains the answer at the
 | Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
 | Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
 
-No real participant results are claimed. Live graph reading has been measured on ten evenly lit
-test images only ([results and limits](docs/extraction-evaluation.md)). See the
+No real participant results are claimed. Live graph reading has been measured on 50 simulated
+test photos: 9 of 10 clear ones and 32 of 40 tilted, dim or blurred ones were fully correct
+([results and limits](docs/extraction-evaluation.md)). See the
 [judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
