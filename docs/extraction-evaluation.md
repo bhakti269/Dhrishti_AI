@@ -103,6 +103,55 @@ Full 50-view mock run: **not Gemini accuracy**. The mock extractor deliberately 
 
 **The one failure:** G01 should have been sent for manual review, but the model proposed a table. The app's own validation found the table invalid (a reading of 40.5 km on an axis that ends at 40), and an invalid table cannot be locked, so students would not have received it as it was. A wrong table that happened to be valid would be stopped only by the teacher's check.
 
-**What this does and does not show:** the six supported graphs were read without error in good light. It says nothing yet about tilted, dim or blurred photos, about the primary model, or about graphs outside this set, which was also used to guide the prompt.
+**What this does and does not show:** the six supported graphs were read without error in good light. It says nothing about tilted, dim or blurred photos (see the next section), about the primary model, or about graphs outside this set, which was also used to guide the prompt.
 
-**Still pending:** the other 40 views. Before claiming accuracy beyond this run, run the all-view evaluation, inspect failures, save its reports, and test additional real camera photos with teacher-verified ground truth. Suggested goals (not measured claims): zero unsupported acceptances in this suite, at least 90% marker recall and precision on supported views, and at least 90% strict passes overall. Teacher approval and accessibility testing remain mandatory independently of these goals.
+## Before the fix: live run on the 40 harder views (28 December 2026)
+
+The other four views of each graph: tilted, taken at an angle, unevenly lit, dim or blurred. `gemini-3.5-flash-lite`, the backup model, gave every final answer again.
+
+**Repeated requests:** in the first pass (17:13 UTC) Gemini answered "busy" (HTTP 503) for 11 of the 40 images, so 28/40 decisions were correct and 12/40 passed. Only those 11 were sent again (17:24 UTC). One was busy again and counts as a failure below. No image that Gemini had answered was repeated.
+
+| Metric | 10 clear views | 40 harder views | All 50 |
+|---|---:|---:|---:|
+| Decision accuracy | 9/10 | 35/40 | 44/50 |
+| Strict pass | 9/10 | 15/40 | 24/50 |
+| Unsafe acceptance (review/reject views) | 1/4 | 4/16 | 5/20 |
+| Unsupported graphs refused (G02, G03, G07) | 3/3 | 11/12 (one busy) | 14/15 |
+| Axis fields | 48/48 | 192/192 | 240/240 |
+| Marker recall and precision | 30/30 | 68/120 | 98/150 |
+| Geometry match | 6/6 | 4/24 | 10/30 |
+| Stops match | 6/6 | 20/24 | 26/30 |
+
+**What went wrong:**
+
+- **Small reading errors.** Every point was found, and every axis was read correctly, but 57 of the 300 x and y values were wrong. The largest error was 4% of the axis (86 m instead of 90 m on an axis to 100).
+- **The likely cause is the camera angle.** Errors point one way in each view: on average 2.2% too low in `warm_left` and 1.7% too high in `cool_right`, mostly towards the right side of the graph. The app turned a tilted page straight, but at this point it did not undo the perspective of a page photographed at an angle.
+- **G01 should go to manual review, but got a table in all five views.** In two views the table was invalid and could not be locked. In the other three it was valid, so only the warnings and the teacher's check stood between it and students.
+
+**What the teacher sees:** 56 of the 57 wrong values were blocked or had a warning on that exact value, and 34 of those warnings suggested the right value. One wrong value (3.5 km instead of 3.6 km) had no warning of its own, because it was on a grid line. Another 28 warnings were on values that were right. The teacher's comparison with the photo is therefore essential, not a formality.
+
+## After flattening angled photos (28 December 2026)
+
+The app now flattens a photo taken at an angle before Gemini reads it (`estimate_leans` in `backend/app/images.py`). It looks for the lean of the lines near each side of the page, and leaves the page alone unless flattening makes the lines clearly sharper. All 50 views were then run again with the same prompt, models and scoring.
+
+**Repeated requests, same rule as before:** Gemini was busy for 12 of the 50 images (17:40 UTC). Only those were sent once more (17:54 UTC). Five were busy again and count as failures.
+
+| Metric | 10 clear, before | 10 clear, after | 40 harder, before | 40 harder, after |
+|---|---:|---:|---:|---:|
+| Decision accuracy | 9/10 | 9/10 | 35/40 | 32/40 |
+| Strict pass | 9/10 | 9/10 | 15/40 | **32/40** |
+| Unsafe acceptance | 1/4 | 1/4 | 4/16 | 3/16 |
+| Unsupported graphs refused | 3/3 | 3/3 | 11/12 | 12/12 |
+| Exact marker recall | 30/30 | 30/30 | 68/120 | 104/120 |
+| Stops match | 6/6 | 6/6 | 20/24 | 20/24 |
+| Images lost because Gemini was busy | 0 | 0 | 1 | 5 |
+
+- **All 50 views:** 41/50 strict passes, up from 24/50.
+- **No wrong values:** every value was right in all 26 supported views that Gemini answered. Before, 57 of 300 values were wrong.
+- **What still fails:** five views were lost because Gemini was busy (one of them G01), and the other four failures are all G01. G01 should go to manual review but still gets a table. Two of those tables were invalid and could not be locked; two were valid, so only the warnings and the teacher's check stand between them and students.
+- **Geometry check without AI:** matching each harder view to its clear view, the typical leftover distortion is about 0.1% of the graph. The worst is 1.3% (G10, a graph with one flat line and few clues).
+- **Limits:** lines that lean more than 8 degrees are not flattened; `my-photos/3-angle.jpg` is an example. Reading a photo takes about 1 to 2 seconds longer.
+
+**What this does and does not show:** the fix was designed using these same simulated images, so this is not a test on new material. It says nothing yet about real camera photos, curved pages or the primary model; the backup model gave every final answer.
+
+**Still pending:** real camera photos with teacher-verified ground truth, sending graphs like G01 to manual review, and the primary model. Suggested goals (not measured claims): zero unsupported acceptances in this suite, at least 90% marker recall and precision on supported views, and at least 90% strict passes overall. The first and third are not met; recall is 134/150 (89%), just under its goal. Teacher approval and accessibility testing remain mandatory independently of these goals.

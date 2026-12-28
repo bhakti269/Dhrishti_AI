@@ -1,15 +1,19 @@
 """Check and clean an uploaded graph photo before it goes to the model."""
 
 import io
+import math
 from dataclasses import dataclass
 
-from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_SIDE = 1600  # pixels; enough detail to read a textbook graph
 ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
 MAX_TILT = 10.0  # degrees; a phone photo of a page is rarely tilted more
 MIN_TILT_TO_FIX = 0.5  # degrees; smaller tilts are left alone
+MAX_LEAN = 8.0  # degrees; how far the lines at one side of the page may lean
+MIN_LEAN_TO_FIX = 0.4  # degrees; smaller leans are left alone
+MIN_GAIN = 1.2  # the lines must get at least this many times sharper, or the page is left as it is
 
 # Refuse "image bombs": tiny files that unpack into huge images.
 Image.MAX_IMAGE_PIXELS = 50_000_000
@@ -23,6 +27,7 @@ class ImageError(ValueError):
 class PreparedImage:
     png: bytes
     rotated_by: float  # degrees turned to straighten it (0 when it was straight)
+    flattened: bool = False  # True when a photo taken at an angle was flattened
 
 
 def _line_sharpness(gray: Image.Image) -> float:
@@ -55,8 +60,101 @@ def estimate_tilt(img: Image.Image) -> float:
     return round(fine, 1)
 
 
+def _warp_coefficients(size: tuple[int, int], leans: tuple[float, float, float, float]) -> list[float]:
+    """Pillow's PERSPECTIVE numbers that make four leaning sides level and upright.
+
+    `leans` are the angles (degrees) of the lines near the top, bottom, left and
+    right edges. Each result pixel is looked up in the leaning original.
+    """
+    w, h = size
+    top, bottom = (math.tan(math.radians(a)) * w / 2 for a in leans[:2])
+    left, right = (math.tan(math.radians(a)) * h / 2 for a in leans[2:])
+    # Where the four corners of the flat page are in the photo.
+    (x0, y0), (x1, y1), (x2, y2), (x3, y3) = (
+        (left, -top), (w + right, top), (w - right, h + bottom), (-left, h - bottom))
+    # The projective map from a unit square to those corners (Heckbert, 1989).
+    dx1, dx2, sx = x1 - x2, x3 - x2, x0 - x1 + x2 - x3
+    dy1, dy2, sy = y1 - y2, y3 - y2, y0 - y1 + y2 - y3
+    det = dx1 * dy2 - dx2 * dy1
+    g, k = (sx * dy2 - dx2 * sy) / det, (dx1 * sy - sx * dy1) / det
+    return [(x1 - x0 + g * x1) / w, (x3 - x0 + k * x3) / h, x0,
+            (y1 - y0 + g * y1) / w, (y3 - y0 + k * y3) / h, y0, g / w, k / h]
+
+
+def _flatten(img: Image.Image, leans: tuple[float, float, float, float]) -> Image.Image:
+    """Make the leaning sides level and upright, with room so no edge of the page is cut off."""
+    a, b, c, d, e, f, g, k = _warp_coefficients(img.size, leans)
+    room = math.ceil(math.tan(math.radians(max(map(abs, leans)))) * max(img.size) / 2)
+    # The same map, with the result moved `room` pixels right and down.
+    scale = 1 - (g + k) * room
+    moved = [a, b, c - (a + b) * room, d, e, f - (d + e) * room, g, k]
+    return img.transform((img.width + 2 * room, img.height + 2 * room), Image.PERSPECTIVE,
+                         [n / scale for n in moved], resample=Image.BICUBIC, fillcolor=(255, 255, 255))
+
+
+def _ink(img: Image.Image, tilt: float) -> Image.Image:
+    """The dark marks of a photo, turned by `tilt`, without its lighting.
+
+    Paper becomes black, so the empty corners that turning adds have no edge
+    that could be mistaken for a line on the page.
+    """
+    gray = img.convert("L")
+    gray.thumbnail((800, 800))
+    ink = ImageChops.subtract(gray.filter(ImageFilter.BoxBlur(12)), gray)
+    return ink.rotate(tilt, resample=Image.BILINEAR, expand=True, fillcolor=0) if tilt else ink
+
+
+def estimate_leans(img: Image.Image, tilt: float = 0.0) -> tuple[float, float, float, float] | None:
+    """How the lines lean near the top, bottom, left and right once `img` is turned by `tilt`.
+
+    A page photographed at an angle has grid lines that are not parallel, so
+    turning the photo cannot make them all level. We try different leans and keep
+    the ones that make rows (level lines) and columns (upright lines) sharpest.
+    None means the page is already flat, or there are too few lines to be sure.
+    """
+    ink = _ink(img, tilt)
+    sizes = {}
+    for side in (200, 300, 600):
+        small = ink.copy()
+        small.thumbnail((side, side))
+        # A light blur, so an untouched picture has no unfair advantage over a warped one.
+        sizes[side] = small.filter(ImageFilter.GaussianBlur(0.8))
+    leans = [0.0, 0.0, 0.0, 0.0]
+
+    def score(side: int, tried: list[float], upright: bool) -> float:
+        gray = sizes[side]
+        flat = gray.transform(gray.size, Image.PERSPECTIVE, _warp_coefficients(gray.size, tried),
+                              resample=Image.BILINEAR, fillcolor=0)
+        return _line_sharpness(flat.transpose(Image.TRANSPOSE) if upright else flat)
+
+    def search(side: int, reach: float, step: float) -> None:
+        for first in (0, 2):  # level lines, then upright lines
+            a0, b0 = leans[first], leans[first + 1]
+            pairs = [(a, b) for a in _steps(a0 - reach, a0 + reach, step)
+                     for b in _steps(b0 - reach, b0 + reach, step) if max(abs(a), abs(b)) <= MAX_LEAN]
+            leans[first:first + 2] = max(pairs, key=lambda pair: score(
+                side, leans[:first] + list(pair) + leans[first + 2:], upright=first == 2))
+
+    search(200, MAX_LEAN, 1.0)
+    search(300, 1.0, 0.5)
+    search(300, 1.0, 0.5)  # again: each pair of sides changes the other a little
+    search(600, 0.4, 0.2)
+    search(600, 0.2, 0.1)
+
+    # Flatten only when it clearly sharpens the lines, and never on a search that
+    # ran into its limit: a wrong correction would be worse than none.
+    size = max(map(abs, leans))
+    if size < MIN_LEAN_TO_FIX or size >= MAX_LEAN:
+        return None
+    gain = 1.0
+    for first in (0, 2):
+        without = leans[:first] + [0.0, 0.0] + leans[first + 2:]
+        gain *= score(600, leans, upright=first == 2) / (score(600, without, upright=first == 2) or 1.0)
+    return tuple(leans) if gain >= MIN_GAIN else None
+
+
 def prepare_image(data: bytes) -> PreparedImage:
-    """Return a cleaned PNG: upright, straightened, at most MAX_SIDE pixels, better contrast.
+    """Return a cleaned PNG: upright, straightened, flattened, at most MAX_SIDE pixels, better contrast.
 
     Saving as a new PNG also drops the photo's metadata (camera, place, time).
     """
@@ -76,14 +174,18 @@ def prepare_image(data: bytes) -> PreparedImage:
     img.thumbnail((MAX_SIDE, MAX_SIDE))
 
     tilt = estimate_tilt(img)
-    if abs(tilt) >= MIN_TILT_TO_FIX:
+    if abs(tilt) < MIN_TILT_TO_FIX:
+        tilt = 0.0
+    leans = estimate_leans(img, tilt)
+    if tilt:
         img = img.rotate(tilt, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
         img.thumbnail((MAX_SIDE, MAX_SIDE))
-    else:
-        tilt = 0.0
+    if leans:
+        img = _flatten(img, leans)
+        img.thumbnail((MAX_SIDE, MAX_SIDE))
 
     img = ImageOps.autocontrast(img, cutoff=1)
 
     out = io.BytesIO()
     img.save(out, format="PNG", optimize=True)
-    return PreparedImage(png=out.getvalue(), rotated_by=tilt)
+    return PreparedImage(png=out.getvalue(), rotated_by=tilt, flattened=leans is not None)
