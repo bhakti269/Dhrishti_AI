@@ -13,6 +13,7 @@ care which is used:
 import random
 import time
 from contextvars import ContextVar
+from threading import Lock
 from typing import Literal, Protocol
 
 from google.genai import errors, types
@@ -113,11 +114,16 @@ happened (for example, do not say whether anything stopped or moved)."""
 
 
 class GeminiExtractor:
-    def __init__(self, api_key: str, model: str, fallback_model: str | None = None):
-        self._primary_retry_at = 0.0
+    def __init__(self, api_key: str, model: str, fallback_model: str | None = None,
+                 recovery_model: str | None = None):
+        self._health_lock = Lock()
+        self._cooldowns = {}
+        self._busy = {}
         self._attempts = ContextVar("extraction_attempts")
         self.client = make_client(api_key)
         self.models = model_list(model, fallback_model)
+        if recovery_model and recovery_model not in self.models:
+            self.models.append(recovery_model)
 
     def _ask(self, model: str, png: bytes) -> GraphTable:
         response = self.client.models.generate_content(
@@ -145,13 +151,26 @@ class GeminiExtractor:
         # Per-request trace, even when one reader is shared by concurrent uploads.
         trace = []
         self._attempts.set(trace)
-        pending = list(self.models)
         tried = set()
         started = time.monotonic()
-        if len(pending) > 1 and started < self._primary_retry_at:
-            trace.append({"model": pending.pop(0), "result": "quota_cooldown"})
+        with self._health_lock:
+            pending, delayed = [], []
+            for model in self.models:
+                until, reason = self._cooldowns.get(model, (0, ""))
+                if started < until:
+                    trace.append({"model": model, "result": reason})
+                elif started < self._busy.get(model, (0, 0))[1]:
+                    delayed.append(model)
+                else:
+                    pending.append(model)
+            # A busy model is still a last resort, unlike a quota-blocked model.
+            pending.extend(delayed)
+        if not pending:
+            code = "quota" if any(a["result"] == "quota_cooldown" for a in trace) else "provider_error"
+            raise ExtractionError("Gemini is cooling down. Please retry shortly.", self.models[0], code)
         retries = 0
-        while pending:
+        calls = 0
+        while pending and calls < 4:
             model = pending.pop(0)
             if model in tried:
                 delay = 2**retries + random.uniform(0, .5)
@@ -159,10 +178,13 @@ class GeminiExtractor:
                     break
                 time.sleep(delay)
                 retries += 1
+            calls += 1
             trace.append({"model": model})
             try:
                 table = self._ask(model, png)
             except (UnsupportedGraph, UncertainGraph) as exc:
+                with self._health_lock:
+                    self._busy.pop(model, None)
                 trace[-1]["result"] = exc.code
                 raise
             except (ValidationError, ValueError) as exc:
@@ -173,8 +195,15 @@ class GeminiExtractor:
                 code = "quota" if exc.code == 429 else "provider_busy" if exc.code >= 500 else "credentials" if exc.code in {401, 403} else "provider_error"
                 last_error = ExtractionError(f"{model} refused the request (HTTP {exc.code}).", model, code)
                 trace[-1]["http"] = exc.code
-                if exc.code == 429 and model == self.models[0]:
-                    self._primary_retry_at = time.monotonic() + 60
+                if code == "provider_busy":
+                    with self._health_lock:
+                        failures = self._busy.get(model, (0, 0))[0] + 1
+                        until = time.monotonic() + 90 if failures >= 2 else 0
+                        self._busy[model] = (failures, until)
+                if exc.code in {429, 404}:
+                    with self._health_lock:
+                        self._cooldowns[model] = (time.monotonic() + 60,
+                                                  "quota_cooldown" if exc.code == 429 else "missing_model")
                 if exc.code not in TRY_FALLBACK_CODES and exc.code != 404:
                     trace[-1]["result"] = code
                     raise last_error from exc
@@ -187,6 +216,8 @@ class GeminiExtractor:
                 trace[-1]["result"] = "network"
                 raise ExtractionError(f"Could not reach Gemini ({type(exc).__name__}). Check the internet connection.", model, "network") from exc
             else:
+                with self._health_lock:
+                    self._busy.pop(model, None)
                 trace[-1]["result"] = "table"
                 return table, model
             tried.add(model)
@@ -198,9 +229,10 @@ class GeminiExtractor:
         return list(self._attempts.get(()))
 
 
-def make_extractor(kind: str, api_key: str, model: str, fallback_model: str) -> Extractor:
+def make_extractor(kind: str, api_key: str, model: str, fallback_model: str,
+                   recovery_model: str | None = None) -> Extractor:
     if kind == "gemini":
-        return GeminiExtractor(api_key, model, fallback_model)
+        return GeminiExtractor(api_key, model, fallback_model, recovery_model)
     if kind == "mock":
         return MockExtractor()
     raise ValueError(f"Unknown extractor: {kind!r} (use 'gemini' or 'mock').")

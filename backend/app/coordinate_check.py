@@ -1,7 +1,7 @@
 """Independent image evidence for one dark, filled-marker series on a light regular grid.
 
-Detect pixel geometry before consulting the proposed table. No OCR: absolute scale,
-units and label semantics always require human verification.
+Detect geometry before consulting the proposal. Numeric OCR can flag a
+contradictory scale. Units and label semantics still require human review.
 """
 import logging
 import math
@@ -9,6 +9,7 @@ import math
 import cv2
 import numpy as np
 
+from .axis_ocr import scale_status
 from .schemas import GraphTable, ImageCheck
 from .validation import MAX_POINTS
 
@@ -24,16 +25,18 @@ def _rulings(gray: np.ndarray, strict=False) -> list[int]:
     if peaks:
         return peaks
     sparse = _regular_peaks(profile, .36)
-    if sparse and sparse[1]-sparse[0] >= .05*len(profile):
-        return sparse
     if strict:
-        return []
+        return sparse if sparse and sparse[1]-sparse[0] >= .05*len(profile) else []
     # Minor rulings often have much less contrast than major divisions.
+    best = []
     for threshold in (.36, .31, .26, .45, .52):
         peaks = _regular_peaks(profile, threshold, trim=True)
-        if peaks:
-            return peaks
-    return []
+        if not best:
+            best = peaks
+        elif (len(peaks) > len(best) and (len(peaks)-1) % (len(best)-1) == 0
+              and abs(peaks[0]-best[0]) <= 3 and abs(peaks[-1]-best[-1]) <= 3):
+            best = peaks
+    return best
 
 
 def _regular_peaks(profile, strength, trim=False):
@@ -47,9 +50,9 @@ def _regular_peaks(profile, strength, trim=False):
         # isolated outer strokes, never fill holes inside the measured grid.
         pitch = np.median(np.diff(peaks))
         for _ in range(3):
-            if abs(peaks[1]-peaks[0]-pitch) > .35*pitch:
+            if abs(peaks[1]-peaks[0]-pitch) > max(4, .12*pitch):
                 peaks.pop(0)
-            if abs(peaks[-1]-peaks[-2]-pitch) > .35*pitch:
+            if abs(peaks[-1]-peaks[-2]-pitch) > max(4, .12*pitch):
                 peaks.pop()
             if len(peaks) < 6:
                 break
@@ -57,7 +60,7 @@ def _regular_peaks(profile, strength, trim=False):
         return []
     pitch = (peaks[-1] - peaks[0]) / (len(peaks) - 1)
     # Reject gaps, irregular scales, partial grids and converging lines.
-    if pitch < 10 or any(abs(p - peaks[0] - i*pitch) > max(3, pitch*.08)
+    if pitch < 8 or any(abs(p - peaks[0] - i*pitch) > max(3, pitch*.08)
                                          for i, p in enumerate(peaks)):
         return []
     return peaks
@@ -139,6 +142,10 @@ def _verify(gray: np.ndarray, table: GraphTable, grid) -> ImageCheck:
 
     if not (_label_support(gray, bounds, table.x_axis, False) and
             _label_support(gray, bounds, table.y_axis, True)):
+        return ImageCheck(state="unverified", reason="scale", **evidence)
+
+    if any(scale_status(gray, grid, axis, vertical) == "conflict"
+           for vertical, axis in enumerate((table.x_axis, table.y_axis))):
         return ImageCheck(state="unverified", reason="scale", **evidence)
 
     def project(value, axis, lines):

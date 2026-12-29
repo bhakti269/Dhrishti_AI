@@ -44,19 +44,21 @@ flowchart TD
 
 The capture check runs on the upright crop before enhancement. A retake still blocks extraction. A warning still requires an explicit teacher decision. After deskewing and contrast adjustment, the preprocessor skips photos that already have a reliable rectangular grid. For a tilted plot, it searches for one large, closed, convex frame, fits each edge away from its endpoints, and intersects adjacent fitted lines to recover the four corners. A projective transform maps these to a rectangle while fitting the full cropped page, including printed labels, inside the output canvas.
 
-Correction is accepted only when the resulting horizontal and vertical grid lines have regular spacing, the left and bottom axes are visible, and the recovered grid agrees with the projected frame within six pixels. An ambiguous frame, excessive distortion, or missing grid leaves the deskewed crop unchanged. The detector can retry at different contrast thresholds and discard isolated outer strokes such as page rules. Every retained interval must still fit one regular grid. The procedure neither invents missing ticks nor changes predicted readings. It assumes a flat page and cannot compensate for a curved book spine.
+Correction is accepted only when the resulting horizontal and vertical grid lines have regular spacing, the left and bottom axes are visible, and the recovered grid agrees with the projected frame within six pixels. An ambiguous frame, excessive distortion, or missing grid leaves the deskewed crop unchanged. The detector can retry at different contrast thresholds and discard isolated outer strokes such as page rules. Every retained interval must still fit one regular grid. The detector can separate narrow rulings from wider labels. For a mild page bend it fits cubic curves to the top and bottom edges while discarding outliers such as markers. The two estimated bends must agree within three pixels. Severe or inconsistent bends are not treated as a common displacement. The algorithm resamples along each column and requires a regular grid before accepting the result. This cannot flatten arbitrary spine folds.
+
+If no reliable grid correction or rectangular grid is available, the general page method can still correct converging lines if the sharpening gain passes its threshold. It runs on the deskewed photo, never on top of a successful plot correction. Both paths preserve a private comparison crop. Capture warnings and teacher review still apply.
 
 The model, independent checks, retry, save, lock and overlay all use the same corrected PNG. Only when correction succeeds, a second PNG stores the cropped, deskewed image before the projective transform. Teachers can compare it using **Compare before**. Projected markers and manual corner controls are hidden in this view because those coordinates belong to the corrected photo. Both versions are behind the same teacher authorization. Old drafts retain their original image. No photo is included in a student lesson.
 
 ## Provider recovery
 
-The extractor uses the configured primary and optional fallback. An HTTP 429 response skips the primary for the next 60 seconds on that reader when a fallback exists. A quota response does not trigger retries on the same model. HTTP 404 can try the other model. The first 500, 502, 503 or 504 on a model queues that model for one delayed retry after trying the alternative. Delays start at one second and double, with up to half a second of random jitter. A malformed response can use the same retry allowance. No model gets more than two calls per image. Delayed retries may start only within the first 40 seconds. Each individual call has a 40-second timeout, so the full operation can take longer.
+The extractor uses the primary, fallback and recovery models in order, removing duplicates. The default recovery model is gemini-3.1-flash-lite. Set GEMINI_RECOVERY_MODEL to an empty value to disable it. A 429 or 404 skips that model for the next 60 seconds on that reader. Two server failures move a model behind healthy alternatives for 90 seconds, while a successful response restores it. Routing state is local to the reader and resets at process restart. Each photo is limited to four requests total. The first 500, 502, 503 or 504 on a model queues that model for one delayed retry after trying the alternative. Delays start at one second and double, with up to half a second of random jitter. A malformed response can use the same retry allowance. No model gets more than two calls per image. Delayed retries may start only within the first 40 seconds. Each individual call has a 40-second timeout, so the full operation can take longer.
 
 Network and credential failures stop immediately. A timeout can try the alternative. Explicit review and unsupported classifications are final. The per-image attempts log records model, result and HTTP status when available. A cooldown entry represents a skipped call. A non-error response after a busy attempt can still fail the scoring criteria.
 
 ## Independent coordinate checks
 
-The verifier reads the same cleaned PNG the teacher sees. It detects regular horizontal and vertical rulings, checks the left and bottom axes, and looks for dark filled disks thicker than the plotted line. It uses no model, OCR, or benchmark answers. A compatible number of grid intervals must fit the proposed linear tick spacing. Each projected row needs a distinct marker within 10% of a detected grid interval on each axis, with a 3-pixel minimum tolerance only at measured grid lines. Fractional values are interpolated between neighbouring rulings and use the tighter 10% threshold on dense plots.
+The verifier reads the same cleaned PNG the teacher sees. It detects regular horizontal and vertical rulings, checks the left and bottom axes, and looks for dark filled disks thicker than the plotted line. Geometry is measured without model values or benchmark answers. A compatible number of grid intervals must fit the proposed linear tick spacing. Each projected row needs a distinct marker within 10% of a detected grid interval on each axis, with a 3-pixel minimum tolerance only at measured grid lines. Fractional values are interpolated between neighbouring rulings and use the tighter 10% threshold on dense plots.
 
 - **Aligned** means marker positions agree conditional on the proposed axis ranges. A consistently rescaled table can still align. Check the printed numbers, units, graph type and connecting segments manually.
 - **Suspicious** means unmatched readings or additional markers. Row numbers follow the normalized left-to-right table. On save and lock the verifier only checks the submitted values.
@@ -66,7 +68,7 @@ The teacher record stores pixel bounds, grid counts and marker centres when avai
 
 ### Refining a machine draft
 
-The checker uses a local paper estimate to separate marker centres from faint rulings under uneven light. It requires visible ink near at least 60% of the expected non-origin numbered ticks on each axis. This is a check for the presence of text. It cannot verify what the numbers say.
+The checker uses a local paper estimate to separate marker centres from faint rulings under uneven light. It requires visible ink near at least 60% of the expected non-origin numbered ticks on each axis. A separate offline digit reader segments small tick-label patches and matches their shapes against locally rendered digit templates. It handles non-negative decimal values on regular linear scales. Fonts available on the host affect coverage. At least three legible numbers spanning half an axis must support one consistent progression before the reader can flag a conflicting origin or step. The OCR never supplies missing numbers. Inconclusive OCR leaves the geometry and label-presence checks in force. It cannot establish units or guarantee the proposed scale is correct.
 
 Only the first machine reading and a requested re-extraction can be refined. The candidate must be valid, with as many distinct, ordered centres as readings. Both coordinates of every centre must be within the smaller of four pixels and 20% of the grid pitch from an intersection. The code converts each integer grid index to axis units using the model's bounds, reversing the vertical pixel direction. It abandons the entire refinement if one change reaches 95% of a subdivision. The candidate must pass a new validation and image check. Otherwise the initial outcome stands.
 
@@ -113,7 +115,9 @@ cd backend
 .venv/bin/python scripts/benchmark_extraction.py --mode live --views all
 ```
 
-Live mode uses GEMINI_API_KEY from the environment or backend/.env and the configured primary/fallback Gemini models. It **never** silently substitutes mock results. Use `--limit 1` to check the configuration, `--delay 10` to space requests, and `--out /path/to/new-directory` to choose a report destination. The default delay is 5 seconds, and one image can use up to four model requests including retries. Check API quota and costs before the full run. The script stops on exhausted quota, networking, credential or non-retryable provider errors; an interrupted or partial run is labeled with the actual completed denominator and reason. Do not present a partial run as a full benchmark.
+Live mode uses GEMINI_API_KEY from the environment or backend/.env and the configured primary/fallback Gemini models. It **never** silently substitutes mock results. Use `--limit 1` to check the configuration, `--delay 10` to space requests, and `--out /path/to/new-directory` to choose a report destination. The default delay is 5 seconds, and one image can use up to four model requests including retries. Check API quota and costs before the full run. A rate limit on one model permits continuing if another model had a temporary busy response or timeout. The script stops on exhausted quota, networking, credential or non-retryable provider errors. An interrupted or partial run is labeled with the actual completed denominator and reason. Do not present a partial run as a full benchmark.
+
+After an interruption, repeat the same benchmark command with `--resume path/to/report.json`. The runner checks dataset and reference hashes, model order, mode, selected count, scoring tolerance and ordered image identities. It keeps every recorded outcome, including failures, and creates a new output directory. Only resume with the same extraction code. The checkpoint does not fingerprint implementation files.
 
 Reports are written under `backend/.runtime/benchmarks/<mode>-<UTC timestamp>/`: `report.md` for the readable summary, `report.json` for full machine-readable scores, and `images.csv` for analysis. These runtime files are ignored by Git. The evaluation validates SHA-256 hashes before submitting image bytes and never includes reference answers or filenames in prompts. Reports identify mode, model(s), reference hashes, elapsed times and outcomes, not API keys.
 
@@ -293,7 +297,7 @@ The Motion-100 live run started before the final dense-grid change. On M039 the 
 
 ### Running the checks
 
-From the backend directory, keep the unpacked Drishti-Motion-100 folder in the repository root. Fresh-12 is generated locally with a different renderer. Generation refuses to overwrite an existing directory. Use the existing frozen files for repeats. Each live command sends images to the configured provider and may incur charges. Mock mode is only for testing the runner.
+The runner looks for backend/test-data/motion-100 first, then Drishti-Motion-100 at the repository root. Fresh-12 is generated locally with a different renderer. Generation refuses to overwrite an existing directory. Use the existing frozen files for repeats. Each live command sends images to the configured provider and may incur charges. Mock mode is only for testing the runner.
 
 ```bash
 .venv/bin/python scripts/benchmark_extraction.py --motion-100 --mode live --delay 2
@@ -319,3 +323,23 @@ The full offline replay of the new run with the final check remained at 76/100. 
 [View the complete Fresh-12 report](fresh-12-live.md). The first live evaluation with the final code passed 11/12, including 7/8 supported graphs, 2/2 missing scales sent to review and 2/2 multi-series graphs rejected. The model incorrectly rejected F06, an angled single-series chart. This lost five markers. Recall was 39/44, precision 39/39, and no negative case was routed to extraction. Two review-only cases still received draft tables. Four busy responses recovered. No table required automatic adjustment on this small set.
 
 Fresh-12 uses a separate OpenCV renderer, with six frontal and six angled pages. Its eight supported series are distinct from Motion-100 after normalization. It was generated after implementing the initial changes, without using its scores to tune the detector. Further development should treat these examples as seen. This is a narrow synthetic check of one grid layout. No real phone photos or independently reviewed publication outcomes were measured.
+
+## Motion-100 recovery evaluation · 29 December 2026
+
+[Full comparison by graph](motion-100-recovery-comparison.md)
+
+Strict passes rose from 77 to 95 on the same 100 synthetic inputs. This was a resumed development run. The first 14 results survived an interruption. The runner stopped at image 25 after the last attempted model returned a quota error. Images 26–100 used the additional busy-model routing rule and the revised quota stop rule. The first resume predates checkpoint history tracking. Both saved prefixes were compared with the final JSON and matched exactly, including all failures. The images, references, scoring rules, three model IDs and vision pipeline stayed fixed across the three segments. This is not a clean single-version run or an independent generalization test.
+
+All 76 returned supported drafts were correct under the benchmark tolerance, including all eight supported curved pages. The system deferred all eight missing-scale drafts and rejected 11 of 12 unsupported charts. No negative input reached extraction. Technical failures were M015 (busy), M024, M041 and M053 (timeout), and M025 (quota). Four were supported cases. Median time per image increased from 4.30 to 8.95 seconds. Of 95 passing decisions, 75 came from the first fallback and 20 from the recovery model. The primary did not produce a passing result.
+
+Replaying the baseline predictions with the new preprocessing and reconstruction gave 87 strict passes, with no previously passing cases lost. On an offline test supplying reference data, 80/80 aligned, and the checker identified each of 559 deliberately shifted readings. Scaling both the y axis and all distances by two leaves the marker geometry unchanged. Local OCR flagged 61 of these 80 wrong scales, leaving 19 undetected. On Motion-50, 30/30 wrong scales and 150/150 shifted readings were flagged. These diagnostics are not model accuracy measurements. Teacher checks remain essential.
+
+From the backend folder, run the following to inspect the saved runs and diagnostic.
+
+```bash
+before=.runtime/benchmarks/live-20261228T180443684975Z/report.json
+after=.runtime/benchmarks/live-20261229T152846909631Z/report.json
+.venv/bin/python scripts/compare_extraction.py "$before" "$after"
+.venv/bin/python scripts/replay_coordinates.py "$before"
+.venv/bin/python scripts/check_grid.py --motion-100
+```

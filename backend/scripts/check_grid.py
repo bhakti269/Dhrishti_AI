@@ -1,4 +1,5 @@
-"""Offline Motion-50 geometry diagnostic. No model calls or claims about AI accuracy."""
+"""Offline motion geometry diagnostic. No model calls or claims about AI accuracy."""
+import argparse
 import csv
 import json
 import sys
@@ -10,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.extraction_pipeline import checked_outcome
 from app.images import prepare_image
 from app.schemas import Axis, GraphTable, Point
-from scripts.benchmark_extraction import DATASET, digest
+from scripts.benchmark_extraction import DATASET, MOTION100, digest
 
 
 def reference_table(ref):
@@ -25,15 +26,15 @@ def reference_table(ref):
                       points=[Point(x=x, y=y) for x, y in next(iter(ref["series"].values()))])
 
 
-def diagnose():
-    refs = {r["id"]: r for r in json.loads((DATASET / "reference.json").read_text())}
+def diagnose(dataset=DATASET):
+    refs = {r["id"]: r for r in json.loads((dataset / "reference.json").read_text())}
     counts = Counter()
-    with (DATASET / "manifest.csv").open(newline="") as f:
+    with (dataset / "manifest.csv").open(newline="") as f:
         for row in csv.DictReader(f):
             ref = refs[row["graph"]]
             if ref["expected_action"] != "extract":
                 continue
-            path = DATASET / row["file"]
+            path = dataset / row["file"]
             if digest(path) != row["sha256"]:
                 raise ValueError(f"Input changed: {path.name}")
             # No reference coordinates are available to the rectifier.
@@ -43,6 +44,18 @@ def diagnose():
             table = reference_table(ref)
             good = checked_outcome(table, image.png, image.rotated_by, "reference")
             counts["reference_aligned"] += int(good.image_check.state == "aligned")
+            # A table with all its distances and axis labels doubled has exactly
+            # the same projected markers. Only the printed numbers distinguish it.
+            if good.image_check.state == "aligned":
+                wrong_scale = table.model_copy(deep=True)
+                wrong_scale.y_axis.min *= 2
+                wrong_scale.y_axis.max *= 2
+                wrong_scale.y_axis.tick_step *= 2
+                for value in wrong_scale.points:
+                    value.y *= 2
+                check = checked_outcome(wrong_scale, image.png, image.rotated_by, "rescaled")
+                counts["rescaled"] += 1
+                counts["rescaled_flagged"] += int(check.image_check.reason == "scale")
             step = ref["axes"]["y_minor_tick"]
             for i, point in enumerate(table.points):
                 wrong = table.model_copy(deep=True)
@@ -57,4 +70,7 @@ def diagnose():
 
 
 if __name__ == "__main__":
-    print(json.dumps(diagnose(), indent=2))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--motion-100", action="store_true")
+    args = parser.parse_args()
+    print(json.dumps(diagnose(MOTION100 if args.motion_100 else DATASET), indent=2))
