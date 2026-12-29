@@ -53,7 +53,7 @@ describe('the student page in three languages', () => {
       const { keys } = UI[code]
       expect(KEY_GROUPS.flatMap((g) => keys.slice(g.from, g.to))).toEqual(keys)
       const groups = KEY_GROUPS.map((g) => keys.slice(g.from, g.to).map(([key]) => key[0]).join(''))
-      expect(groups).toEqual(['SI←H', '[R', 'SLVT', 'AMHC'])
+      expect(groups).toEqual(['SIQN←H', '[R', 'SLVT', 'AMHCFJ'])
     }
   })
 

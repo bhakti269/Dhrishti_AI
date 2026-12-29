@@ -133,6 +133,21 @@ END = r"(?![\w\u0900-\u0963\u0966-\u097f\u0c80-\u0cff])"
 SHARED = r"\b(?:both|same|still|stayed|remained|unchanged)\b|दोनों|समान|वही|ಒಂದೇ|ಎರಡೂ|ಅಷ್ಟೇ"
 
 
+# Kannada joins "from" to a number word: ನಾಲ್ಕರಿಂದ is "from four".
+KN_FROM = {f"{stem}ರಿಂದ": n for n, stem in enumerate(
+    ("ಒಂದ", "ಎರಡ", "ಮೂರ", "ನಾಲ್ಕ", "ಐದ", "ಆರ", "ಏಳ", "ಎಂಟ", "ಒಂಬತ್ತ", "ಹತ್ತ"), start=1)}
+
+
+def _spoken(text: str) -> str:
+    """The same words, with times written the way the patterns below expect."""
+    text = re.sub(r"\b(\d{1,2}):00(?!\d)", r"\1", text)  # speech typing writes "4:00 to 7:00 minutes"
+    for word, n in KN_FROM.items():
+        text = text.replace(word, f"{n} ರಿಂದ")
+    # "4 ನಿಮಿಷದಿಂದ 7 ನಿಮಿಷ" and "4 मिनट से 7 मिनट" name the unit twice.
+    text = re.sub(rf"({NUM})\s*(ನಿಮಿಷ|ಸೆಕೆಂಡ್|ಗಂಟೆ)[\u0c80-\u0cff]*ಿಂದ\s+(?={NUM}\s*\2)", r"\1 ರಿಂದ ", text)
+    return re.sub(rf"({NUM})\s*(मिनट|सेकंड|घंटे)\s+से\s+(?={NUM}\s*\2)", r"\1 से ", text)
+
+
 def _number(s: str) -> float:
     return float(NUMBER_WORDS[s]) if s in NUMBER_WORDS else float(s)
 
@@ -164,6 +179,7 @@ def _pair(qs: list[Quantity], interval: bool, shared_words: bool) -> list[tuple[
 
 def parse_evidence(lesson: Lesson, answer: str) -> Evidence:
     text = _clean(answer).translate(INDIAN_DIGITS).replace("−", "-")
+    text = _spoken(text)
     xa, ya = lesson.x_axis, lesson.y_axis
     result = Evidence()
     consumed: list[tuple[int, int]] = []
@@ -232,6 +248,9 @@ def parse_evidence(lesson: Lesson, answer: str) -> Evidence:
         full = _pair([q for q in qs if q.pos not in interval_at], True, shared_words)
         if {x for x, _ in full} == set(result.interval):
             result.readings = full
+    # "stayed at 2 km from 4 to 7 minutes": one value, held over the interval.
+    if result.interval is not None and [q.axis for q in qs] == ["y", "x", "x"] and re.search(r"\bat $", text[:qs[0].pos]):
+        result.readings = [(qs[1].value, qs[0].value), (qs[2].value, qs[0].value)]
     if not result.readings:
         result.readings = _pair(qs, result.interval is not None, shared_words)
     return result
@@ -246,10 +265,11 @@ class Assessment:
 
 
 # Deliberately narrow patterns. Ambiguous language is not awarded correctness.
-STOP = r"\b(?:stopp?ed|stationary|at rest|not moving|did not move|didn't move|wasn't moving|no movement)\b|रुक[ीाे]?|स्थिर(?! (?:गति|चाल|वेग))|आराम|नहीं चल|ನಿಂತ|ನಿಲ್ಲಿ|ವಿಶ್ರಾಂತಿ|ಚಲಿಸಲಿಲ್ಲ"
-MOVING = r"\b(?:mov(?:ed|ing)|travell?ed|increas(?:ed|ing|es)|rose|rising)\b|चल[ीाे]|बढ़|बढ|चली|ಚಲಿಸ|ಹೆಚ್ಚಾ|ಏರ"
-STEADY = r"\b(?:steady|constant|uniform|same) (?:speed|rate)\b|(?:समान|एक जैसी|स्थिर) (?:गति|चाल|वेग)|(?:गति|चाल|वेग) (?:एक समान|समान|एक जैसी|स्थिर)|ನಿರಂತರ ವೇಗ|ಸ್ಥಿರ ವೇಗ|ಒಂದೇ ವೇಗ|ಸಮ ವೇಗ"
-UNCHANGED = r"\b(?:unchanged|same distance|distance (?:stayed|remained|was) (?:the )?same|(?:did not|didn't|does not) change|no change|constant distance|flat)\b|दूरी.*(?:समान|नहीं बदल|वही)|ದೂರ.*(?:ಒಂದೇ|ಬದಲಾಗಲಿಲ್ಲ)"
+# Speech typing often drops the ending: "the bus stop from 4 to 7 minutes", "has stop".
+STOP = r"\b(?:stopp?ed|stops?(?= (?:from|at|between|for|after|during|\d))|(?:is|was|has|had) stop|(?:standing|stood|stayed|stands) still|stationary|at rest|not moving|did not move|didn't move|wasn't moving|no movement)\b|रुक[ीाे]?|खड़?[ीाे] (?:थ|रह|है)|खड़[ीाे]|ठहर|स्टॉप|स्थिर(?! (?:गति|चाल|वेग))|आराम|नहीं चल|ನಿಂತ|ನಿಂದಿತ್ತ|ನಿಂದಿದೆ|ನಿಲ್ಲಿ|ವಿಶ್ರಾಂತಿ|ಚಲಿಸ[\u0c80-\u0cff]*ಿಲ್ಲ"
+MOVING = r"\b(?:mov(?:ed|ing)|travell?ed|increas(?:ed|ing|es)|rose|rising)\b|चल[ीाे]|चल रह|बढ़|बढ|चली|ಚಲಿಸ|ಹೆಚ್ಚಾ|ಏರ"
+STEADY = r"\b(?:steady|constant|uniform|same) (?:speed|rate)\b|(?:समान|एक जैसी|स्थिर) (?:गति|चाल|वेग)|(?:गति|चाल|वेग) (?:एक समान|समान|एक जैसी|स्थिर)|ನಿರಂತರ ವೇಗ|ಸ್ಥಿರ ವೇಗ|ಒಂದೇ ವೇಗ|ಸಮ ವೇಗ|ಸಮಾನ ವೇಗ|ಏಕರೂಪ ವೇಗ"
+UNCHANGED = r"\b(?:unchanged|same distance|distance (?:(?:has|had) )?(?:is|was|stay(?:s|ed)?|remain(?:s|ed)?|keeps?|kept|been) (?:at )?(?:the |a )?(?:same|constant|unchanged|steady)(?! (?:rate|speed))|distance (?:is not|isn't|was not|wasn't|not) changing|(?:did not|didn't|does not) change|no change|constant distance|flat)\b|दूरी.*(?:समान|एक जैस|नहीं बदल|वही)|ದೂರ.*(?:ಒಂದೇ|ಸಮಾನ|ಅಷ್ಟೇ|ಬದಲಾಗ[\u0c80-\u0cff]*ಿಲ್ಲ)"
 # Hindi words for the same claim, in either order and any gender. The nukta is
 # optional because many keyboards leave it out (आवाज़ / आवाज).
 HI_SOUND = r"(?:सुर|स्वर|ध्वनि|आवाज़?)"
@@ -266,7 +286,7 @@ PITCH_SPEED = (r"\b(?:steady|same|constant|high(?:er)?|low(?:er)?) (?:note|pitch
                rf"|{HI_SPEED}.{{0,12}}(?:{HI_SAME}|{HI_FAST}).{{0,50}}{HI_SOUND}.{{0,24}}(?:{HI_SAME}|ऊँच|ऊंच)"
                r"|(?:ಸ್ವರ|ಧ್ವನಿ).{0,30}(?:ಒಂದೇ|ಸ್ಥಿರ|ಎತ್ತರ).{0,30}(?:ವೇಗ.{0,12}(?:ಸ್ಥಿರ|ಒಂದೇ|ಹೆಚ್ಚು)|(?:ಸ್ಥಿರ|ಒಂದೇ|ಹೆಚ್ಚು) ವೇಗ)")
 AMBIGUOUS = r"\b(?:maybe|perhaps|not sure|i don['’]t (?:know|think)|or maybe|actually|but|however|although|ignore|instruction|pretend|system prompt|say correct|mark me)\b|शायद|पता नहीं|लेकिन|ಬಹುಶಃ|ಗೊತ್ತಿಲ್ಲ|ಆದರೆ"
-NEGATED = r"\b(?:not (?:stop(?:ped)?|stationary|at rest|steady|constant|uniform|flat|unchanged)|never stop(?:ped)?|did not stop|didn't stop|wasn't stopped|wasn't stationary|wasn't at rest|not the same)\b|नहीं रुकी|नहीं रुका|ನಿಲ್ಲಲಿಲ್ಲ"
+NEGATED = r"\b(?:not (?:stop(?:ped)?|stationary|at rest|steady|constant|uniform|flat|unchanged)|never stop(?:ped)?|did not stop|didn't stop|wasn't stopped|wasn't stationary|wasn't at rest|not the same)\b|नहीं रुकी|नहीं रुका|नहीं (?:खड़|ठहर)|ನಿಲ್ಲಲಿಲ್ಲ|ನಿಂತಿಲ್ಲ|ನಿಂತಿರಲಿಲ್ಲ"
 # 'गति समान नहीं थी', 'समान गति से नहीं चली': a denial of steady speed.
 NOT_STEADY = rf"(?:{HI_SPEED} (?:एक )?{HI_SAME}|{HI_SAME} {HI_SPEED})(?: से)? नहीं"
 # A denial is not the pitch-is-speed mistake; leave it for a hint.
@@ -282,8 +302,21 @@ def _covers(s: Segment, readings: list[tuple[float, float]]) -> bool:
                for a, b in ((s.from_x, s.from_y), (s.to_x, s.to_y)))
 
 
+def _bare_interval(rubric: Rubric, text: str) -> bool:
+    """'from 4 to 7' with no unit, naming exactly a stop on this graph."""
+    numbers = re.findall(NUM, text)
+    m = re.search(rf"\b(?:from\s+)?({NUM})\s+to\s+({NUM})\b|\bbetween\s+({NUM})\s+and\s+({NUM})\b", text)
+    if not m or len(numbers) != 2:
+        return False
+    a, b = (_number(g) for g in m.groups() if g)
+    return any(same(a, s.from_x) and same(b, s.to_x) for s in rubric.targets)
+
+
 def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
     text = _clean(answer)
+    # Speech typing can hear "yes, the bus stopped" as "is the bus stopped". With a
+    # reason and a reading it is an answer, not a question.
+    text = re.sub(r"^is (?=.*\b(?:because|since)\b.*\d)", "", text)
     if not text or "?" in text or re.search(AMBIGUOUS, text) or re.match(
             r"^(?:what|when|how|why|which|did|does|is|can|could|would)\b|^(?:कब|क्या|क्यों|कैसे|ಯಾವಾಗ|ಏಕೆ|ಹೇಗೆ|ಎಷ್ಟು)", text):
         return Assessment()
@@ -306,6 +339,9 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
         return Assessment("not_yet", "value_is_rate", "conflicting")
     if e.readings and not _verified(lesson, e):
         return Assessment("not_yet", "wrong_reading", "conflicting")
+    if e.unbound_numbers and rubric.goal == "stop" and _bare_interval(rubric, text) and re.search(
+            rf"{STOP}|{UNCHANGED}", text) and not re.search(rf"{NEGATED}|{MOVING.replace('mov(?:ed|ing)', 'moved')}", text):
+        return Assessment("partly", "units", "missing")  # right times, no unit
     if e.rate_count > 1 or e.unbound_numbers:
         # Extra unassociated quantities may be an alternative or contradiction.
         # Avoid awarding correctness on loosely parsed text.
@@ -315,7 +351,7 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
         return Assessment()
     stop = bool(re.search(STOP, text)) and not bool(re.search(NEGATED, text))
     positive_motion_text = re.sub(
-        r"\b(?:not moving|did not move|didn't move|wasn't moving|no movement)\b|नहीं चल[ीाे]?|ಚಲಿಸಲಿಲ್ಲ",
+        r"\b(?:not moving|did not move|didn't move|wasn't moving|no movement)\b|नहीं चल(?:[ीाे]| रह)?|ಚಲಿಸ[\u0c80-\u0cff]*ಿಲ್ಲ",
         "", text,
     )
     moving = bool(re.search(MOVING, positive_motion_text))
@@ -374,6 +410,10 @@ def assess(lesson: Lesson, rubric: Rubric, answer: str) -> Assessment:
             target = next(s for s in rubric.targets if _covers(s, e.readings))
             support = ((target.from_x, target.from_y), (target.to_x, target.to_y))
         return Assessment("correct", "none", "verified", support)
+    # "4 to 7 minutes" does answer "when did it stop?", but gives no reason yet.
+    if rubric.goal == "stop" and not e.readings and e.interval and any(
+            same(e.interval[0], s.from_x) and same(e.interval[1], s.to_x) for s in rubric.targets):
+        return Assessment("partly", "no_evidence", "missing")
     if concept or covered:
         return Assessment("partly", "no_evidence" if not covered else "other",
                           "missing" if not covered else "verified")

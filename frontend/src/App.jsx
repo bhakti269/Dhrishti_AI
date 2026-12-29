@@ -1,5 +1,5 @@
 import HandsFree from './components/HandsFree.jsx'
-import { HELP } from './lib/commands.js'
+import { ALL_COMMANDS, command, HELP, meaning } from './lib/commands.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
@@ -8,7 +8,8 @@ import { contrastAvailable, contrastVersion, panAtX, withFrequencies } from './l
 import { AudioEngine } from './lib/audioEngine.js'
 import { hasVoice, retryVoices, setBackendVoices, speak, stopSpeaking } from './lib/speech.js'
 import { canListen, listen } from './lib/listen.js'
-import { KEY_GROUPS, UI, describeGraph, describePoint, describeTable, nextLanguage } from './lib/words.js'
+import { controlName } from './lib/controlName.js'
+import { KEY_GROUPS, UI, describeGraph, describeKeys, describePoint, describeTable, nextLanguage } from './lib/words.js'
 import { loadPlace, savePlace } from './lib/place.js'
 import { restingRobot, robotPose } from './lib/robot.js'
 import { VOICE } from './lib/voiceWords.js'
@@ -30,6 +31,7 @@ import './App.css'
 const SECONDS_PER_STEP = { normal: 1, slow: 2 }
 const NO_MARK = { start: null, end: null }
 const NEW_TUTOR = { turns: [], level: 0, offerContrast: false, busy: false, error: null }
+const CONTROLS = 'a, button, input, select, textarea, summary, label'
 const MOTION_IDS = new Set(SAMPLES.map((g) => g.id))
 
 export default function App({ lang, setLang, studentChange, health, voiceMode, canTeach, accountName }) {
@@ -93,6 +95,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const coachingOn = !practice && (!pilot || (pilot.condition === 'drishti' && pilot.coaching))
 
   const wakeMic = useRef(null)
+  const handsFree = useRef(null) // turns hands-free on or off (see HandsFree.jsx)
+  const started = useRef(false) // the student has pressed a key or tapped since the page opened
+  const byTab = useRef(false) // the Tab key is moving the focus
   const [panel, setPanel] = useState(false)
   const [useCloud, setCloud] = useState(false)
   const mode = voiceMode === 'local' || (voiceMode === 'cloud' && useCloud) ? voiceMode : null
@@ -106,12 +111,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   function openTutor(focus = true) {
     if (practice) return
     setPanel(true)
-    if (focus) requestAnimationFrame(() => answerRef.current?.focus())
+    if (!focus) return
+    requestAnimationFrame(() => answerRef.current?.focus())
+    sayTutor((l) => (answer ? `${UI[l].draftSays(answer)}. ${UI[l].answerHelp}` : UI[l].answerHelp))
   }
   function closeTutor() {
     cancelInput()
     setPanel(false)
     playerRef.current?.focus()
+    sayTutor((l) => UI[l].backAtGraph)
   }
   useEffect(() => {
     const hide = () => { if (document.hidden) cancelInput() }
@@ -139,7 +147,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     if (wake && floating) openTutor(false)
     if (action === 'keyboard shortcuts') {
       document.querySelector('details.help').open = true
-      return say(t.keys.map(([key, label]) => key + '. ' + label).join('. '))
+      return announce(describeKeys)
     }
     const lessons = [...SAMPLES, ...teacherGraphs]
     const pos = lessons.findIndex(item => item.id === graphId)
@@ -156,8 +164,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const readStep = () => announce(l => PRACTICE_WORDS[l].steps[practice.step].instruction)
     const actions = {
       wake: () => tell('woke'),
-      help: () => announce(l => HELP[l]),
-      'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
+      help: () => announce(l => HELP[l]), 'all commands': () => say(ALL_COMMANDS),
+      'open assistant': () => openTutor(), 'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
       'read feedback': () => say(tutor.turns.filter(turn => turn.role === 'tutor').at(-1)?.text || message),
       'repeat': () => say(message),
       'repeat question': () => announce(l => graph.question[l] || graph.question.en),
@@ -180,7 +188,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
         'finish practice': () => leavePractice(true), 'exit practice': () => leavePractice() }),
       ...(!practice && !tutor.busy && {
         hint: askHint, compare: playContrast, 'dictate answer': toggleListening,
-        draft: () => { openTutor(false); setAnswer(value.slice(0,600)); announce(l => UI[l].youSaid(value)) },
+        draft: () => { openTutor(false); setAnswer(value.slice(0,600)); announce(l => VOICE[l].drafted.replace('{said}', () => value)) },
         'clear answer': () => { setAnswer(''); tell('cleared') },
         'read answer': () => say(answer || t.emptyAnswer),
         'submit answer': () => { openTutor(false); if (!coachingOn) return tell('saveFinal'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
@@ -190,8 +198,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const aliases = { 'play graph':'play', 'play the graph':'play', 'read the next reading':'next', 'read the previous reading':'previous', 'read all':'play', resume:'play', stop:'pause', 'give me a hint':'hint',
       'read question':'repeat question', 'voice commands':'help' }
     const key = Object.hasOwn(aliases, action) ? aliases[action] : action.replace(/ reading$/, '').replace(/^switch to /,'')
-    if (Object.hasOwn(actions,key)) actions[key]()
-    else tell('unknown')
+    const meant = Object.hasOwn(actions, key) ? key : meaning(action)
+    if (Object.hasOwn(actions, meant ?? '')) return actions[meant]()
+    // A whole sentence is most likely the answer itself. It is only written down, never sent.
+    // Saying it again replaces it. Kannada needs fewer words for the same sentence.
+    if (actions.draft && action.split(' ').length > (lang === 'kn' ? 2 : 3)) {
+      value = action
+      return actions.draft()
+    }
+    announce(l => VOICE[l].unknown.replace('{said}', () => action))
   }
 
   const voiceInputAvailable = canListen(mode) && pilot?.source !== 'participant'
@@ -476,7 +491,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     resetQuestion()
     stopSpeaking()
     setPractice(newPractice())
-    setMessage(PRACTICE_WORDS[lang].steps[0].instruction)
+    announce((l) => PRACTICE_WORDS[l].steps[0].instruction)
   }
 
   function markPracticeSeen() {
@@ -512,7 +527,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
   function movePractice(back = false) {
     stopPracticePlayback()
-    setPractice((current) => back ? previousPractice(current) : nextPractice(current))
+    const next = back ? previousPractice(practice) : nextPractice(practice)
+    setPractice(next)
+    if (next.step !== practice.step) announce((l) => PRACTICE_WORDS[l].steps[next.step].instruction)
   }
 
   function tryPractice(action) {
@@ -624,6 +641,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setTutor((tu) => ({ ...tu, turns, busy: true, error: null }))
     setAnswer('')
     setVoiceNote('')
+    sayTutor((l) => UI[l].thinking)
     try {
       const reply = await api.tutorTurn({
         lessonId: graph.id,
@@ -701,6 +719,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setListening(true)
     setVoiceNote(t.listening)
     let heard = ''
+    const before = answer // what was in the box, in case the student now says "submit answer"
     stopListening.current = listen(lang, {
       mode, onStatus: () => setVoiceNote(t.thinking),
       onText: (text) => {
@@ -710,6 +729,17 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       onEnd: (errorKey) => {
         setListening(false)
         stopListening.current = null
+        const meant = coachingOn && heard && (meaning(heard) ?? command(heard, true)?.action)
+        if (meant === 'submit answer' || meant === 'clear answer') {
+          const sending = meant === 'submit answer'
+          setAnswer(sending ? before : '')
+          if (sending && before.trim()) return askTutor(before)
+          const reply = (l) => (sending ? UI[l].emptyAnswer : VOICE[l].cleared)
+          setVoiceNote(reply(lang))
+          sayTutor(reply)
+          answerRef.current?.focus()
+          return
+        }
         const note = (l) => (errorKey ? UI[l][errorKey] : heard ? UI[l].youSaid(heard) : UI[l].noSpeech)
         setVoiceNote(note(lang))
         sayTutor(note)
@@ -764,7 +794,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
   // Keyboard controls. We use the physical key (event.code), so they also
   // work when the keyboard is set to a Hindi layout.
-  function onKey(e) {
+  function onKey(e, elsewhere = false) {
     if (e.ctrlKey || e.altKey || e.metaKey) return
     if (practice && e.key === 'Escape') {
       e.preventDefault()
@@ -773,7 +803,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     const tag = e.target.tagName
     if (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') return
-    if ((tag === 'BUTTON' || tag === 'SUMMARY') && (e.code === 'Space' || e.code === 'Enter')) return
+    if ((tag === 'BUTTON' || tag === 'SUMMARY' || tag === 'A') && (e.code === 'Space' || e.code === 'Enter')) return
     const soundOnly = (action) => () => (inTable ? announce((l) => UI[l].notInTable) : action())
     const actions = {
       Space: togglePlay,
@@ -784,6 +814,10 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       BracketLeft: soundOnly(markStart),
       BracketRight: soundOnly(markEnd),
       KeyI: info,
+      KeyQ: () => announce((l) => graph.question[l] || graph.question.en),
+      KeyN: nextGraph,
+      KeyJ: () => announce(describeKeys),
+      KeyF: () => (handsFree.current ? handsFree.current() : announce((l) => VOICE[l].handsUnavailable)),
       KeyR: soundOnly(replaySection),
       KeyS: soundOnly(toggleSpeed),
       KeyT: toggleTable,
@@ -800,6 +834,10 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       '[': 'BracketLeft',
       ']': 'BracketRight',
       i: 'KeyI',
+      q: 'KeyQ',
+      n: 'KeyN',
+      f: 'KeyF',
+      j: 'KeyJ',
       r: 'KeyR',
       s: 'KeyS',
       l: 'KeyL',
@@ -813,9 +851,84 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const action = actions[e.code] || actions[byChar[e.key?.toLowerCase()]]
     if (action) {
       e.preventDefault()
+      if (elsewhere && !practice) playerRef.current?.focus() // so Space and the arrows work next
       action()
     }
   }
+
+  function nextGraph() {
+    if (practice || pilot || pilotBusy) return announce((l) => VOICE[l].noLesson)
+    const lessons = [...SAMPLES, ...teacherGraphs]
+    changeGraph(lessons[(lessons.findIndex((g) => g.id === graphId) + 1) % lessons.length].id)
+  }
+
+  // ----- Spoken guidance: for students who cannot see the page and have no screen reader -----
+
+  function sayWelcome() {
+    sayTutor((l) => UI[l].spokenWelcome(graph.question[l] || graph.question.en))
+  }
+
+  // Browsers allow no sound before the first key press or tap, so that one
+  // starts the welcome. While the app voice is on, the letter keys then work
+  // everywhere on the page. With a screen reader (app voice off) they work only
+  // in the graph player, because the screen reader uses the same letters.
+  function onPageKey(e) {
+    if (e.ctrlKey || e.altKey || e.metaKey) return
+    byTab.current = e.key === 'Tab'
+    if (/^(Shift|Control|Alt|AltGraph|Meta|CapsLock|Escape|F\d+)$/.test(e.key)) return
+    const control = e.target.closest?.(CONTROLS)
+    const inPlayer = playerRef.current?.contains(e.target)
+    const first = !started.current
+    started.current = true
+    if (!appVoice || inPlayer) return
+    if (first && (!control || e.key === 'Tab')) {
+      byTab.current = false // the welcome is more use than the first control's name
+      if (e.key !== 'Tab') {
+        e.preventDefault()
+        playerRef.current?.focus()
+      }
+      // F twice must work from the very first key, so F is never used up by the welcome.
+      if (e.key.toLowerCase() === 'f') handsFree.current?.()
+      else sayWelcome()
+      return
+    }
+    if (e.key !== 'Home' && e.key !== 'End') onKey(e, true)
+  }
+
+  function onPageClick(e) {
+    byTab.current = false
+    const first = !started.current
+    started.current = true
+    if (first && appVoice && !e.target.closest?.(CONTROLS)) sayWelcome()
+  }
+
+  // Say the name of each control the Tab key reaches.
+  function onPageFocus(e) {
+    if (!byTab.current) return
+    byTab.current = false
+    if (!appVoice || listening) return
+    const name = controlName(e.target, t)
+    if (name) sayTutor((l) => (l === lang ? name : UI[l].noControlName))
+  }
+
+  const pageEvents = useRef({})
+  useEffect(() => {
+    pageEvents.current = { onPageKey, onPageClick, onPageFocus }
+  })
+  useEffect(() => {
+    const key = (e) => pageEvents.current.onPageKey(e)
+    const click = (e) => pageEvents.current.onPageClick(e)
+    const focus = (e) => pageEvents.current.onPageFocus(e)
+    window.addEventListener('keydown', key)
+    window.addEventListener('click', click, true)
+    document.addEventListener('focusin', focus)
+    return () => {
+      window.removeEventListener('keydown', key)
+      window.removeEventListener('click', click, true)
+      document.removeEventListener('focusin', focus)
+    }
+  }, [])
+
   // Pilot: send logged key presses every 5 seconds, and when the page is hidden.
   useEffect(() => {
     if (!pilot) return undefined
@@ -926,10 +1039,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     <div className="app">
       <div className="page-head">
         <h1>{t.tagline}</h1>
+        {appVoice && <p className="note">{t.startHint}</p>}
       </div>
 
       <main id="main-content" tabIndex={-1}>
-        {pilot?.source !== 'participant' && <HandsFree key={(accountName || 'guest') + voiceMode} lang={lang} mode={mode} cloud={useCloud} setCloud={voiceMode === 'cloud' ? setCloud : null} paused={listening || tutor.busy || pilotBusy} run={voiceCommand} mic={wakeMic} />}
+        {pilot?.source !== 'participant' && <HandsFree key={(accountName || 'guest') + voiceMode} lang={lang} mode={mode} cloud={useCloud} setCloud={voiceMode === 'cloud' ? setCloud : null} paused={listening || tutor.busy || pilotBusy} run={voiceCommand} mic={wakeMic} hands={handsFree} say={sayTutor} />}
         {!pilot && (
           <PracticeGuide
             lang={lang} session={practice} seen={seenPractice} disabled={pilotBusy}
@@ -1161,7 +1275,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   autoComplete="off"
                   onChange={(e) => setAnswer(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === 'Escape') playerRef.current?.focus()
+                    if (e.key !== 'Escape') return
+                    playerRef.current?.focus()
+                    if (!floating) sayTutor((l) => UI[l].backAtGraph) // closeTutor says it otherwise
                   }}
                 />
                 {voiceInputAvailable && (

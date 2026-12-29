@@ -81,6 +81,32 @@ CASES = [
     ("bus-a", "hi", "बस स्थिर गति से चली क्योंकि आवाज़ एक जैसी रही।", "not_yet", "pitch_is_speed"),
     ("bus-a", "hi", "आवाज एक जैसी थी इसलिए बस की गति एक जैसी थी।", "not_yet", "pitch_is_speed"),
     ("bus-a", "hi", "बस 4 से 7 मिनट तक रुकी, दूरी 2 किलोमीटर रही, इसलिए आवाज़ एक जैसी थी।", "correct", "none"),
+    # Speech typing often hears "stopped" as "stop".
+    ("bus-a", "en", "the bus stop from 4 to 7 minutes because the distance stayed at 2 km", "correct", "none"),
+    ("bus-a", "en", "the bus did not stop from 4 to 7 minutes, it was 2 km", "not_yet", "wrong_trend"),
+    # Sensible short spoken answers get a verdict and a useful hint, not "cannot verify".
+    ("bus-a", "en", "4 to 7 minutes", "partly", "no_evidence"),
+    ("bus-a", "en", "the distance stays the same", "partly", "no_evidence"),
+    ("bus-a", "en", "the distance is not changing", "partly", "no_evidence"),
+    ("bus-a", "en", "the bus is standing still", "partly", "no_evidence"),
+    ("bus-a", "en", "the bus has stop", "partly", "no_evidence"),
+    ("bus-a", "en", "the bus was not moving from 4 to 7", "partly", "units"),
+    ("bus-a", "en", "the distance is constant at 2 km from 4 to 7 minutes", "correct", "none"),
+    ("bus-a", "en", "2 to 4 minutes", "not_yet", "wrong_interval"),
+    # Heard from a real student voice, word for word.
+    ("bus-a", "en", "is the bus stopped from a 4 to 7 minute because the distance stayed at the 2 km", "correct", "none"),
+    ("bus-a", "en", "is the bus stopped from 2 to 4 minutes because the distance stayed at 2 km", "not_yet", "wrong_reading"),
+    ("bus-a", "en", "the bus stopped from 4:00 to 7:00 minutes because the distance stayed at 2 km", "correct", "none"),
+    ("bus-a", "en", "the distance stayed the same at 3 km from 4 to 7 minutes", "not_yet", "wrong_reading"),
+    ("bus-a", "en", "the distance is not the same", "not_yet", "wrong_trend"),
+    # Heard from a real student voice in Kannada, and ways speech typing writes numbers.
+    ("bus-a", "kn", "ಬಸ್ ನಾಲ್ಕರಿಂದ ಏಳು ನಿಮಿಷದವರೆಗೆ ನಿಂದಿತ್ತು ಏಕೆಂದರೆ ದೂರ ಎರಡು ಕಿಲೋಮೀಟರ್ ಇತ್ತು", "correct", "none"),
+    ("bus-a", "kn", "ಬಸ್ 4 ನಿಮಿಷದಿಂದ 7 ನಿಮಿಷದವರೆಗೆ ನಿಂತಿತ್ತು ದೂರ 2 ಕಿಲೋಮೀಟರ್ ಇತ್ತು", "correct", "none"),
+    ("bus-a", "kn", "ಬಸ್ ಎರಡರಿಂದ ನಾಲ್ಕು ನಿಮಿಷದವರೆಗೆ ನಿಂತಿತ್ತು ಏಕೆಂದರೆ ದೂರ ಎರಡು ಕಿಲೋಮೀಟರ್ ಇತ್ತು", "not_yet", "wrong_reading"),
+    ("bus-a", "kn", "ಬಸ್ ಚಲಿಸುತ್ತಿರಲಿಲ್ಲ", "partly", "no_evidence"),
+    ("bus-a", "hi", "बस 4 मिनट से 7 मिनट तक खड़ी थी क्योंकि दूरी 2 किलोमीटर थी", "correct", "none"),
+    ("bus-a", "hi", "दूरी एक जैसी है", "partly", "no_evidence"),
+    ("bus-a", "hi", "बस 4 से 7 मिनट तक चल रही थी", "not_yet", "wrong_trend"),
     # 'स्थिर' alone is at rest; 'स्थिर गति' and 'समान चाल' are steady speed.
     ("bus-a", "hi", "बस 4 से 7 मिनट तक स्थिर थी, दूरी 2 किलोमीटर थी।", "correct", "none"),
     ("motion-walker", "hi", "हाँ, समान चाल से, 0 सेकंड पर 20 मीटर और 5 सेकंड पर 30 मीटर।", "correct", "none"),

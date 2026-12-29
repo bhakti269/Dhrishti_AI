@@ -45,6 +45,10 @@ export async function installSpeech(lang) {
   try { return Boolean(await pack(lang, true)) } catch { return false }
 }
 
+// Chrome can report its offline engine as available and still end every attempt
+// without opening the microphone. After one such attempt, use its normal engine.
+let offlineFails = false
+
 // Native speech and bounded MediaRecorder sessions share one cancellable handle.
 export function listen(lang, { onText, onEnd, mode, commands = false, onStatus = () => {} }) {
   let done = false, recognition, stream, recorder, timer, stopping = false
@@ -89,19 +93,33 @@ export function listen(lang, { onText, onEnd, mode, commands = false, onStatus =
     }
     const R = Recognition()
     if (!R) return finish('listenFailed')
-    const locale = await pack(lang)
+    const locale = offlineFails ? null : await pack(lang)
     if (done) return
+    recognize(R, locale)
+  }
+  function recognize(R, locale) {
+    let started = false
+    function ended(code) {
+      if (started || stopping || done || code === 'not-allowed' || code === 'aborted') return finish(code ? errorKeyFor(code) : null)
+      if (!locale) return finish(code ? errorKeyFor(code) : 'micStuck')
+      offlineFails = true
+      clearTimeout(timer)
+      recognition.onend = recognition.onerror = null
+      recognize(R, null)
+    }
     recognition = new R()
+    recognition.onstart = () => { started = true }
     if (locale) recognition.processLocally = true
     recognition.lang = locale || lang + '-IN'
     recognition.interimResults = !commands
     recognition.continuous = false
     recognition.onresult = e => {
+      started = true
       const text = Array.from(e.results).filter(r => !commands || r.isFinal).map(r => r[0].transcript).join(' ')
       if (text && !done) onText(text.slice(0, 600))
     }
-    recognition.onerror = e => finish(errorKeyFor(e.error))
-    recognition.onend = () => finish()
+    recognition.onerror = e => ended(e.error)
+    recognition.onend = () => ended()
     recognition.start()
     if (!done) timer = setTimeout(stop, 15000)
   }

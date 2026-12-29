@@ -241,6 +241,16 @@ Teacher-published graphs remain separate from the immutable practice library.
 
 ## Keyboard controls
 
+### Starting without seeing the screen
+
+Browsers allow no sound before the first key press or tap. So the first key press on the student page
+(or a tap on an empty place) speaks a short welcome: what the page is for, the question, and four keys. Voice comes first: F and J
+are the two keys with a raised line on most keyboards, so F (hands-free) and J (hear all the keys) can be found by touch.
+After that, Tab says the name of each control it reaches, and the answer box says how to answer.
+
+This is for students without a screen reader. V turns the app voice off for a screen reader, which
+already does this. On a phone, finding buttons by touch needs TalkBack or VoiceOver, and the welcome says so.
+
 ### First-time guided practice
 
 On the first visit, choose **Start guided practice** or **Skip for now**. The four-step guide uses a
@@ -260,8 +270,9 @@ off at the invitation or inside practice and use the native table and buttons.
 
 ### Using shortcuts
 
-Shortcuts are active **only while the graph player itself has keyboard focus**, avoiding
-interference with navigation, forms and assistive technology outside it. Tab moves between
+While the app voice is on, the letter keys work anywhere on the student page except in lists and
+text boxes. With the app voice off (for a screen reader), shortcuts are active **only while the graph
+player itself has keyboard focus**, avoiding interference with assistive technology. Tab moves between
 native controls. In guided practice, **Go to graph player** moves focus to the player, and
 Escape or **Return to practice instructions** returns focus to the current step.
 
@@ -269,6 +280,8 @@ Escape or **Return to practice instructions** returns focus to the current step.
 |---|---|
 | Space | Play or pause the whole graph |
 | I | Hear the graph information (title, axes, units) |
+| Q | Hear the question again |
+| N | Next graph |
 | Left / Right arrow | Step to the previous or next reading; hear its tone and its value |
 | Home / End | Go to the first or last reading |
 | [ and ] | Mark the start and end of a section at the current reading |
@@ -281,6 +294,8 @@ Escape or **Return to practice instructions** returns focus to the current step.
 | M | Speak your answer (press again to stop); check the words, then press Enter |
 | H | Ask the assistant for a hint |
 | C | Hear a steady version to compare, once the assistant offers it |
+| F | Hands-free: the first press says where the sound goes, the second starts listening, a third stops |
+| J | Hear all the keys |
 
 ## How the sound works
 
@@ -350,7 +365,7 @@ Open **Voice controls → Enable hands-free** and grant microphone access on
 localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,
 “hint”, “answer four minutes”, “read answer”, then “submit answer”. Say “ask”
 followed by a question to draft a tutor message. “Help” reads the command list.
-“Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
+After pressing F twice, commands need no name for about 30 seconds. “Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
 After 30 seconds without a command use the wake phrase again. Enable once per
 page visit. Recognition pauses for hidden tabs, app speech and dictation.
 Participant studies keep voice input disabled. English has the full command set.
