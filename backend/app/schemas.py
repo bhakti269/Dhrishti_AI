@@ -50,7 +50,20 @@ class TeacherText(BaseModel):
     y_label: str = Field("", max_length=100)
 
 
+class ImageCheck(BaseModel):
+    """Pixel evidence for the saved normalized table, never sent to learners."""
+    state: Literal["aligned", "suspicious", "unverified"]
+    reason: Literal["markers", "grid", "scale", "ambiguous", "invalid", "unavailable"]
+    bounds: tuple[int, int, int, int] | None = None  # left, top, right, bottom
+    grid_intervals: tuple[int, int] | None = None
+    markers: list[tuple[int, int]] = Field(default_factory=list)
+    unmatched_rows: list[int] = Field(default_factory=list)  # one-based
+    extra_markers: int = 0
+
+
 class GraphRecord(BaseModel):
+    perspective_corrected: bool = False
+    image_check: ImageCheck | None = None
     id: str
     # NEEDS_REVIEW: waiting for the teacher. LOCKED: checked; students can hear it.
     # EXTRACTION_FAILED: technical failure; REVIEW_REQUIRED: uncertain image;

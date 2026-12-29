@@ -46,11 +46,14 @@ def test_bad_request_stops_at_once():
     assert calls == ["main-model"]
 
 
-def test_both_models_busy_gives_a_clear_error():
+def test_both_models_busy_gives_a_clear_error(monkeypatch):
+    waits = []
+    monkeypatch.setattr("app.extractors.time.sleep", waits.append)
     reader, calls = extractor_with({"main-model": api_error(503), "fallback-model": api_error(503)})
     with pytest.raises(ExtractionError, match="fallback-model refused the request \\(HTTP 503\\)"):
         reader.extract(b"png")
-    assert calls == ["main-model", "fallback-model"]
+    assert calls == ["main-model", "fallback-model"] * 2
+    assert len(waits) == 2 and 1 <= waits[0] <= 1.5 and 2 <= waits[1] <= 2.5
 
 
 def test_unreadable_answer_is_retried_once():
@@ -136,3 +139,38 @@ def test_quota_error_redacts_provider_message():
     assert caught.value.code == "quota"
     assert caught.value.model == "fallback-model"
     assert ": test" not in str(caught.value)
+
+
+def test_retry_only_busy_model_and_skip_quota_during_cooldown(monkeypatch):
+    monkeypatch.setattr("app.extractors.time.sleep", lambda _: None)
+    clock = [0]
+    monkeypatch.setattr("app.extractors.time.monotonic", lambda: clock[0])
+    answers = {"main-model": api_error(429), "fallback-model": api_error(503)}
+    reader, calls = extractor_with(answers)
+    with pytest.raises(ExtractionError):
+        reader.extract(b"image")
+    assert calls == ["main-model", "fallback-model", "fallback-model"]
+    assert [item["http"] for item in reader.attempts] == [429, 503, 503]
+    answers["fallback-model"] = TABLE
+    assert reader.extract(b"new")[1] == "fallback-model"
+    assert reader.attempts[0]["result"] == "quota_cooldown"
+    clock[0] += 61
+    answers["main-model"] = TABLE
+    assert reader.extract(b"next")[1] == "main-model"
+    assert reader.attempts == [{"model": "main-model", "result": "table"}]
+
+
+def test_temporary_error_recovers_on_delayed_attempt(monkeypatch):
+    monkeypatch.setattr("app.extractors.time.sleep", lambda _: None)
+    reader = GeminiExtractor("test", "one")
+    answers = iter([api_error(503), TABLE])
+
+    def ask(model, png):
+        result = next(answers)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    reader._ask = ask
+    assert reader.extract(b"graph") == (TABLE, "one")
+    assert [a["result"] for a in reader.attempts] == ["provider_busy", "table"]

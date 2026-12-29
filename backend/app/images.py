@@ -4,7 +4,11 @@ import io
 import math
 from dataclasses import dataclass
 
+import numpy as np
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
+
+from .perspective import rectify
+from .capture import Quality, assess
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB
 MAX_SIDE = 1600  # pixels; enough detail to read a textbook graph
@@ -26,8 +30,10 @@ class ImageError(ValueError):
 @dataclass
 class PreparedImage:
     png: bytes
+    quality: Quality
     rotated_by: float  # degrees turned to straighten it (0 when it was straight)
     flattened: bool = False  # True when a photo taken at an angle was flattened
+    before_rectification: bytes | None = None
 
 
 def _line_sharpness(gray: Image.Image) -> float:
@@ -153,11 +159,9 @@ def estimate_leans(img: Image.Image, tilt: float = 0.0) -> tuple[float, float, f
     return tuple(leans) if gain >= MIN_GAIN else None
 
 
-def prepare_image(data: bytes) -> PreparedImage:
-    """Return a cleaned PNG: upright, straightened, flattened, at most MAX_SIDE pixels, better contrast.
+def capture_image(data: bytes, crop: tuple[int, int, int, int] | None = None) -> Image.Image:
+    """Crop percentages refer to the upright image, before downsampling."""
 
-    Saving as a new PNG also drops the photo's metadata (camera, place, time).
-    """
     if not data:
         raise ImageError("The file is empty.")
     if len(data) > MAX_BYTES:
@@ -171,8 +175,27 @@ def prepare_image(data: bytes) -> PreparedImage:
         raise ImageError("Please upload a JPEG, PNG or WEBP image.")
 
     img = ImageOps.exif_transpose(img).convert("RGB")
+    if crop is not None:
+        left, top, right, bottom = crop
+        if not (0 <= left < right <= 100 and 0 <= top < bottom <= 100):
+            raise ImageError("Invalid crop.")
+        box = tuple(round(value * img.size[i % 2] / 100) for i, value in enumerate(crop))
+        if box[2] <= box[0] or box[3] <= box[1]:
+            raise ImageError("Invalid crop.")
+        img = img.crop(box)
     img.thumbnail((MAX_SIDE, MAX_SIDE))
+    return img
 
+
+def _png(img: Image.Image) -> bytes:
+    out = io.BytesIO()
+    img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
+def prepare_image(data: bytes, crop: tuple[int, int, int, int] | None = None) -> PreparedImage:
+    img = capture_image(data, crop)
+    quality = assess(img)
     tilt = estimate_tilt(img)
     if abs(tilt) < MIN_TILT_TO_FIX:
         tilt = 0.0
@@ -186,6 +209,8 @@ def prepare_image(data: bytes) -> PreparedImage:
 
     img = ImageOps.autocontrast(img, cutoff=1)
 
-    out = io.BytesIO()
-    img.save(out, format="PNG", optimize=True)
-    return PreparedImage(png=out.getvalue(), rotated_by=tilt, flattened=leans is not None)
+    corrected = rectify(np.asarray(img)) if quality.decision != "retake" else None
+    if corrected is None:
+        return PreparedImage(png=_png(img), quality=quality, rotated_by=tilt)
+    return PreparedImage(png=_png(Image.fromarray(corrected)), quality=quality,
+                         rotated_by=tilt, before_rectification=_png(img))

@@ -64,10 +64,18 @@ export const api = {
   graphs: () => request('/graphs'),
   graph: (id) => request(`/graphs/${id}`),
   imageUrl: (id) => `${BASE}/graphs/${id}/image`,
-  upload(file, question) {
+  checkCapture(file, crop, signal) {
+    const form = new FormData()
+    form.append('file', file)
+    for (const [key, value] of Object.entries(crop)) form.append(key, value)
+    return request('/graphs/quality', { method: 'POST', body: form, signal })
+  },
+  upload(file, question, crop = {}, confirmed = false) {
     const form = new FormData()
     form.append('file', file)
     form.append('question', question)
+    for (const [key, value] of Object.entries(crop)) form.append(key, value)
+    form.append('quality_confirmed', String(confirmed))
     return request('/graphs', { method: 'POST', body: form })
   },
   save: (id, edit) => sendJson('PUT', `/graphs/${id}`, edit),

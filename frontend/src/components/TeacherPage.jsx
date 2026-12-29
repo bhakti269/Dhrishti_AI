@@ -1,3 +1,4 @@
+import { Capture } from './Capture.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { GRAPHS as LESSONS } from '../data/graphs.js'
 import { api } from '../lib/api.js'
@@ -158,6 +159,14 @@ function Upload({ health, lang }) {
   const t = TEACHER[lang]
   const [photo, setPhoto] = useState(null) // { file, width, height, url }
   const [preparing, setPreparing] = useState(false)
+  const [crop, setCrop] = useState(null)
+  const [result, setResult] = useState(null)
+  const ready = result?.decision === 'ready' || (result?.decision === 'check' && result.confirmed)
+  function change(next) {
+    setResult(null)
+    setError('')
+    setCrop(next)
+  }
   const [question, setQuestion] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -232,6 +241,7 @@ function Upload({ health, lang }) {
     setPreparing(true)
     try {
       const ready = await preparePhoto(file)
+      change({left:0,top:0,right:100,bottom:100})
       setPhoto({ ...ready, url: URL.createObjectURL(ready.file) })
     } catch (err) {
       setPhoto(null)
@@ -258,10 +268,11 @@ function Upload({ health, lang }) {
       setError('chooseFirst')
       return
     }
+    if (!ready || waiting || live) return
     setBusy(true)
     setError('')
     try {
-      const record = await api.upload(photo.file, question)
+      const record = await api.upload(photo.file, question, crop, result.confirmed)
       window.location.hash = `#/teacher/${record.id}`
     } catch (err) {
       setError(err.message)
@@ -329,7 +340,7 @@ function Upload({ health, lang }) {
           </p>
           {photo && (
             <>
-              <img className="photo-preview" src={photo.url} alt={t.photoPreviewAlt} />
+              <Capture file={photo.file} url={photo.url} alt={t.photoPreviewAlt} {...{crop,change,result,setResult,lang,busy}} />
               <div className="row-buttons">
                 <button type="button" className="danger" disabled={waiting} onClick={removePhoto}>
                   {t.removePhoto}
@@ -350,7 +361,7 @@ function Upload({ health, lang }) {
         </label>
         <p className="hint">{t.readBy(health ? reader : '…')}</p>
         {health?.extractor === 'mock' && <p className="hint">{t.demoMode}</p>}
-        <button className="primary" type="submit" disabled={waiting}>
+        <button className="primary" type="submit" disabled={waiting || !!live || (!!photo && !ready)}>
           {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">

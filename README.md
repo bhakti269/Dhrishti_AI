@@ -22,14 +22,13 @@ An AI Voice Assistant asks guiding questions and only explains the answer at the
 | Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
 | Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
 
-No real participant results are claimed. Live graph reading has been measured on 50 simulated
-test photos: 9 of 10 clear ones and 32 of 40 tilted, dim or blurred ones were fully correct
+No real participant results are claimed. Live evaluations cover simulated views and generated Class 9 motion graphs
 ([results and limits](docs/extraction-evaluation.md)). See the
 [judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
 
-1. **Teacher page** (`#/teacher`): the teacher uploads a photo and types the question. Gemini reads it into a table.
+1. **Teacher page** (`#/teacher`): select a photo, frame one graph and enter the question. After the capture checks, Gemini reads the crop into a table in live mode.
 2. **Review screen**: the photo sits next to the table. The teacher fixes any value (warnings show the nearest grid
    value as a one-click suggestion), adds Hindi and Kannada text, and saves; the backend checks the table again.
 3. **Lock**: only possible with no problems left and a ticked box: "I compared every reading, both axes and the units
@@ -38,6 +37,37 @@ test photos: 9 of 10 clear ones and 32 of 40 tilted, dim or blurred ones were fu
 5. **AI Voice Assistant**: the student speaks or types; the assistant replies aloud with one guiding question or hint.
 
 Students only ever get teacher-locked graphs through the backend's `/lessons` endpoint, plus the built-in reference-checked library: never the photo, the warnings or an unchecked table. Teacher review, images, publication and pilot results require a private teacher session. The launcher binds both servers to localhost; this is not a public multi-school deployment.
+
+### Teacher photo check
+
+Drag a rectangle or use the four keyboard-accessible sliders. Keep the axis labels,
+units and complete plotted line. The full file goes to the Drishti backend for
+preflight, so remove sensitive content before selecting the image. Preflight does
+not create a draft or send the photo to Gemini. Upload checks the crop again,
+then stores and reads only the cleaned crop. Changing the crop resets confirmation.
+
+- **Ready** means no obvious capture issues were detected. It says nothing about
+  whether the graph is supported or the readings are accurate.
+- **Check** means inspect the warning and confirm readability or retake the photo.
+- **Retake** blocks extraction even with confirmation. Adjust the crop or replace the photo.
+
+For a clear, enclosed grid on a flat page, Drishti can straighten perspective
+before sending the cropped image to the graph reader. It checks the grid again
+after correction. Ambiguous photos keep the usual deskewed view. Capture
+warnings and teacher confirmation still apply. On corrected drafts, choose
+**Compare before** to check the unwarped crop, then **Show corrected** to
+resume marker review. Both versions are private to teachers and are deleted
+with the graph. Unattended benchmarks defer capture warnings to review.
+
+Drishti can refine a machine estimate when each detected marker sits on a
+grid intersection and the readings differ by less than one subdivision.
+Check both the previous value and the adjustment in the teacher review.
+Saving a teacher edit never runs this automatic adjustment.
+
+For teacher photo overlays, Motion-50 and Motion-100 live comparisons, separately annotated
+phone photos and the read-only publication audit, see the
+[extraction evaluation guide](docs/extraction-evaluation.md).
+
 The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
 Choose the language once in the top bar; it applies to both pages.
 

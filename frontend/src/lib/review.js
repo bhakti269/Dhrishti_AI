@@ -42,7 +42,7 @@ export function recordToForm(record) {
   }
 }
 
-function toNumber(text) {
+export function toNumber(text) {
   const clean = String(text).trim().replace(',', '.')
   if (clean === '') return NaN
   return Number(clean)

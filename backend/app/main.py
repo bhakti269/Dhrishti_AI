@@ -23,6 +23,7 @@ from .config import Settings, get_settings
 from .db import GraphStore
 from .demo import seed_demo
 from .extractors import Extractor, make_extractor
+from .coordinate_check import verify_image
 from .extraction_pipeline import check_table as check, read_graph
 from .pilot import (
     Attempt,
@@ -40,7 +41,8 @@ from .pilot import (
 from .samples import SAMPLE_LESSONS
 from .study import Source, StudyPlan, plan_for
 from .tutor import TOP_LEVEL, Tutor, TutorReply, TutorRequest, make_tutor
-from .images import MAX_BYTES, ImageError, prepare_image
+from .images import MAX_BYTES, ImageError, prepare_image, capture_image
+from .capture import assess
 from .schemas import (
     GraphRecord,
     Lesson,
@@ -224,6 +226,12 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(status_code=404, detail="No graph with this id.")
         return found
 
+    def stored_photo(image_file: str) -> bytes:
+        try:
+            return (settings.upload_dir / image_file).read_bytes()
+        except OSError as exc:
+            raise HTTPException(409, "Photo unavailable. Upload the graph again.") from exc
+
     def published(record: GraphRecord) -> bool:
         if record.status != "LOCKED" or not record.locked_at or lock_blockers(record):
             return False
@@ -297,14 +305,28 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
 
     # ----- Teacher -----
 
+    def crop_region(left: int = Form(0), top: int = Form(0),
+                    right: int = Form(100), bottom: int = Form(100)):
+        return left, top, right, bottom
+
+    @app.post("/graphs/quality", dependencies=teacher_only)
+    def check_capture(file: UploadFile = File(...), crop=Depends(crop_region)):
+        """Local-only preflight. Do not create drafts, persist images or invoke the reader."""
+        try:
+            return assess(capture_image(file.file.read(MAX_BYTES + 1), crop))
+        except ImageError as exc:
+            raise HTTPException(400, str(exc)) from exc
+
     @app.post("/graphs", status_code=201, dependencies=teacher_only)
     def upload_graph(
+        crop=Depends(crop_region),
+        quality_confirmed: bool = Form(False),
         file: UploadFile = File(..., description="A photo or scan of the graph (JPEG, PNG or WEBP)"),
         question: str = Form("", max_length=500, description="The teacher's question about the graph"),
     ) -> GraphRecord:
         """Upload a graph photo. The backend reads it into a table and checks it.
 
-        The result has status NEEDS_REVIEW: a teacher must check and lock it
+        Even when the image and proposed readings agree, a teacher must check and lock it
         before any student can hear it. If the image could not be read, the
         status is EXTRACTION_FAILED; uncertain readings need REVIEW_REQUIRED.
         The teacher can enter a supported graph manually. An UNSUPPORTED
@@ -312,12 +334,18 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         """
         data = file.file.read(MAX_BYTES + 1)
         try:
-            prepared = prepare_image(data)
+            prepared = prepare_image(data, crop)
+            if prepared.quality.decision == "retake":
+                raise HTTPException(422, "Retake the photo before extraction.")
+            if prepared.quality.decision == "check" and not quality_confirmed:
+                raise HTTPException(422, "Check the crop and confirm image quality first.")
         except ImageError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         graph_id = uuid.uuid4().hex
         image_file = f"{graph_id}.png"
+        if prepared.before_rectification is not None:
+            (settings.upload_dir / f"{graph_id}.before.png").write_bytes(prepared.before_rectification)
         (settings.upload_dir / image_file).write_bytes(prepared.png)
 
         record = GraphRecord(
@@ -325,6 +353,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             question=question.strip(),
             created_at=now(),
             rotated_by=prepared.rotated_by,
+            perspective_corrected=prepared.before_rectification is not None,
             **read(prepared.png, prepared.rotated_by),
         )
         store.insert(record, image_file)
@@ -340,9 +369,15 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         return find(graph_id)[0]
 
     @app.get("/graphs/{graph_id}/image", dependencies=teacher_only)
-    def get_graph_image(graph_id: str = GRAPH_ID) -> FileResponse:
-        """The cleaned image, so the teacher can compare it with the table."""
-        return FileResponse(settings.upload_dir / find(graph_id)[1], media_type="image/png")
+    def get_graph_image(graph_id: str = GRAPH_ID, before: bool = False) -> FileResponse:
+        """Use the verified coordinate frame by default. Both views respect the teacher crop."""
+        record, image_file = find(graph_id)
+        if before and record.perspective_corrected:
+            image_file = f"{graph_id}.before.png"
+        path = settings.upload_dir / image_file
+        if not path.is_file():
+            raise HTTPException(404, "Photo unavailable. Upload the graph again.")
+        return FileResponse(path, media_type="image/png")
 
     @app.put("/graphs/{graph_id}", dependencies=teacher_only)
     def save_review(edit: ReviewEdit, graph_id: str = GRAPH_ID) -> GraphRecord:
@@ -351,7 +386,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         A locked graph must be unlocked first, so students never hear a
         table that is half-way through being changed.
         """
-        record, _ = find(graph_id)
+        record, image_file = find(graph_id)
         require_revision(record, edit)
         previous_status = record.status
         if record.status == "LOCKED":
@@ -367,6 +402,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
                 "table": table,
                 "problems": problems,
                 "warnings": warnings,
+                "image_check": verify_image(stored_photo(image_file), table, problems),
                 "question": edit.question.strip(),
                 "hindi": edit.hindi,
                 "kannada": edit.kannada,
@@ -384,7 +420,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         previous_status = record.status
         if record.status not in {"EXTRACTION_FAILED", "REVIEW_REQUIRED"}:
             raise HTTPException(status_code=409, detail="Only a graph that could not be read can be read again.")
-        png = (settings.upload_dir / image_file).read_bytes()
+        png = stored_photo(image_file)
         record = record.model_copy(update=read(png, record.rotated_by))
         return save_change(record, previous_status)
 
@@ -392,7 +428,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
     def lock_graph(request: LockRequest, graph_id: str = GRAPH_ID) -> GraphRecord:
         """Lock a checked graph. From now on students can hear it, and nobody
         can change it without unlocking it first."""
-        record, _ = find(graph_id)
+        record, image_file = find(graph_id)
         require_revision(record, request)
         if record.status != "NEEDS_REVIEW":
             raise HTTPException(status_code=409, detail=f"Only a graph waiting for review can be locked ({record.status}).")
@@ -400,6 +436,11 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
             raise HTTPException(status_code=400, detail="Confirm that you compared every reading with the photo.")
         if record.table is not None:  # check again: never trust a stored result
             table, problems, warnings = check(record.table, record.rotated_by)
+            evidence = verify_image(stored_photo(image_file), table, problems)
+            if evidence.reason == "unavailable":
+                raise HTTPException(409, "Photo unavailable. Upload the graph again.")
+            if record.image_check != evidence and not problems:
+                raise HTTPException(status_code=409, detail="Image checks changed. Save and review the table again.")
             record = record.model_copy(update={"table": table, "problems": problems, "warnings": warnings})
         if blockers := lock_blockers(record):
             raise HTTPException(status_code=400, detail=" ".join(blockers))
@@ -428,6 +469,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         if not store.delete(graph_id, revision):
             raise HTTPException(status_code=409, detail="This graph changed. Reload it before continuing.")
         (settings.upload_dir / image_file).unlink(missing_ok=True)
+        (settings.upload_dir / f"{graph_id}.before.png").unlink(missing_ok=True)
         return Response(status_code=204)
 
     # ----- Student -----

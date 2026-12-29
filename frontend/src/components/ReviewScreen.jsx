@@ -5,8 +5,9 @@ import { AudioEngine } from '../lib/audioEngine.js'
 import { applyFills, fillJobs, hasAuto, runJobs } from '../lib/fillLanguages.js'
 import { applySuggestion, formToEdit, previewGraph, recordToForm, sameForm } from '../lib/review.js'
 import { withFrequencies } from '../lib/sonify.js'
-import { TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
+import { IMAGE_CHECK, OVERLAY, TEACHER, graphTitle, teacherDate, teacherMessage } from '../lib/teacherWords.js'
 import { LANGUAGES } from '../lib/words.js'
+import PhotoOverlay from './PhotoOverlay.jsx'
 
 const SAVE_WAITS = 8000 // ms: saving waits this long for a translation, then goes on
 // The languages a graph's text can be typed in: the end of the form's field
@@ -40,6 +41,8 @@ export default function ReviewScreen({ id, lang }) {
   const [auto, setAuto] = useState({}) // the texts this page filled in, see fillLanguages.js
   const [fillState, setFillState] = useState(null) // the name of a message in TEACHER
   const latest = useRef({ form: null, auto: {}, fills: 0 }) // what a finished translation is put into
+  const [selected, setSelected] = useState(null)
+  const rows = useRef([])
   const confirmRef = useRef(null)
 
   function change(update) {
@@ -49,6 +52,7 @@ export default function ReviewScreen({ id, lang }) {
 
   function show(r) {
     const f = recordToForm(r)
+    setSelected(null)
     setRecord(r)
     change(() => f)
     setSaved(f)
@@ -110,12 +114,19 @@ export default function ReviewScreen({ id, lang }) {
   }
   const locked = record.status === 'LOCKED'
   const dirty = !sameForm(form, saved)
+  // Automatic translations can mark a form dirty without moving a marker.
+  const gridChanged = JSON.stringify(form.points) !== JSON.stringify(saved.points) || ['x', 'y'].some(axis =>
+    ['min', 'max', 'tick_step'].some(key => form[axis][key] !== saved[axis][key]))
+  const image = record.image_check
+  const words = IMAGE_CHECK[lang]
+  const manualReview = !locked && record.table && (record.status === 'REVIEW_REQUIRED' || !image || conflict)
+  const unmatched = new Set(gridChanged ? [] : image?.unmatched_rows)
   const general = record.warnings.filter((w) => w.point === null)
   const flagsFor = (i) => record.warnings.filter((w) => w.point === i + 1)
   const blockers = [
     ...(record.table ? record.problems.map((p) => teacherMessage(p, lang)) : [t.noTable]),
     ...(!saved.question.trim() ? [t.noQuestion] : []),
-    ...(dirty ? [t.unsaved] : []),
+    ...(dirty ? [t.unsaved] : manualReview ? [words.save] : []),
   ]
   const canLock = !locked && record.status === 'NEEDS_REVIEW' && blockers.length === 0
   const next = dirty
@@ -135,6 +146,14 @@ export default function ReviewScreen({ id, lang }) {
   const setPoint = (i, key, value) =>
     change((f) => ({ ...f, points: f.points.map((p, k) => (k === i ? { ...p, [key]: value } : p)) }))
 
+  function editReading(i) {
+    setSelected(i)
+    const row = rows.current[i]
+    const target = row.querySelector('input:enabled') ?? row
+    target.focus({ preventScroll: true })
+    row.scrollIntoView?.({ block: 'center' })
+  }
+
   async function run(action, done) {
     engine.stop()
     setListening(false)
@@ -145,6 +164,7 @@ export default function ReviewScreen({ id, lang }) {
       const result = await action()
       show(result)
       setFillState(null)
+      setConflict(false)
       setNotice(done === 'readAgainDone' && result.status !== 'NEEDS_REVIEW' ? null : done)
       setConfirmed(false)
     } catch (e) {
@@ -213,12 +233,22 @@ export default function ReviewScreen({ id, lang }) {
       )}
 
       <div className="review-grid">
-        <figure className="photo">
-          <img src={api.imageUrl(id)} alt={t.photoAlt} />
-          <figcaption>{t.photoCaption}</figcaption>
-        </figure>
+        <PhotoOverlay key={id} corrected={record.perspective_corrected} src={api.imageUrl(id)} lang={lang} form={form} image={image}
+          dirty={gridChanged} selected={selected} select={setSelected} edit={editReading} unmatched={unmatched} />
 
         <div className="review-form">
+          {record.table && gridChanged && <section className="notice warn" role="status">
+            <h3>{t.unsaved}</h3>
+            <p>{t.checksOld} {words.verify}</p>
+          </section>}
+          {record.table && !gridChanged && (
+            <section className={image?.state === 'aligned' ? 'notice' : 'notice warn'} role="status">
+              <h3>{words[image?.state ?? 'unverified']}</h3>
+              <p>{image?.reason === 'markers'
+                ? words.markers(form.points.length - unmatched.size, form.points.length, image.extra_markers)
+                : words[image?.reason ?? 'unavailable']} {words.verify}</p>
+            </section>
+          )}
           {general.length > 0 && (
             <div className="notice warn">
               <h3>{t.pleaseCheck}</h3>
@@ -332,8 +362,18 @@ export default function ReviewScreen({ id, lang }) {
               </thead>
               <tbody role="rowgroup">
                 {form.points.map((p, i) => (
-                  <tr key={i} role="row" className={flagsFor(i).length ? 'flagged' : undefined}>
-                    <th role="rowheader">{i + 1}</th>
+                  <tr key={i} role="row" ref={row => { rows.current[i] = row }} tabIndex={-1}
+                    aria-current={selected === i ? 'true' : undefined}
+                    onFocus={() => setSelected(i)} onClick={() => setSelected(i)}
+                    className={flagsFor(i).length || unmatched.has(i + 1) ? 'flagged' : undefined}>
+                    <th role="rowheader">
+                      <button type="button" className="locate-reading" aria-label={`${OVERLAY[lang].jump} ${i + 1}`}
+                        onClick={() => {
+                          const target = document.getElementById('projection-' + i) ?? document.querySelector('.photo.compare')
+                          target.focus({ preventScroll: true })
+                          target.scrollIntoView?.({ block: 'center' })
+                        }}>{i + 1}</button>
+                    </th>
                     <td role="cell">
                       <input
                         aria-label={t.readingInput(i + 1, 'x')}
@@ -351,6 +391,7 @@ export default function ReviewScreen({ id, lang }) {
                       />
                     </td>
                     <td role="cell">
+                      {unmatched.has(i + 1) && <div className="flag">{words.row}</div>}
                       {flagsFor(i).map((w, k) => (
                         <div key={k} className="flag">
                           <span>{teacherMessage(w.message, lang)}</span>
@@ -368,7 +409,11 @@ export default function ReviewScreen({ id, lang }) {
                         className="small"
                         aria-label={t.removeReading(i + 1)}
                         disabled={form.points.length <= 2}
-                        onClick={() => set('points', form.points.filter((_, k) => k !== i))}
+                        onClick={event => {
+                          event.stopPropagation()
+                          setSelected(null)
+                          set('points', form.points.filter((_, k) => k !== i))
+                        }}
                       >
                         {t.remove}
                       </button>
@@ -435,7 +480,7 @@ export default function ReviewScreen({ id, lang }) {
           </button>
         ) : (
           <>
-            <button type="button" className={dirty ? 'primary' : undefined} disabled={busy || !dirty} onClick={save}>
+            <button type="button" className={dirty || manualReview ? 'primary' : undefined} disabled={busy || (!dirty && !manualReview)} onClick={save}>
               <Icon name="save" />{t.save}
             </button>
             <button
