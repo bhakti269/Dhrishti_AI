@@ -343,3 +343,39 @@ after=.runtime/benchmarks/live-20261229T152846909631Z/report.json
 .venv/bin/python scripts/replay_coordinates.py "$before"
 .venv/bin/python scripts/check_grid.py --motion-100
 ```
+
+## Motion-200 · frozen synthetic holdout
+
+[First live evaluation and layout breakdown](motion-200-first-run.md)
+
+The extractor was unchanged from revision `7f7413f`. The [freeze record](../backend/scripts/motion200-freeze.json) records the source fingerprint, manifest and answer-key hashes, seed and threshold before the first request. The engineering target is at least 180 strict passes and zero unsafe accepts. Each service error counts as a failure. The first run is the holdout result. Once inspected, use these examples for regression testing and reserve a new collection for subsequent generalisation claims.
+
+### Design
+
+A separate Matplotlib Agg renderer draws 200 single-view synthetic images. Each of ten groups has four frontal, four slanted, four curved-page, four shadowed and four reduced-resolution images. Every supported plot starts at zero and uses linear axes with non-decreasing distance. Among 160 supported graphs, 40 have no stop, 94 have one and 26 have two. There are eight layouts with 20 graphs each. Numerical labels are missing from one axis in 20 review cases. The 20 rejection cases include five each of two-series, curved, bar and unconnected scatter plots.
+
+The generator excludes 137 distinct normalized shapes collected from Motion-50, Motion-100, Fresh-12 and local PlotQA answers. It removes redundant collinear points, subtracts the origin, normalizes each axis and rounds to six decimals. Primary paths are unique under this test. Secondary lines in multi-series negatives are distractors. This check does not detect every visual resemblance or establish independence from provider training data. Layouts recur, and the generated references come from the plotting data. These are simulated conditions without human annotation or camera capture.
+
+### Reproduce from backend
+
+Prefer the original archive. Unpack `Drishti-Motion-200.zip` into `test-data/` to obtain `test-data/motion-200/manifest.csv`, `reference.json` and `images/`. Archive SHA-256 is `855c6b329da33f8d29f8f08671a969c87ae6bd0ad0bd21e7995c4ce920be2b95`. The archive and local runs remain outside git.
+
+For a fresh checkout without the archive, generate once with the backend environment and the optional rendering dependency. The original build used Python 3.13.11, Matplotlib 3.11.2, NumPy 2.5.5 and OpenCV 5.1.0. Different platform fonts or JPEG builds can change the bytes. Use the original files if the hashes differ. Do not edit the freeze record to accommodate a mismatch.
+
+```sh
+.venv/bin/python -m pip install --target .runtime/motion200-renderer matplotlib==3.11.2 numpy==2.5.5
+PYTHONPATH=.runtime/motion200-renderer .venv/bin/python scripts/motion200.py
+```
+
+Run the offline tests and the separate verification diagnostic first. The diagnostic supplies exact tables on the 160 supported images and counts capture and verification outcomes. It measures neither Gemini accuracy nor unsafe acceptance.
+
+```sh
+.venv/bin/python -m pytest -q tests/test_motion200.py
+.venv/bin/python scripts/check_grid.py --motion-200
+```
+
+Live evaluation sends images to the configured Gemini models and can incur charges. The runner verifies every file before sending images. It uses the existing capture, extraction, reconstruction and scoring functions. Only the processed image goes to the model. The report includes layouts and viewing conditions. Keep the first report intact. To continue an interrupted run append `--resume path/to/report.json` to the same command. This copies the complete saved prefix including failures into a new run. Partial and mock reports cannot be used as full live comparisons.
+
+```sh
+.venv/bin/python scripts/benchmark_extraction.py --motion-200 --mode live --delay 2
+```

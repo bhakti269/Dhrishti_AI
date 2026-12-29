@@ -1,0 +1,10 @@
+{
+  "manifest.csv": "c5fc2915207276999d0979c51e10515b0d0fad50241c3c6abf35df90ebac827d",
+  "reference.json": "af0d5182a837ff248015ec4ffb2096221a64be5ca9b9f0bb5390272f10512eef",
+  "frozen_utc": "2026-12-29T17:30:02.697772+00:00",
+  "app_sha256": "505402b72edf577e1984c2abfe72d65b3911cc6b63927cc57622540e81b47734",
+  "revision": "7f7413fbe01e092e360d33cfe0b0ce92f4c4557b",
+  "primary": "At least 180 strict passes out of 200 and zero unsafe accepts out of 40. Count errors as failures. First complete live run including any resumed prefix.",
+  "secondary": "Report strict supported passes /160, precision, recall, geometry, stops, errors, latency and results by layout and view.",
+  "seed": 294671
+}
