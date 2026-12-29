@@ -25,6 +25,7 @@ class Settings:
     gemini_api_key: str = ""
     gemini_model: str = DEFAULT_MODEL
     gemini_fallback_model: str = DEFAULT_FALLBACK_MODEL
+    gemini_recovery_model: str = "gemini-3.1-flash-lite"
     tutor_model: str = DEFAULT_TUTOR_MODEL  # the graph reader's model is its backup
     extractor: str = "mock"  # "gemini" or "mock"
     tutor: str = "offline"  # "gemini" or "offline" (local evidence checks and hints)
@@ -64,6 +65,7 @@ def get_settings() -> Settings:
         gemini_api_key=key,
         gemini_model=os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
         gemini_fallback_model=os.environ.get("GEMINI_FALLBACK_MODEL", DEFAULT_FALLBACK_MODEL),
+        gemini_recovery_model=os.environ.get("GEMINI_RECOVERY_MODEL", "gemini-3.1-flash-lite").strip(),
         tutor_model=os.environ.get("GEMINI_TUTOR_MODEL", DEFAULT_TUTOR_MODEL),
         extractor=extractor,
         tutor=tutor,

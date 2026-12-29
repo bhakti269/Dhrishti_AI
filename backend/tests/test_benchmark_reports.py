@@ -66,3 +66,34 @@ def test_provider_recovery_is_separate_from_accuracy():
     summary = summarize(rows)
     assert summary["busy_recoveries"] == 1
     assert summary["strict_pass"] == 0
+
+
+def test_resume_preserves_failures_and_rejects_mixed_inputs(tmp_path):
+    from scripts.benchmark_extraction import resume_rows
+    meta = dict(mode="live", dataset="motion-50", views="all", selected=2, models=["a"],
+                manifest_sha256="first", reference_sha256="second", tolerance="strict",
+                started_utc="before", stop_reason="in progress")
+    inputs = [dict(file=f"{k}.jpg", graph=k, expected_action="extract", lighting="diffuse")
+              for k in ("A", "B")]
+    rows = [dict(inputs[0], decision="error", **{"pass": False})]
+    checkpoint = tmp_path / "report.json"
+    checkpoint.write_text(json.dumps(dict(run=meta, images=rows)))
+    active = dict(meta, started_utc="after", stop_reason="completed")
+    assert resume_rows(checkpoint, active, inputs) == rows
+    assert active["resumed_after"] == 1
+    assert active["resumed_utc"] == "after" and active["started_utc"] == "before"
+    with pytest.raises(ValueError):
+        resume_rows(checkpoint, active, inputs[::-1])
+    for change in (dict(models=["other"]), dict(mode="mock"), dict(reference_sha256="other")):
+        with pytest.raises(ValueError):
+            resume_rows(checkpoint, {**active, **change}, inputs)
+
+
+def test_quota_stop_requires_exhaustion_across_models():
+    from scripts.benchmark_extraction import must_stop
+    busy = {"model": "a", "result": "provider_busy"}
+    quota = {"model": "b", "result": "quota"}
+    assert not must_stop("quota", [busy, quota])
+    assert must_stop("quota", [busy, quota, dict(quota, model="a")])
+    assert must_stop("quota", [quota])
+    assert must_stop("credentials", [busy])

@@ -51,12 +51,12 @@ then stores and reads only the cleaned crop. Changing the crop resets confirmati
 - **Check** means inspect the warning and confirm readability or retake the photo.
 - **Retake** blocks extraction even with confirmation. Adjust the crop or replace the photo.
 
-For a clear, enclosed grid on a flat page, Drishti can straighten perspective
+For a clear, enclosed grid, Drishti can correct perspective and mild page bends
 before sending the cropped image to the graph reader. It checks the grid again
 after correction. Ambiguous photos keep the usual deskewed view. Capture
 warnings and teacher confirmation still apply. On corrected drafts, choose
 **Compare before** to check the unwarped crop, then **Show corrected** to
-resume marker review. Both versions are private to teachers and are deleted
+resume marker review. The local numeric reader flags a conflicting printed scale when enough labels are legible. Always check the numbers and units. Both versions are private to teachers and are deleted
 with the graph. Unattended benchmarks defer capture warnings to review.
 
 Drishti can refine a machine estimate when each detected marker sits on a

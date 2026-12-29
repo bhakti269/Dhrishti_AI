@@ -7,6 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
 
+from .coordinate_check import detect_grid
 from .perspective import rectify
 from .capture import Quality, assess
 
@@ -199,18 +200,22 @@ def prepare_image(data: bytes, crop: tuple[int, int, int, int] | None = None) ->
     tilt = estimate_tilt(img)
     if abs(tilt) < MIN_TILT_TO_FIX:
         tilt = 0.0
-    leans = estimate_leans(img, tilt)
     if tilt:
         img = img.rotate(tilt, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
         img.thumbnail((MAX_SIDE, MAX_SIDE))
-    if leans:
-        img = _flatten(img, leans)
-        img.thumbnail((MAX_SIDE, MAX_SIDE))
-
     img = ImageOps.autocontrast(img, cutoff=1)
-
-    corrected = rectify(np.asarray(img)) if quality.decision != "retake" else None
-    if corrected is None:
-        return PreparedImage(png=_png(img), quality=quality, rotated_by=tilt)
-    return PreparedImage(png=_png(Image.fromarray(corrected)), quality=quality,
-                         rotated_by=tilt, before_rectification=_png(img))
+    if quality.decision != "retake":
+        corrected = rectify(np.asarray(img))
+        if corrected is not None:
+            return PreparedImage(png=_png(Image.fromarray(corrected)), quality=quality,
+                                 rotated_by=tilt, flattened=True, before_rectification=_png(img))
+        # A page with open rulings may lack a detectable plot boundary.
+        # Use the general page method only when the grid method abstains.
+        if detect_grid(np.asarray(img.convert("L"))) is None:
+            leans = estimate_leans(img)
+            if leans:
+                flat = _flatten(img, leans)
+                flat.thumbnail((MAX_SIDE, MAX_SIDE))
+                return PreparedImage(png=_png(flat), quality=quality, rotated_by=tilt,
+                                     flattened=True, before_rectification=_png(img))
+    return PreparedImage(png=_png(img), quality=quality, rotated_by=tilt)

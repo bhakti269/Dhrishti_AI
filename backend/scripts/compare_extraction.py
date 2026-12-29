@@ -82,6 +82,9 @@ def compare(before, after):
         counts = Counter(r["model"] for r in report["images"])
         lines.append(f"- {label} started {run['started_utc']}. Recorded models " +
                      ", ".join(f"{name} ({n})" for name, n in counts.items()) + ".")
+        if run.get("checkpoints"):
+            positions = ", ".join(str(item["after"]) for item in run["checkpoints"])
+            lines.append(f"- {label} saved checkpoint positions — {positions}. Earlier outcomes were retained.")
     lines.extend(["", "| Metric | Baseline | Current |", "|---|---:|---:|"])
     lines.extend(f"| {key} | {value} | {second[key]} |" for key, value in first.items())
     lines.extend(["", f"Views changing from fail to pass — {gained}. Views changing from pass to fail — {lost}.",
