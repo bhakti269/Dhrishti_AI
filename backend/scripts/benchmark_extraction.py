@@ -21,7 +21,9 @@ from app.extractors import make_extractor
 from app.images import ImageError, prepare_image
 
 DATASET = BACKEND / "test-data" / "motion-50"
-MOTION100 = BACKEND.parent / "Drishti-Motion-100"
+MOTION100 = BACKEND / "test-data" / "motion-100"
+if not MOTION100.is_dir():
+    MOTION100 = BACKEND.parent / "Drishti-Motion-100"
 FRESH = BACKEND / ".runtime" / "fresh-12"
 NAMES = {"motion-50": "Motion-50", "drishti-motion-100-synthetic": "Drishti Motion-100",
          "fresh-12": "Fresh-12", "phone-holdout": "Phone holdout"}
@@ -60,7 +62,9 @@ def write_report(out, metadata, rows):
     views = {v: summarize([r for r in rows if r["lighting"] == v]) for v in sorted({r["lighting"] for r in rows})}
     graphs = {g: summarize([r for r in rows if r["graph"] == g]) for g in sorted({r["graph"] for r in rows})}
     payload = {"run": metadata, "summary": summary, "by_view": views, "by_graph": graphs, "images": rows}
-    (out / "report.json").write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    temp = out / "report.json.tmp"
+    temp.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
+    temp.replace(out / "report.json")
     if rows:
         fields = list(dict.fromkeys(k for row in rows for k in row))
         with (out / "images.csv").open("w", newline="") as f:
@@ -115,6 +119,40 @@ def write_report(out, metadata, rows):
     (out / "report.md").write_text("\n".join(lines))
 
 
+def resume_rows(path, metadata, selected):
+    """Reuse a complete prefix only, including failed outcomes. Keep the source intact."""
+    report = json.loads(path.read_text())
+    run, rows = report["run"], report["images"]
+    for field in ("mode", "dataset", "views", "selected", "models", "tolerance",
+                  "manifest_sha256", "reference_sha256"):
+        if run[field] != metadata[field]:
+            raise ValueError(f"Checkpoint differs in {field}")
+    if run["stop_reason"] == "completed" or not 0 < len(rows) < len(selected):
+        raise ValueError("Expected a partial benchmark with saved images")
+    for row, item in zip(rows, selected):
+        if any(row[k] != item[k] for k in ("file", "graph", "expected_action", "lighting")):
+            raise ValueError("Checkpoint does not match the ordered input files")
+    metadata["checkpoints"] = [*run.get("checkpoints", []), {
+        "after": len(rows), "reason": run["stop_reason"], "sha256": digest(path),
+        "resumed_utc": metadata["started_utc"],
+    }]
+    metadata["resumed_from_sha256"] = digest(path)
+    metadata["resumed_after"] = len(rows)
+    metadata["resumed_utc"] = metadata["started_utc"]
+    metadata["started_utc"] = run["started_utc"]
+    return rows
+
+
+def must_stop(code, attempts):
+    if code != "quota":
+        return code in {"network", "credentials", "provider_error"}
+    # One rate-limited model does not imply exhausted quota across all models.
+    # The reader will skip that model on the next image during its cooldown.
+    return not any(a["result"] in {"provider_busy", "timeout"} and
+                   not any(b["model"] == a["model"] and b["result"] == "quota" for b in attempts)
+                   for a in attempts)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--mode", choices=["mock", "live"], default="mock")
@@ -122,9 +160,10 @@ def main():
     parser.add_argument("--limit", type=int, help="maximum number of selected images")
     parser.add_argument("--delay", type=float, default=5, help="seconds between live requests")
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--motion-100", action="store_true", help="Use ../Drishti-Motion-100")
+    group.add_argument("--motion-100", action="store_true", help="Use test-data/motion-100 or ../Drishti-Motion-100")
     group.add_argument("--fresh-12", action="store_true", help="Use scripts/fresh_graphs.py output")
     group.add_argument("--phone-holdout", type=Path, help="Private annotated phone collection, separate from Motion-50")
+    parser.add_argument("--resume", type=Path, help="Continue an interrupted report.json into a new directory")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     if (args.limit is not None and args.limit < 1) or args.delay < 0:
@@ -133,7 +172,8 @@ def main():
     if args.mode == "live" and not settings.gemini_api_key:
         parser.error("Live mode requires GEMINI_API_KEY. No mock substitution.")
     kind = "gemini" if args.mode == "live" else "mock"
-    reader = make_extractor(kind, settings.gemini_api_key, settings.gemini_model, settings.gemini_fallback_model)
+    reader = make_extractor(kind, settings.gemini_api_key, settings.gemini_model, settings.gemini_fallback_model,
+                            settings.gemini_recovery_model)
     dataset = args.phone_holdout or DATASET
     dataset_id = "phone-holdout" if args.phone_holdout else "motion-50"
     if args.motion_100 or args.fresh_12:
@@ -172,7 +212,6 @@ def main():
     stamp = datetime.now(timezone.utc)
     prefix = "phone-" if args.phone_holdout else ""
     out = args.out or BACKEND / ".runtime" / "benchmarks" / f"{prefix}{args.mode}-{stamp:%Y%m%dT%H%M%S%fZ}"
-    out.mkdir(parents=True, exist_ok=False)
     metadata = {
         "mode": args.mode, "dataset": dataset_id, "views": args.views,
         "started_utc": stamp.isoformat(), "selected": len(selected),
@@ -181,9 +220,13 @@ def main():
         "tolerance": "10% of reference minor tick per axis; exact absolute tolerance 1e-8",
         "stop_reason": "completed",
     }
-    rows = []
     try:
-        for i, r in enumerate(selected):
+        rows = resume_rows(args.resume, metadata, selected) if args.resume else []
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        parser.error(f"Invalid checkpoint: {exc}")
+    out.mkdir(parents=True, exist_ok=False)
+    try:
+        for i, r in enumerate(selected[len(rows):], start=len(rows)):
             start = time.perf_counter()
             quality = None
             rectified = False
@@ -219,7 +262,7 @@ def main():
                    "reference_axes": refs[r["graph"]].get("axes")}
             rows.append(row)
             print(f"{i+1}/{len(selected)} {r['file']}: {row['decision']} | {'PASS' if row['pass'] else 'FAIL'}", flush=True)
-            if args.mode == "live" and result.failure_code in {"quota", "network", "credentials", "provider_error"}:
+            if args.mode == "live" and must_stop(result.failure_code, row["attempts"]):
                 metadata["stop_reason"] = result.failure_code
                 break
             if args.mode == "live" and i + 1 < len(selected):

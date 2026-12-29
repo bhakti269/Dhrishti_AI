@@ -207,6 +207,7 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         settings.gemini_api_key,
         settings.gemini_model,
         settings.gemini_fallback_model,
+        settings.gemini_recovery_model,
     )
     coach = tutor or make_tutor(
         settings.tutor,

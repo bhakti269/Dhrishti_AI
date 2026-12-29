@@ -174,3 +174,67 @@ def test_temporary_error_recovers_on_delayed_attempt(monkeypatch):
     reader._ask = ask
     assert reader.extract(b"graph") == (TABLE, "one")
     assert [a["result"] for a in reader.attempts] == ["provider_busy", "table"]
+
+
+def test_third_model_precedes_retries_and_preserves_trace(monkeypatch):
+    reader = GeminiExtractor("test", "one", "two", "three")
+
+    def ask(model, png):
+        if model == "one":
+            raise api_error(429)
+        if model == "two":
+            raise api_error(503)
+        return TABLE
+
+    monkeypatch.setattr(reader, "_ask", ask)
+    assert reader.extract(b"graph") == (TABLE, "three")
+    assert [a["result"] for a in reader.attempts] == ["quota", "provider_busy", "table"]
+    assert reader.extract(b"next") == (TABLE, "three")
+    assert reader.attempts[0]["result"] == "quota_cooldown"
+
+
+def test_model_deduplication_and_capped_calls(monkeypatch):
+    assert GeminiExtractor("test", "one", "two", "one").models == ["one", "two"]
+    reader = GeminiExtractor("test", "one", "two", "three")
+    monkeypatch.setattr("app.extractors.time.sleep", lambda _: None)
+
+    def busy(*args):
+        raise api_error(503)
+
+    reader._ask = busy
+    with pytest.raises(ExtractionError):
+        reader.extract(b"image")
+    assert [a["model"] for a in reader.attempts] == ["one", "two", "three", "one"]
+
+
+def test_all_exhausted_models_skip_further_calls():
+    reader, calls = extractor_with({"main-model": api_error(429), "fallback-model": api_error(429)})
+    for _ in range(2):
+        with pytest.raises(ExtractionError) as failure:
+            reader.extract(b"image")
+        assert failure.value.code == "quota"
+    assert len(calls) == 2
+    assert all(item["result"] == "quota_cooldown" for item in reader.attempts)
+
+
+def test_repeated_busy_model_goes_last_then_gets_probed_again(monkeypatch):
+    now = [1.0]
+    monkeypatch.setattr("app.extractors.time.monotonic", lambda: now[0])
+    answers = {"main-model": api_error(503), "fallback-model": TABLE}
+    reader, calls = extractor_with(answers)
+    for _ in range(3):
+        assert reader.extract(b"photo")[1] == "fallback-model"
+    assert calls == ["main-model", "fallback-model"] * 2 + ["fallback-model"]
+    now[0] += 91
+    answers["main-model"] = TABLE
+    assert reader.extract(b"again")[1] == "main-model"
+
+
+def test_deprioritized_model_remains_available_if_alternative_fails():
+    answers = {"main-model": api_error(503), "fallback-model": TABLE}
+    reader, calls = extractor_with(answers)
+    for _ in range(2):
+        reader.extract(b"photo")
+    answers.update({"main-model": TABLE, "fallback-model": api_error(503)})
+    assert reader.extract(b"another")[1] == "main-model"
+    assert calls[-2:] == ["fallback-model", "main-model"]
