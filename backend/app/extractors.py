@@ -10,6 +10,9 @@ care which is used:
   (validation.py), and a teacher confirms the table before students hear it.
 """
 
+import random
+import time
+from contextvars import ContextVar
 from typing import Literal, Protocol
 
 from google.genai import errors, types
@@ -111,6 +114,8 @@ happened (for example, do not say whether anything stopped or moved)."""
 
 class GeminiExtractor:
     def __init__(self, api_key: str, model: str, fallback_model: str | None = None):
+        self._primary_retry_at = 0.0
+        self._attempts = ContextVar("extraction_attempts")
         self.client = make_client(api_key)
         self.models = model_list(model, fallback_model)
 
@@ -137,25 +142,60 @@ class GeminiExtractor:
         return answer.table
 
     def extract(self, png: bytes) -> tuple[GraphTable, str]:
-        last_error = ExtractionError("Unknown extraction error.")
-        for model in self.models:
-            for _attempt in range(2):  # one retry if the answer is not valid JSON
-                try:
-                    return self._ask(model, png), model
-                except (ValidationError, ValueError) as exc:
-                    last_error = ExtractionError(f"{model} returned a table we could not read ({type(exc).__name__}).", model, "invalid_response")
-                except errors.APIError as exc:
-                    code = "quota" if exc.code == 429 else "provider_busy" if exc.code >= 500 else "credentials" if exc.code in {401, 403} else "provider_error"
-                    last_error = ExtractionError(f"{model} refused the request (HTTP {exc.code}).", model, code)
-                    if exc.code in TRY_FALLBACK_CODES:
-                        break  # limit used up or model busy: try the fallback model
+        # Per-request trace, even when one reader is shared by concurrent uploads.
+        trace = []
+        self._attempts.set(trace)
+        pending = list(self.models)
+        tried = set()
+        started = time.monotonic()
+        if len(pending) > 1 and started < self._primary_retry_at:
+            trace.append({"model": pending.pop(0), "result": "quota_cooldown"})
+        retries = 0
+        while pending:
+            model = pending.pop(0)
+            if model in tried:
+                delay = 2**retries + random.uniform(0, .5)
+                if time.monotonic() - started + delay >= REQUEST_TIMEOUT_MS / 1000:
+                    break
+                time.sleep(delay)
+                retries += 1
+            trace.append({"model": model})
+            try:
+                table = self._ask(model, png)
+            except (UnsupportedGraph, UncertainGraph) as exc:
+                trace[-1]["result"] = exc.code
+                raise
+            except (ValidationError, ValueError) as exc:
+                last_error = ExtractionError(f"{model} returned a table we could not read ({type(exc).__name__}).", model, "invalid_response")
+                if model not in tried:
+                    pending.insert(0, model)
+            except errors.APIError as exc:
+                code = "quota" if exc.code == 429 else "provider_busy" if exc.code >= 500 else "credentials" if exc.code in {401, 403} else "provider_error"
+                last_error = ExtractionError(f"{model} refused the request (HTTP {exc.code}).", model, code)
+                trace[-1]["http"] = exc.code
+                if exc.code == 429 and model == self.models[0]:
+                    self._primary_retry_at = time.monotonic() + 60
+                if exc.code not in TRY_FALLBACK_CODES and exc.code != 404:
+                    trace[-1]["result"] = code
                     raise last_error from exc
-                except TIMEOUT_ERRORS:
-                    last_error = ExtractionError(f"{model} did not answer within {REQUEST_TIMEOUT_MS // 1000} seconds.", model, "timeout")
-                    break  # too slow: try the fallback model
-                except NETWORK_ERRORS as exc:
-                    raise ExtractionError(f"Could not reach Gemini ({type(exc).__name__}). Check the internet connection.", model, "network") from exc
+                # Try each model once before replaying a transient server error.
+                if exc.code >= 500 and model not in tried:
+                    pending.append(model)
+            except TIMEOUT_ERRORS:
+                last_error = ExtractionError(f"{model} did not answer within {REQUEST_TIMEOUT_MS // 1000} seconds.", model, "timeout")
+            except NETWORK_ERRORS as exc:
+                trace[-1]["result"] = "network"
+                raise ExtractionError(f"Could not reach Gemini ({type(exc).__name__}). Check the internet connection.", model, "network") from exc
+            else:
+                trace[-1]["result"] = "table"
+                return table, model
+            tried.add(model)
+            trace[-1]["result"] = last_error.code
         raise last_error
+
+    @property
+    def attempts(self):
+        return list(self._attempts.get(()))
 
 
 def make_extractor(kind: str, api_key: str, model: str, fallback_model: str) -> Extractor:

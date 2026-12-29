@@ -2,8 +2,9 @@
 import logging
 from dataclasses import dataclass
 
+from .coordinate_check import image_evidence, reconstruct
 from .extractors import ExtractionError, Extractor, UncertainGraph, UnsupportedGraph
-from .schemas import Flag, GraphTable
+from .schemas import Flag, GraphTable, ImageCheck
 from .validation import normalize_table, tilt_flag, validate_table
 
 log = logging.getLogger("drishti")
@@ -26,6 +27,8 @@ class ExtractionOutcome:
     extractor: str
     error: str | None = None
     failure_code: str | None = None
+    image_check: ImageCheck | None = None
+    original_table: GraphTable | None = None
 
     @property
     def decision(self) -> str:
@@ -34,14 +37,42 @@ class ExtractionOutcome:
 
     def record_fields(self) -> dict:
         return {key: getattr(self, key) for key in
-                ("status", "table", "problems", "warnings", "extractor", "error")}
+                ("status", "table", "problems", "warnings", "extractor", "error", "image_check")}
+
+
+def checked_outcome(raw: GraphTable, png: bytes, rotated_by: float, source: str) -> ExtractionOutcome:
+    return _checked(raw, png, rotated_by, source)[0]
+
+
+def _checked(raw, png, rotated_by, source):
+    table, problems, warnings = check_table(raw, rotated_by)
+    evidence, grid = image_evidence(png, table, problems)
+    aligned = evidence.state == "aligned"
+    return ExtractionOutcome("NEEDS_REVIEW" if aligned else "REVIEW_REQUIRED",
+                             table, problems, warnings, source, image_check=evidence,
+                             failure_code=None if aligned else f"image_{evidence.reason}"), grid
 
 
 def read_graph(reader: Extractor, png: bytes, rotated_by: float, source: str) -> ExtractionOutcome:
     try:
         raw, source = reader.extract(png)
-        table, problems, warnings = check_table(raw, rotated_by)
-        return ExtractionOutcome("NEEDS_REVIEW", table, problems, warnings, source)
+        initial, grid = _checked(raw, png, rotated_by, source)
+        if initial.image_check.reason == "markers":
+            proposal = reconstruct(initial.table, initial.image_check, grid)
+            if proposal is not None:
+                refined = checked_outcome(proposal, png, rotated_by, source)
+                if refined.decision == "extract":
+                    refined.original_table = initial.table
+                    for i, (before, after) in enumerate(zip(initial.table.points, proposal.points), 1):
+                        for axis in ("x", "y"):
+                            old, new = getattr(before, axis), getattr(after, axis)
+                            if old != new:
+                                refined.warnings.append(Flag(
+                                    point=i, axis=axis,
+                                    message=f"Grid adjustment for {axis} from {old} to {new}. Verify on the photo."
+                                ))
+                    return refined
+        return initial
     except ExtractionError as exc:
         status = ("UNSUPPORTED" if isinstance(exc, UnsupportedGraph) else
                   "REVIEW_REQUIRED" if isinstance(exc, UncertainGraph) else "EXTRACTION_FAILED")

@@ -54,6 +54,7 @@ def score(reference: dict, outcome: ExtractionOutcome) -> dict:
         "expected_action": expected_action, "decision": decision,
         "decision_correct": decision == expected_action,
         "unsafe_acceptance": expected_action != "extract" and decision == "extract",
+        "unsafe_proposal": expected_action != "extract" and outcome.table is not None,
         "valid_table": outcome.table is not None and not outcome.problems,
         "failure_code": outcome.failure_code,
         "model": outcome.extractor,
@@ -72,7 +73,7 @@ def score(reference: dict, outcome: ExtractionOutcome) -> dict:
         unit = normalize_unit(reference[axis + "_unit"])
         checks.update({
             axis + "_unit": bool(a and a.unit == unit),
-            axis + "_min": bool(a and close(a.min, 0)),
+            axis + "_min": bool(a and close(a.min, axes.get(axis + "_min", 0))),
             axis + "_max": bool(a and close(a.max, axes[axis + "_max"])),
             axis + "_tick": bool(a and close(a.tick_step, axes[axis + "_major_tick"])),
         })
@@ -92,6 +93,6 @@ def score(reference: dict, outcome: ExtractionOutcome) -> dict:
         "axis_checks": checks, "axis_correct": sum(checks.values()),
         "axis_total": len(checks), "axis_pass": all(checks.values()),
         "stops_match": stop_match, "geometry_match": geometry,
-        "pass": bool(usable and all(checks.values()) and matched == len(expected) == len(actual) and stop_match and geometry),
+        "pass": bool(decision == "extract" and usable and all(checks.values()) and matched == len(expected) == len(actual) and stop_match and geometry),
     })
     return result

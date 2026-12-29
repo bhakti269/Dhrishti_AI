@@ -1,4 +1,4 @@
-"""Run the production image + extractor pipeline against the fixed Motion-50 references."""
+"""Run production extraction against a named synthetic dataset or verified phone collection."""
 import argparse
 import csv
 import hashlib
@@ -13,6 +13,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND))
 
+from scripts.phone_holdout import digest, load_holdout
 from app.config import get_settings
 from app.evaluation import score
 from app.extraction_pipeline import read_graph, ExtractionOutcome
@@ -20,19 +21,31 @@ from app.extractors import make_extractor
 from app.images import ImageError, prepare_image
 
 DATASET = BACKEND / "test-data" / "motion-50"
-
-
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+MOTION100 = BACKEND.parent / "Drishti-Motion-100"
+FRESH = BACKEND / ".runtime" / "fresh-12"
+NAMES = {"motion-50": "Motion-50", "drishti-motion-100-synthetic": "Drishti Motion-100",
+         "fresh-12": "Fresh-12", "phone-holdout": "Phone holdout"}
 
 
 def summarize(rows):
     supported = [r for r in rows if r["expected_action"] == "extract"]
+    extracted = [r for r in supported if r["decision"] == "extract"]
     count = lambda key: sum(bool(r.get(key)) for r in rows)
     total = lambda key: sum(r.get(key, 0) for r in supported)
     return {
+        "refined_tables": count("original_table"),
+        "attempt_outcomes": dict(Counter(a["result"] for r in rows for a in r.get("attempts", []))),
+        "busy_recoveries": sum(r["decision"] != "error" and any(
+            a["result"] == "provider_busy" for a in r.get("attempts", [])) for r in rows),
         "images": len(rows), "decision_correct": count("decision_correct"),
         "strict_pass": count("pass"), "unsafe_acceptances": count("unsafe_acceptance"),
+        "perspective_corrected": count("perspective_corrected"),
+        "supported_extracted": len(extracted),
+        "supported_pass": sum(bool(r["pass"]) for r in extracted),
+        "decisions": dict(Counter(r["decision"] for r in rows)),
+        "capture": dict(Counter(r.get("capture") or "unknown" for r in rows)),
+        "verification": dict(Counter((r.get("image_check") or {}).get("state", "no table") for r in rows)),
+        "unsafe_proposals": count("unsafe_proposal"),
         "supported_images": len(supported), "axis_fields_correct": total("axis_correct"),
         "axis_fields_total": total("axis_total"), "matched_points": total("matched_points"),
         "exact_points": total("exact_points"), "expected_points": total("expected_points"),
@@ -58,14 +71,27 @@ def write_report(out, metadata, rows):
     s = summary
     def ratio(n, d): return f"{n}/{d} ({n/d:.1%})" if d else "N/A"
     label = "MOCK diagnostic — NOT AI accuracy" if metadata["mode"] == "mock" else "Live Gemini evaluation"
+    phone = metadata["dataset"] == "phone-holdout"
+    name = NAMES[metadata["dataset"]]
+    negative = s["images"] - s["supported_images"]
     lines = [
-        "# Motion-50 extraction benchmark", "", f"**{label}**", "",
+        f"# {name} extraction benchmark", "", f"**{label}**", "",
         f"Completed {s['images']} of {metadata['selected']} selected views. Stop reason: {metadata['stop_reason']}.",
-        "Five views per source graph are correlated; this is a small controlled dataset, not a field trial.", "",
+        f"{len(graphs)} distinct graph IDs. Repeated layouts or views can be correlated.",
+        "Camera provenance and manual checks are attested by the contributor." if phone else
+        f"{name} consists of simulated views. This is a development benchmark.",
+        "No teacher publication outcomes are measured by this run.", "",
         "| Metric | Result |", "|---|---|",
+        f"| Refined by measured grid | {s['refined_tables']} |",
+        f"| Non-error results after a busy response | {s['busy_recoveries']} |",
+        f"| Perspective corrected | {ratio(s['perspective_corrected'],s['images'])} |",
         f"| Decision accuracy | {ratio(s['decision_correct'],s['images'])} |",
         f"| Strict end-to-end pass | {ratio(s['strict_pass'],s['images'])} |",
-        f"| Unsafe acceptance (review/reject reference returned as extract) | {s['unsafe_acceptances']} |",
+        f"| Supported inputs routed to extract | {ratio(s['supported_extracted'],s['supported_images'])} |",
+        f"| Strictly correct among supported extractions | {ratio(s['supported_pass'],s['supported_extracted'])} |",
+        f"| Strictly correct among all supported views | {ratio(s['supported_pass'],s['supported_images'])} |",
+        f"| Unsafe acceptance (review/reject reference returned as extract) | {ratio(s['unsafe_acceptances'],negative)} |",
+        f"| Review/reject references with any proposed table, including deferred drafts | {ratio(s['unsafe_proposals'],negative)} |",
         f"| Axis fields correct | {ratio(s['axis_fields_correct'],s['axis_fields_total'])} |",
         f"| Marker recall (10% minor tick tolerance) | {ratio(s['matched_points'],s['expected_points'])} |",
         f"| Marker precision (same tolerance) | {ratio(s['matched_points'],s['actual_points'])} |",
@@ -73,7 +99,7 @@ def write_report(out, metadata, rows):
         f"| Geometry matches | {ratio(s['geometry_matches'],s['supported_images'])} |",
         f"| Stop matches | {ratio(s['stop_matches'],s['supported_images'])} |",
         f"| Median end-to-end latency (s) | {s['median_seconds']} |",
-        "", "## By simulated photo condition", "", "| Lighting | Decisions | Strict passes | Unsafe accepts |",
+        "", "## By photo condition", "", "| Lighting | Decisions | Strict passes | Unsafe accepts |",
         "|---|---|---|---|",
     ]
     for v, r in views.items():
@@ -81,6 +107,10 @@ def write_report(out, metadata, rows):
     lines += ["", "## By source graph", "", "| Graph | Decisions | Strict passes |", "|---|---|---|"]
     for g, r in graphs.items():
         lines.append(f"| {g} | {r['decision_correct']}/{r['images']} | {r['strict_pass']}/{r['images']} |")
+    lines += ["", "## Routing and review", ""]
+    for key in ("capture", "verification", "decisions", "failure_codes", "attempt_outcomes"):
+        counts = ", ".join(f"{k} ({v})" for k, v in summary[key].items()) or "None"
+        lines.append(f"- {key.replace('_', ' ').capitalize()} — {counts}")
     lines += ["", "See report.json and images.csv for per-view scores, errors, model, and timing.", ""]
     (out / "report.md").write_text("\n".join(lines))
 
@@ -91,6 +121,10 @@ def main():
     parser.add_argument("--views", choices=["diffuse", "all"], default="diffuse")
     parser.add_argument("--limit", type=int, help="maximum number of selected images")
     parser.add_argument("--delay", type=float, default=5, help="seconds between live requests")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--motion-100", action="store_true", help="Use ../Drishti-Motion-100")
+    group.add_argument("--fresh-12", action="store_true", help="Use scripts/fresh_graphs.py output")
+    group.add_argument("--phone-holdout", type=Path, help="Private annotated phone collection, separate from Motion-50")
     parser.add_argument("--out", type=Path, default=None)
     args = parser.parse_args()
     if (args.limit is not None and args.limit < 1) or args.delay < 0:
@@ -100,23 +134,47 @@ def main():
         parser.error("Live mode requires GEMINI_API_KEY. No mock substitution.")
     kind = "gemini" if args.mode == "live" else "mock"
     reader = make_extractor(kind, settings.gemini_api_key, settings.gemini_model, settings.gemini_fallback_model)
-    manifest, reference = DATASET / "manifest.csv", DATASET / "reference.json"
-    refs = {r["id"]: r for r in json.loads(reference.read_text())}
-    with manifest.open(newline="") as f:
-        selected = [r for r in csv.DictReader(f) if args.views == "all" or r["lighting"] == "diffuse"]
+    dataset = args.phone_holdout or DATASET
+    dataset_id = "phone-holdout" if args.phone_holdout else "motion-50"
+    if args.motion_100 or args.fresh_12:
+        dataset, dataset_id = ((MOTION100, "drishti-motion-100-synthetic") if args.motion_100
+                               else (FRESH, "fresh-12"))
+        if not (dataset / "manifest.csv").is_file():
+            parser.error(f"Missing dataset at {dataset}. Unpack Motion-100 or run scripts/fresh_graphs.py.")
+        args.views = "all"
+    if args.phone_holdout:
+        if args.views != "all" or args.limit is not None:
+            parser.error("Use --views all without --limit for a complete phone holdout.")
+        try:
+            selected, refs = load_holdout(dataset)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        manifest = reference = dataset / "annotations.json"
+    else:
+        manifest, reference = dataset / "manifest.csv", dataset / "reference.json"
+        refs = {r["id"]: r for r in json.loads(reference.read_text())}
+        with manifest.open(newline="") as f:
+            selected = [r for r in csv.DictReader(f) if args.views == "all" or r["lighting"] == "diffuse"]
+    if args.motion_100 or args.fresh_12:
+        expected = 100 if args.motion_100 else 12
+        if (len(selected) != expected or len(refs) != expected or
+                {r["graph"] for r in selected} != set(refs) or
+                len({r["sha256"] for r in selected}) != expected):
+            parser.error("Expected a complete collection of distinct graphs.")
     selected = selected[:args.limit]
     # Audit data before any request; hashes prevent silent test fixture drift.
     for r in selected:
-        path = DATASET / r["file"]
-        if not path.resolve().is_relative_to(DATASET.resolve()) or digest(path) != r["sha256"]:
+        path = dataset / r["file"]
+        if not path.resolve().is_relative_to(dataset.resolve()) or digest(path) != r["sha256"]:
             parser.error(f"Dataset integrity check failed: {r['file']}")
         if refs[r["graph"]]["expected_action"] != r["expected_action"]:
             parser.error(f"Manifest/reference disagreement: {r['file']}")
     stamp = datetime.now(timezone.utc)
-    out = args.out or BACKEND / ".runtime" / "benchmarks" / f"{args.mode}-{stamp:%Y%m%dT%H%M%S%fZ}"
+    prefix = "phone-" if args.phone_holdout else ""
+    out = args.out or BACKEND / ".runtime" / "benchmarks" / f"{prefix}{args.mode}-{stamp:%Y%m%dT%H%M%S%fZ}"
     out.mkdir(parents=True, exist_ok=False)
     metadata = {
-        "mode": args.mode, "dataset": "motion-50", "views": args.views,
+        "mode": args.mode, "dataset": dataset_id, "views": args.views,
         "started_utc": stamp.isoformat(), "selected": len(selected),
         "manifest_sha256": digest(manifest), "reference_sha256": digest(reference),
         "models": reader.models if kind == "gemini" else ["mock"],
@@ -128,9 +186,14 @@ def main():
         for i, r in enumerate(selected):
             start = time.perf_counter()
             quality = None
+            rectified = False
             try:
-                prepared = prepare_image((DATASET / r["file"]).read_bytes())
+                data = (dataset / r["file"]).read_bytes()
+                if hashlib.sha256(data).hexdigest() != r["sha256"]:
+                    raise ValueError("Photo changed after validation")
+                prepared = prepare_image(data)
                 quality = prepared.quality
+                rectified = prepared.before_rectification is not None
                 # Unattended runs cannot provide a teacher confirmation.
                 if quality.decision != "ready":
                     result = ExtractionOutcome("REVIEW_REQUIRED", None, [], [], kind,
@@ -142,10 +205,14 @@ def main():
                 result = ExtractionOutcome("EXTRACTION_FAILED", None, [], [], kind, str(exc), "image_error")
                 tilt = None
             row = {"file": r["file"], "graph": r["graph"], "lighting": r["lighting"],
-                   "reference_rotation": float(r["rotation_degrees"]), "corrected_tilt": tilt,
+                   "reference_rotation": float(r["rotation_degrees"]) if "rotation_degrees" in r else None, "corrected_tilt": tilt,
+                   "original_table": result.original_table.model_dump() if result.original_table else None,
+                   "attempts": getattr(reader, "attempts", []) if quality and quality.decision == "ready" else [],
+                   "perspective_corrected": rectified,
                    "capture": quality.decision if quality else None, "capture_issues": quality.issues if quality else [],
                    "seconds": round(time.perf_counter() - start, 3),
                    **score(refs[r["graph"]], result), "problems": result.problems, "error": result.error,
+                   "image_check": result.image_check.model_dump() if result.image_check else None,
                    "predicted_table": result.table.model_dump() if result.table else None,
                    "warnings": [flag.model_dump() for flag in result.warnings],
                    "reference_series": refs[r["graph"]]["series"] if r["expected_action"] == "extract" else None,
@@ -156,6 +223,8 @@ def main():
                 metadata["stop_reason"] = result.failure_code
                 break
             if args.mode == "live" and i + 1 < len(selected):
+                # A terminated process must never leave a partial report marked complete.
+                write_report(out, {**metadata, "stop_reason": "in progress"}, rows)
                 time.sleep(args.delay)
     except KeyboardInterrupt:
         metadata["stop_reason"] = "interrupted"

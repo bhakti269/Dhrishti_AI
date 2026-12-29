@@ -1,17 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { api } from '../lib/api.js'
 import { CAPTURE, teacherMessage } from '../lib/teacherWords.js'
 import './Capture.css'
 
-export function Capture({ file, crop, change, result, setResult, lang, busy }) {
+export function Capture({ file, url, alt, crop, change, result, setResult, lang, busy }) {
   const t = CAPTURE[lang]
-  const [url, setUrl] = useState('')
   const drag = useRef(null)
-  useEffect(() => {
-    const src = URL.createObjectURL(file)
-    setUrl(src)
-    return () => URL.revokeObjectURL(src)
-  }, [file])
   useEffect(() => {
     const controller = new AbortController()
     const timer = setTimeout(async () => {
@@ -46,7 +40,7 @@ export function Capture({ file, crop, change, result, setResult, lang, busy }) {
         e.currentTarget.setPointerCapture(e.pointerId)
         drag.current = position(e)
       }} onPointerMove={move} onLostPointerCapture={() => { drag.current = null }}>
-        {url && <img src={url} alt={t.alt} draggable={false} />}
+        {url && <img className="photo-preview" src={url} alt={alt} draggable={false} />}
         <div className="crop-box" style={{inset:crop.top+'% '+(100-crop.right)+'% '+(100-crop.bottom)+'% '+crop.left+'%'}} />
       </div>
       <div className="crop-tools">

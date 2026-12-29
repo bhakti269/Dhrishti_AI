@@ -22,8 +22,8 @@ An AI Voice Assistant asks guiding questions and only explains the answer at the
 | Pilot measurement | Consent-gated five-learner study, matched baseline/assisted tasks and uncoached transfer; separate rehearsal records |
 | Submission | One-command isolated judge demo, production frontend build, end-to-end verification and cross-platform CI |
 
-No real participant results are claimed. Live graph reading has been measured on ten evenly lit
-test images only ([results and limits](docs/extraction-evaluation.md)). See the
+No real participant results are claimed. Live evaluations cover simulated views and generated Class 9 motion graphs
+([results and limits](docs/extraction-evaluation.md)). See the
 [judge walkthrough and evidence checklist](docs/judge-demo.md) before submission.
 
 ## How a graph reaches a student
@@ -51,10 +51,22 @@ then stores and reads only the cleaned crop. Changing the crop resets confirmati
 - **Check** means inspect the warning and confirm readability or retake the photo.
 - **Retake** blocks extraction even with confirmation. Adjust the crop or replace the photo.
 
-OpenCV estimates perspective from long lines in opposite parts of the chart.
-Sparse or irregular grids may give no estimate. This does not automatically
-rectify perspective. The thresholds are provisional. Unattended benchmark runs
-defer flagged images to review and record the capture decision per image.
+For a clear, enclosed grid on a flat page, Drishti can straighten perspective
+before sending the cropped image to the graph reader. It checks the grid again
+after correction. Ambiguous photos keep the usual deskewed view. Capture
+warnings and teacher confirmation still apply. On corrected drafts, choose
+**Compare before** to check the unwarped crop, then **Show corrected** to
+resume marker review. Both versions are private to teachers and are deleted
+with the graph. Unattended benchmarks defer capture warnings to review.
+
+Drishti can refine a machine estimate when each detected marker sits on a
+grid intersection and the readings differ by less than one subdivision.
+Check both the previous value and the adjustment in the teacher review.
+Saving a teacher edit never runs this automatic adjustment.
+
+For teacher photo overlays, Motion-50 and Motion-100 live comparisons, separately annotated
+phone photos and the read-only publication audit, see the
+[extraction evaluation guide](docs/extraction-evaluation.md).
 
 The student page and the teacher page work in English, Hindi and Kannada, warnings and errors included.
 Choose the language once in the top bar; it applies to both pages.

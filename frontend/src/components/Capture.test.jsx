@@ -3,6 +3,9 @@ import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
 import { api } from '../lib/api.js'
+vi.mock('../lib/photo.js', async original => ({
+  ...(await original()), preparePhoto: async file => ({file, width:800, height:600}),
+}))
 import TeacherPage from './TeacherPage.jsx'
 
 it('requires a fresh check and confirmation after changing the crop', async () => {

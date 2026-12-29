@@ -241,6 +241,7 @@ function Upload({ health, lang }) {
     setPreparing(true)
     try {
       const ready = await preparePhoto(file)
+      change({left:0,top:0,right:100,bottom:100})
       setPhoto({ ...ready, url: URL.createObjectURL(ready.file) })
     } catch (err) {
       setPhoto(null)
@@ -267,11 +268,11 @@ function Upload({ health, lang }) {
       setError('chooseFirst')
       return
     }
-    if (!ready || busy) return
+    if (!ready || waiting || live) return
     setBusy(true)
     setError('')
     try {
-      const record = await api.upload(file, question, crop, result.confirmed)
+      const record = await api.upload(photo.file, question, crop, result.confirmed)
       window.location.hash = `#/teacher/${record.id}`
     } catch (err) {
       setError(err.message)
@@ -285,14 +286,69 @@ function Upload({ health, lang }) {
       <h2 id="upload-title">{t.uploadTitle}</h2>
       <p className="hint">{t.supportedHelp}</p>
       <form onSubmit={submit}>
-        <label className="stack">
-          <span>{t.photoLabel}</span>
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={e => {
-            change({left:0,top:0,right:100,bottom:100})
-            setFile(e.target.files[0] ?? null)
-          }} />
-        </label>
-        {file && <Capture {...{file,crop,change,result,setResult,lang,busy}} />}
+        {/* A photo can also be dropped on this area */}
+        <div
+          className="photo-pick"
+          role="group"
+          aria-labelledby="photo-label"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (!waiting) pick(e.dataTransfer.files[0])
+          }}
+        >
+          <p id="photo-label" className="photo-label">
+            {t.photoLabel}
+          </p>
+          {live ? (
+            <div className="camera-live" onKeyDown={(e) => e.key === 'Escape' && closeLive()}>
+              {/* Not mirrored, so the words on the page can be read */}
+              <video ref={video} autoPlay playsInline muted aria-label={t.cameraView} />
+              <p className="hint">{t.cameraTips}</p>
+              <div className="row-buttons">
+                <button type="button" className="primary" autoFocus onClick={snap}>
+                  {t.cameraSnap}
+                </button>
+                <button type="button" onClick={closeLive}>
+                  {t.cameraClose}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="row-buttons">
+              {camera && (
+                <button
+                  ref={takeButton}
+                  type="button"
+                  disabled={waiting}
+                  onClick={camera === 'phone' ? () => cameraInput.current.click() : openLive}
+                >
+                  <Icon name="camera" />{t.takePhoto}
+                </button>
+              )}
+              <button ref={chooseButton} type="button" disabled={waiting} onClick={() => galleryInput.current.click()}>
+                <Icon name="photo" />{t.choosePhoto}
+              </button>
+            </div>
+          )}
+          {/* capture opens the back camera straight away; without it the phone shows its photos */}
+          <input ref={cameraInput} hidden type="file" accept="image/*" capture="environment" onChange={chosen} />
+          <input ref={galleryInput} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={chosen} />
+          {!live && <p className="hint">{camera === 'phone' ? t.photoTips : t.dropHint}</p>}
+          <p role="status" className="photo-status">
+            {preparing ? t.photoPreparing : photo ? t.photoReady(fileSize(photo.file.size)) : ''}
+          </p>
+          {photo && (
+            <>
+              <Capture file={photo.file} url={photo.url} alt={t.photoPreviewAlt} {...{crop,change,result,setResult,lang,busy}} />
+              <div className="row-buttons">
+                <button type="button" className="danger" disabled={waiting} onClick={removePhoto}>
+                  {t.removePhoto}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <label className="stack">
           <span>{t.questionLabel}</span>
           <textarea
@@ -305,7 +361,7 @@ function Upload({ health, lang }) {
         </label>
         <p className="hint">{t.readBy(health ? reader : '…')}</p>
         {health?.extractor === 'mock' && <p className="hint">{t.demoMode}</p>}
-        <button className="primary" type="submit" disabled={busy || !ready}>
+        <button className="primary" type="submit" disabled={waiting || !!live || (!!photo && !ready)}>
           {busy ? t.uploadBusy : t.uploadButton}
         </button>
         <p role="alert" className="form-error">

@@ -7,7 +7,7 @@ import { preparePhoto, snapshot } from '../lib/photo.js'
 import TeacherPage from './TeacherPage.jsx'
 
 vi.mock('../lib/api.js', () => ({
-  api: { health: vi.fn(), graphs: vi.fn(), upload: vi.fn(), deleteGraph: vi.fn() },
+  api: { health: vi.fn(), checkCapture: vi.fn(), graphs: vi.fn(), upload: vi.fn(), deleteGraph: vi.fn() },
 }))
 vi.mock('../lib/photo.js', async (original) => ({ ...(await original()), preparePhoto: vi.fn(), snapshot: vi.fn() }))
 
@@ -19,6 +19,7 @@ beforeEach(() => {
   URL.createObjectURL = vi.fn(() => 'blob:preview')
   URL.revokeObjectURL = vi.fn()
   api.health.mockResolvedValue({ extractor: 'mock' })
+  api.checkCapture.mockResolvedValue({decision:'ready', issues:[], width:1600, height:1200, convergence:0})
   api.graphs.mockResolvedValue([])
   api.upload.mockResolvedValue({ id: 'abc123' })
   preparePhoto.mockResolvedValue({ file: small, width: 1600, height: 1200 })
@@ -156,8 +157,9 @@ it('shows the photo taken, then sends the smaller copy with the question', async
   const preview = document.querySelector('.photo-preview')
   expect([preview.getAttribute('src'), preview.alt]).toEqual(['blob:preview', 'The photo you chose'])
 
+  await act(async () => { await vi.waitFor(() => expect(api.checkCapture).toHaveBeenCalled()) })
   await send()
-  expect(api.upload).toHaveBeenCalledWith(small, '')
+  expect(api.upload).toHaveBeenCalledWith(small, '', {left:0, top:0, right:100, bottom:100}, false)
   expect(window.location.hash).toBe('#/teacher/abc123')
 })
 

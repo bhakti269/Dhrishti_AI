@@ -123,3 +123,9 @@ describe('the pilot log in Hindi and Kannada', () => {
     expect(formatSeconds(83.4, 'hi')).toBe('1 मिनट 23 सेकंड')
   })
 })
+
+it.each(['hi', 'kn'])('explains grid adjustments in %s with both values', lang => {
+  const message = teacherMessage('Grid adjustment for y from 1.2 to 1.125. Verify on the photo.', lang)
+  expect(message).toMatch(LETTERS[lang])
+  expect(message).toMatch(/1\.2.*1\.125/)
+})

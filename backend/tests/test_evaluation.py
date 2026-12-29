@@ -82,3 +82,11 @@ def test_tiny_ticks_and_excessive_readings_block_locking():
     result = outcome(table)
     assert any("tick step is too small" in p for p in result.problems)
     assert any("at most 100" in p for p in result.problems)
+
+
+def test_deferred_correct_table_keeps_marker_credit_but_fails_strict_pass():
+    ref = REFS["G04"]
+    deferred = outcome(perfect(ref))
+    deferred.status = "REVIEW_REQUIRED"
+    result = score(ref, deferred)
+    assert result["point_recall"] == 1 and not result["pass"]

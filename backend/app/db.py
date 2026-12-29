@@ -27,6 +27,8 @@ NEW_COLUMNS = {
     "hindi_json": "TEXT NOT NULL DEFAULT '{}'",
     "rotated_by": "REAL NOT NULL DEFAULT 0",
     "locked_at": "TEXT",
+    "image_check_json": "TEXT",
+    "perspective_corrected": "INTEGER NOT NULL DEFAULT 0",
     "revision": "INTEGER NOT NULL DEFAULT 1",
     "kannada_json": "TEXT NOT NULL DEFAULT '{}'",
 }
@@ -57,8 +59,8 @@ class GraphStore:
         with self._connect() as conn:
             conn.execute(
                 "INSERT INTO graphs (id, status, question, image_file, table_json, problems_json,"
-                " warnings_json, extractor, error, created_at, hindi_json, kannada_json, rotated_by, locked_at)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                " warnings_json, extractor, error, created_at, hindi_json, kannada_json, rotated_by, locked_at, image_check_json, perspective_corrected)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     record.id,
                     record.status,
@@ -70,6 +72,8 @@ class GraphStore:
                     record.created_at,
                     *_changeable(record)[4:7],
                     record.locked_at,
+                    record.image_check.model_dump_json() if record.image_check else None,
+                    record.perspective_corrected,
                 ),
             )
 
@@ -85,7 +89,7 @@ class GraphStore:
                 return False
             result = conn.execute(
                 "UPDATE graphs SET status = ?, question = ?, table_json = ?, problems_json = ?,"
-                " warnings_json = ?, hindi_json = ?, kannada_json = ?, locked_at = ?, extractor = ?, error = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND status = ?",
+                " warnings_json = ?, hindi_json = ?, kannada_json = ?, locked_at = ?, extractor = ?, error = ?, image_check_json = ?, revision = revision + 1 WHERE id = ? AND revision = ? AND status = ?",
                 (
                     status,
                     record.question,
@@ -97,6 +101,7 @@ class GraphStore:
                     record.locked_at,
                     record.extractor,
                     record.error,
+                    record.image_check.model_dump_json() if record.image_check else None,
                     record.id,
                     record.revision,
                     expected_status,
@@ -152,10 +157,12 @@ def _to_record(row: sqlite3.Row) -> GraphRecord:
         warnings=[Flag(**w) for w in json.loads(row["warnings_json"])],
         extractor=row["extractor"],
         error=row["error"],
+        image_check=json.loads(row["image_check_json"]) if row["image_check_json"] else None,
         created_at=row["created_at"],
         hindi=TeacherText.model_validate_json(row["hindi_json"]),
         kannada=TeacherText.model_validate_json(row["kannada_json"]),
         rotated_by=row["rotated_by"],
+        perspective_corrected=bool(row["perspective_corrected"]),
         locked_at=row["locked_at"],
         revision=row["revision"],
     )

@@ -3,7 +3,7 @@
 .capture p { margin:.3rem 0 .6rem }
 .capture-layout { display:grid; grid-template-columns:minmax(0,2fr) minmax(13rem,1fr); gap:1.4rem; align-items:center; margin:1rem 0 }
 .crop-image { position:relative; overflow:hidden; touch-action:none; user-select:none; cursor:crosshair; width:fit-content; max-width:100%; margin:auto }
-.crop-image img { display:block; max-width:100%; max-height:55vh; width:auto; height:auto; pointer-events:none }
+.crop-image img { margin:0; border:0; border-radius:0; display:block; max-width:100%; max-height:55vh; width:auto; height:auto; pointer-events:none }
 .crop-box { position:absolute; box-shadow:0 0 0 150vmax #061934a8,inset 0 0 0 2px white; border:3px solid #0876d7; pointer-events:none }
 .crop-tools label,.crop-tools span { display:block }
 .crop-tools strong { float:right; font-variant-numeric:tabular-nums }

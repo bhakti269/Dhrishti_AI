@@ -3,8 +3,10 @@
 import io
 from dataclasses import dataclass
 
+import numpy as np
 from PIL import Image, ImageOps, ImageStat, UnidentifiedImageError
 
+from .perspective import rectify
 from .capture import Quality, assess
 
 MAX_BYTES = 10 * 1024 * 1024  # 10 MB
@@ -26,6 +28,7 @@ class PreparedImage:
     png: bytes
     quality: Quality
     rotated_by: float  # degrees turned to straighten it (0 when it was straight)
+    before_rectification: bytes | None = None
 
 
 def _line_sharpness(gray: Image.Image) -> float:
@@ -86,6 +89,12 @@ def capture_image(data: bytes, crop: tuple[int, int, int, int] | None = None) ->
     return img
 
 
+def _png(img: Image.Image) -> bytes:
+    out = io.BytesIO()
+    img.save(out, format="PNG", optimize=True)
+    return out.getvalue()
+
+
 def prepare_image(data: bytes, crop: tuple[int, int, int, int] | None = None) -> PreparedImage:
     img = capture_image(data, crop)
     quality = assess(img)
@@ -98,6 +107,8 @@ def prepare_image(data: bytes, crop: tuple[int, int, int, int] | None = None) ->
 
     img = ImageOps.autocontrast(img, cutoff=1)
 
-    out = io.BytesIO()
-    img.save(out, format="PNG", optimize=True)
-    return PreparedImage(quality=quality, png=out.getvalue(), rotated_by=tilt)
+    corrected = rectify(np.asarray(img)) if quality.decision != "retake" else None
+    if corrected is None:
+        return PreparedImage(png=_png(img), quality=quality, rotated_by=tilt)
+    return PreparedImage(png=_png(Image.fromarray(corrected)), quality=quality,
+                         rotated_by=tilt, before_rectification=_png(img))
