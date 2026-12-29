@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.extraction_pipeline import checked_outcome, read_graph
 from app.schemas import GraphTable
-from scripts.benchmark_extraction import DATASET, FRESH, MOTION100, digest, prepare_image, score
+from scripts.benchmark_extraction import MOTION200, DATASET, FRESH, MOTION100, digest, prepare_image, score
 from scripts.compare_extraction import load_complete
 
 
@@ -29,7 +29,7 @@ def main():
     parser.add_argument("report", type=Path)
     args = parser.parse_args()
     report = load_complete(args.report)
-    dataset = {"motion-50": DATASET, "drishti-motion-100-synthetic": MOTION100,
+    dataset = {"motion-200": MOTION200, "motion-50": DATASET, "drishti-motion-100-synthetic": MOTION100,
                "fresh-12": FRESH}[report["run"]["dataset"]]
     with (dataset / "manifest.csv").open(newline="") as f:
         inputs = {r["file"]: r for r in csv.DictReader(f)}

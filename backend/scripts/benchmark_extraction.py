@@ -21,12 +21,28 @@ from app.extractors import make_extractor
 from app.images import ImageError, prepare_image
 
 DATASET = BACKEND / "test-data" / "motion-50"
+MOTION200 = BACKEND / "test-data" / "motion-200"
 MOTION100 = BACKEND / "test-data" / "motion-100"
 if not MOTION100.is_dir():
     MOTION100 = BACKEND.parent / "Drishti-Motion-100"
 FRESH = BACKEND / ".runtime" / "fresh-12"
-NAMES = {"motion-50": "Motion-50", "drishti-motion-100-synthetic": "Drishti Motion-100",
+NAMES = {"motion-200": "Motion-200", "motion-50": "Motion-50", "drishti-motion-100-synthetic": "Drishti Motion-100",
          "fresh-12": "Fresh-12", "phone-holdout": "Phone holdout"}
+
+
+def verify_motion200(dataset):
+    freeze = json.loads((BACKEND / "scripts/motion200-freeze.json").read_text())
+    for name in ("manifest.csv", "reference.json"):
+        if digest(dataset / name) != freeze[name]:
+            raise ValueError(f"Motion-200 changed since freeze: {name}")
+
+
+def app_hash():
+    source = hashlib.sha256()
+    for path in sorted((BACKEND / "app").rglob("*.py")):
+        source.update(path.relative_to(BACKEND).as_posix().encode())
+        source.update(bytes.fromhex(digest(path)))
+    return source.hexdigest()
 
 
 def summarize(rows):
@@ -62,6 +78,9 @@ def write_report(out, metadata, rows):
     views = {v: summarize([r for r in rows if r["lighting"] == v]) for v in sorted({r["lighting"] for r in rows})}
     graphs = {g: summarize([r for r in rows if r["graph"] == g]) for g in sorted({r["graph"] for r in rows})}
     payload = {"run": metadata, "summary": summary, "by_view": views, "by_graph": graphs, "images": rows}
+    if metadata["dataset"] == "motion-200":
+        payload["by_layout"] = {key: summarize([r for r in rows if r["layout"] == key])
+                                for key in sorted({r["layout"] for r in rows})}
     temp = out / "report.json.tmp"
     temp.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
     temp.replace(out / "report.json")
@@ -108,6 +127,10 @@ def write_report(out, metadata, rows):
     ]
     for v, r in views.items():
         lines.append(f"| {v} | {r['decision_correct']}/{r['images']} | {r['strict_pass']}/{r['images']} | {r['unsafe_acceptances']} |")
+    if "by_layout" in payload:
+        lines += ["", "## By layout", "", "| Layout | Strict passes | Unsafe accepts |", "|---|---|---|"]
+        for key, group in payload["by_layout"].items():
+            lines.append(f"| {key} | {group['strict_pass']}/{group['images']} | {group['unsafe_acceptances']} |")
     lines += ["", "## By source graph", "", "| Graph | Decisions | Strict passes |", "|---|---|---|"]
     for g, r in graphs.items():
         lines.append(f"| {g} | {r['decision_correct']}/{r['images']} | {r['strict_pass']}/{r['images']} |")
@@ -123,6 +146,8 @@ def resume_rows(path, metadata, selected):
     """Reuse a complete prefix only, including failed outcomes. Keep the source intact."""
     report = json.loads(path.read_text())
     run, rows = report["run"], report["images"]
+    if metadata.get("app_sha256") != run.get("app_sha256"):
+        raise ValueError("Checkpoint differs in application code")
     for field in ("mode", "dataset", "views", "selected", "models", "tolerance",
                   "manifest_sha256", "reference_sha256"):
         if run[field] != metadata[field]:
@@ -160,6 +185,7 @@ def main():
     parser.add_argument("--limit", type=int, help="maximum number of selected images")
     parser.add_argument("--delay", type=float, default=5, help="seconds between live requests")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--motion-200", action="store_true", help="Frozen synthetic holdout, all 200 cases")
     group.add_argument("--motion-100", action="store_true", help="Use test-data/motion-100 or ../Drishti-Motion-100")
     group.add_argument("--fresh-12", action="store_true", help="Use scripts/fresh_graphs.py output")
     group.add_argument("--phone-holdout", type=Path, help="Private annotated phone collection, separate from Motion-50")
@@ -176,7 +202,16 @@ def main():
                             settings.gemini_recovery_model)
     dataset = args.phone_holdout or DATASET
     dataset_id = "phone-holdout" if args.phone_holdout else "motion-50"
-    if args.motion_100 or args.fresh_12:
+    if args.motion_200:
+        dataset, dataset_id = MOTION200, "motion-200"
+        args.views = "all"
+        if args.limit is not None:
+            parser.error("Motion-200 requires the complete set.")
+        try:
+            verify_motion200(dataset)
+        except (OSError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.motion_100 or args.fresh_12:
         dataset, dataset_id = ((MOTION100, "drishti-motion-100-synthetic") if args.motion_100
                                else (FRESH, "fresh-12"))
         if not (dataset / "manifest.csv").is_file():
@@ -195,8 +230,8 @@ def main():
         refs = {r["id"]: r for r in json.loads(reference.read_text())}
         with manifest.open(newline="") as f:
             selected = [r for r in csv.DictReader(f) if args.views == "all" or r["lighting"] == "diffuse"]
-    if args.motion_100 or args.fresh_12:
-        expected = 100 if args.motion_100 else 12
+    if args.motion_200 or args.motion_100 or args.fresh_12:
+        expected = 200 if args.motion_200 else 100 if args.motion_100 else 12
         if (len(selected) != expected or len(refs) != expected or
                 {r["graph"] for r in selected} != set(refs) or
                 len({r["sha256"] for r in selected}) != expected):
@@ -220,6 +255,8 @@ def main():
         "tolerance": "10% of reference minor tick per axis; exact absolute tolerance 1e-8",
         "stop_reason": "completed",
     }
+    if args.motion_200:
+        metadata["app_sha256"] = app_hash()
     try:
         rows = resume_rows(args.resume, metadata, selected) if args.resume else []
     except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -260,6 +297,8 @@ def main():
                    "warnings": [flag.model_dump() for flag in result.warnings],
                    "reference_series": refs[r["graph"]]["series"] if r["expected_action"] == "extract" else None,
                    "reference_axes": refs[r["graph"]].get("axes")}
+            if args.motion_200:
+                row.update(layout=r["layout"], kind=r["kind"])
             rows.append(row)
             print(f"{i+1}/{len(selected)} {r['file']}: {row['decision']} | {'PASS' if row['pass'] else 'FAIL'}", flush=True)
             if args.mode == "live" and must_stop(result.failure_code, row["attempts"]):
