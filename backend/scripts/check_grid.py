@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.extraction_pipeline import checked_outcome
 from app.images import prepare_image
 from app.schemas import Axis, GraphTable, Point
-from scripts.benchmark_extraction import DATASET, MOTION100, digest
+from scripts.benchmark_extraction import DATASET, MOTION100, MOTION200, digest, verify_motion200
 
 
 def reference_table(ref):
@@ -69,8 +69,34 @@ def diagnose(dataset=DATASET):
     return dict(counts)
 
 
+def motion200_diagnostic():
+    """Isolate the verification gate by supplying exact supported tables offline."""
+    verify_motion200(MOTION200)
+    refs = {r["id"]: r for r in json.loads((MOTION200 / "reference.json").read_text())}
+    counts = {}
+    with (MOTION200 / "manifest.csv").open(newline="") as f:
+        for row in csv.DictReader(f):
+            ref = refs[row["graph"]]
+            if ref["expected_action"] != "extract":
+                continue
+            path = MOTION200 / row["file"]
+            if digest(path) != row["sha256"]:
+                raise ValueError(f"Input changed: {path.name}")
+            image = prepare_image(path.read_bytes())
+            group = counts.setdefault(row["layout"], Counter())
+            if image.quality.decision != "ready":
+                group["capture"] += 1
+                continue
+            checked = checked_outcome(reference_table(ref), image.png, image.rotated_by, "reference")
+            group[checked.failure_code or "aligned"] += 1
+    return counts
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--motion-100", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--motion-100", action="store_true")
+    group.add_argument("--motion-200", action="store_true", help="Exact table diagnostic by layout only")
     args = parser.parse_args()
-    print(json.dumps(diagnose(MOTION100 if args.motion_100 else DATASET), indent=2))
+    result = motion200_diagnostic() if args.motion_200 else diagnose(MOTION100 if args.motion_100 else DATASET)
+    print(json.dumps(result, indent=2))

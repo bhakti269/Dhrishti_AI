@@ -8,13 +8,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.benchmark_extraction import DATASET, MOTION100, FRESH, NAMES, digest, summarize
+from scripts.benchmark_extraction import MOTION200, DATASET, MOTION100, FRESH, NAMES, digest, summarize
 
 
 def load_complete(path):
     report = json.loads(path.read_text())
     run, rows = report["run"], report["images"]
-    dataset = {"motion-50": DATASET, "drishti-motion-100-synthetic": MOTION100,
+    dataset = {"motion-200": MOTION200, "motion-50": DATASET, "drishti-motion-100-synthetic": MOTION100,
                "fresh-12": FRESH}.get(run["dataset"])
     if dataset is None:
         raise ValueError("Only named synthetic benchmarks can be compared.")
