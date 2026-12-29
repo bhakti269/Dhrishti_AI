@@ -370,7 +370,8 @@ After 30 seconds without a command use the wake phrase again. Enable once per
 page visit. Recognition pauses for hidden tabs, app speech and dictation.
 Participant studies keep voice input disabled. English has the full command set.
 Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and
-turning listening off. Say “मदद” or “ಸಹಾಯ” to hear them. A native reader still needs to check these phrases.
+turning listening off. Many natural ways
+of saying them work, such as “मेरा उत्तर भेज दो” or “ನನ್ನ ಉತ್ತರ ಕಳುಹಿಸಿ”. Say “मदद” or “ಸಹಾಯ” to hear them. A native reader still needs to check these phrases.
 
 - The browser can send ambient sound to its recognition provider. Installed
   browser speech packs are preferred. If the speech service fails, use **Install
