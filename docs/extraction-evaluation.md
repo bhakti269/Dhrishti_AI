@@ -207,7 +207,7 @@ Full 50-view mock run: **not Gemini accuracy**. The mock extractor deliberately 
 
 **The one failure:** G01 should have been sent for manual review, but the model proposed a table. The app's own validation found the table invalid (a reading of 40.5 km on an axis that ends at 40), and an invalid table cannot be locked, so students would not have received it as it was. A wrong table that happened to be valid would be stopped only by the teacher's check.
 
-**What this does and does not show:** the six supported graphs were read without error in good light. It says nothing yet about tilted, dim or blurred photos, about the primary model, or about graphs outside this set, which was also used to guide the prompt.
+**What this does and does not show:** the six supported graphs were read without error in good light. It says nothing about tilted, dim or blurred photos (see the next section), about the primary model, or about graphs outside this set, which was also used to guide the prompt.
 
 ## Full live evaluation completed 28 December 2026 IST
 

@@ -45,6 +45,8 @@ Optional Kannada TTS is verified if its model is installed.
 
 ## Presenter script (about five minutes)
 
+For the Round 2 video, use the shorter [demo video script](demo-video-script.md), which shows live Gemini.
+
 | Time | Action | What to explain |
 |---|---|---|
 | 0:00–0:40 | Open Student; run Guided practice or choose Practice the controls. | Accessible onboarding; graph axes and units, sound, native controls. |
@@ -91,7 +93,7 @@ without a backend once the frontend is loaded.
 |---|---|
 | The prototype is runnable keylessly | Launcher and isolated end-to-end smoke check |
 | Published lessons are human-verified | Review/lock gate, revision and authentication tests; built-in reference tables |
-| Real extraction accuracy | **Partly measured:** live Gemini run on 10 evenly lit test images, 9/10 handled correctly and 30/30 readings exact. The other 40 views (tilt, blur, dim light) and real camera photos are pending. See [extraction evaluation](extraction-evaluation.md). |
+| Real extraction accuracy | **Partly measured:** live Gemini run on 50 simulated views: 9/10 clear views and 32/40 tilted, dim or blurred views fully correct (15/40 before the app flattened angled photos). The same images guided the fix. Real camera photos are pending. See [extraction evaluation](extraction-evaluation.md). |
 | Accessible workflow | Implemented controls, browser accessibility/reflow checks documented in [accessibility validation](accessibility-validation.md); manual assistive-technology sessions pending. |
 | Learning improvement | **Pending:** consented 5-learner, 15-task pilot; see [study protocol](pilot-study-protocol.md). No fabricated or rehearsal results count. |
 | Live provider and voice | Optional; check actual credentials, quotas, network and device before recording. |
