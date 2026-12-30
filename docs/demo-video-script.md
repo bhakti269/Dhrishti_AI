@@ -1,4 +1,4 @@
-# Demo video script (about 4 minutes 20 seconds)
+# Demo video script (4 minutes 57 seconds)
 
 Contest rules for the video: 3–5 minutes, MP4, at most 100 MB, clear audio and visuals.
 
@@ -34,7 +34,19 @@ is the best part of the demo.
 
 ## The script
 
-### 1. The problem — 0:00 to 0:25
+### Opening: hear a graph first — 0:00 to 0:20
+
+**Show:** a dark screen. After the graph's sound, the line draws itself.
+
+**Say:**
+> "Close your eyes, and listen."
+
+*(Play only the graph's sound, about 6 seconds.)*
+
+> "You just heard a cyclist ride, stop, and ride again. In a textbook, that graph is silent
+> for a blind student."
+
+### 1. The problem — 0:20 to 0:38
 
 **Show:** the student page, with the logo at the top.
 
@@ -45,7 +57,7 @@ is the best part of the demo.
 >
 > This is Drishti AI. It lets students hear a graph, and explain it themselves."
 
-### 2. The teacher adds a graph — 0:25 to 1:25
+### 2. The teacher adds a graph — 0:38 to 1:32
 
 | Do | Say |
 |---|---|
@@ -56,30 +68,30 @@ is the best part of the demo.
 | Show the **हिन्दी** and **ಕನ್ನಡ** tabs. Click **Save changes**. | "The Hindi and Kannada words are filled in too, for the teacher to check." |
 | Tick the box under **Save and lock**. Click **Lock for students**. | "AI can make mistakes. So nothing reaches a student until a teacher has compared it with the photo and locked it." |
 
-### 3. The student hears the graph — 1:25 to 2:10
+### 3. The student turns on voice control and hears the graph — 1:32 to 2:25
+
+Practise this part first. Speak clearly, and only when the app is silent.
 
 | Do | Say |
 |---|---|
-| Click **Student**. In **Graph**, choose the new one: **Fig. 3 Distance-time graph of a cyclist**. | "Now I am the student. I will use only the keyboard." |
-| Click once on the graph, then press **I**. Let it speak. | *(silent)* |
-| After it finishes: | "Higher distance, higher note. Listen for where the cyclist stops." |
-| Press **Space**. Let the whole graph play. | *(silent)* |
-| After it finishes: | "The note climbs, stays level, then climbs again. With headphones, it also moves from left to right." |
-| Press **→** a few times, up to 40 seconds. | *(silent, let it read the values)* |
+| Click **Student**. In **Graph**, choose the new one: **Fig. 3 Distance-time graph of a cyclist**. | "Now I am a student who cannot see the screen. There is no button to find. Pressing F twice turns on voice control." |
+| Press **F**. Wait until the app finishes, then press **F** again. Wait again. | *(silent)* |
+| Say to the app: **"Play the graph."** Let it all play. | *(silent)* |
+| After it finishes: | "The note climbs, stays level, then climbs again." |
 
-### 4. The AI Voice Assistant — 2:10 to 3:25
+### 4. The student answers by voice — 2:25 to 3:54
 
-Press **M** to speak the first answer if your microphone works well. If not, type it.
-Press **Enter** to send each one.
+Wait for the app to repeat each answer before you say **"Send my answer."** If more than 30
+seconds pass, say **"Hey Drishti"** first.
 
-| Do | The assistant replies | Say afterwards |
+| Say to the app | The assistant replies | Say afterwards |
 |---|---|---|
-| Click the robot, **AI Voice Assistant**. | | "This student makes a very common mistake." |
-| `The cyclist moved at a steady speed because the sound stayed the same.` | "Which quantity does the pitch stand for here? Check the y-axis." | "It did not give the answer. It found the mistake and asked one question." |
-| `Who invented the bicycle?` | "I can only help with this graph. Your question is: When did the cyclist stop, and how do you know?" | "Gemini understands this is a different topic, and the assistant brings the student back." |
-| `The cyclist stopped from 30 to 50 seconds because the distance stayed 150 metres.` | "Your reasoning and the two readings agree with the verified graph. Well done! …" | "Now the student has explained it, with two readings as evidence. The answer is checked against the teacher's locked table, so the AI cannot invent a number." |
+| "The cyclist moved at a steady speed because the sound did not change." Then "Send my answer." | "Listen again: does the note rise, fall or stay the same?" | "It did not give the answer. It found the mistake, and asked one question." |
+| "The cyclist stopped from 30 to 50 seconds because the distance stayed at 150 metres." Then "Send my answer." | "Your reasoning and the two readings agree with the verified graph. Well done! …" | "The student explained it, using only their voice. Answers are checked against the teacher's locked table, so the AI cannot invent a number." |
 
-### 5. Their own language — 3:25 to 3:50
+Press **F** once to turn voice control off.
+
+### 5. Their own language — 3:54 to 4:15
 
 | Do | Say |
 |---|---|
@@ -87,16 +99,20 @@ Press **Enter** to send each one.
 | Ask: `40 ಸೆಕೆಂಡ್‌ನಲ್ಲಿ ದೂರ ಎಷ್ಟು?` Let it reply. | *(silent)* |
 | Change **Language** to **हिन्दी** and show the page. | "…and in Hindi." |
 
-### 6. Why it can grow, and the ending — 3:50 to 4:20
+### 6. Why it can grow, and the ending — 4:15 to 4:57
 
 **Show:** go back to **English**, and open the **Graph** list to show the ten lessons.
 
 **Say:**
 > "Ten Class 9 Motion lessons are built in, and a teacher can add more with just a photo.
-> The lessons and hints can run on one ordinary school computer.
->
-> In our latest test, on fifty simulated photos, forty-one were handled correctly. Our next
-> step is a pilot with students.
+> One request can have many steps."
+
+With voice control on, say **"Open lesson two and then give me a hint"**. Let the app open the
+lesson and read the hint.
+
+**Say:**
+> "In our newest test, 146 of 200 computer-made graph photos passed. That is why a
+> teacher always checks. Our next step is a pilot with students.
 >
 > Drishti AI. Hear a graph. Explain what happened."
 
@@ -105,7 +121,8 @@ Press **Enter** to send each one.
 - **Gemini is busy:** press **Try reading again** on the review page. Check your internet.
 - **A reading is wrong:** correct it, save, and keep it in the video. It shows why the
   teacher's check matters.
-- **An assistant reply is different:** check that you typed the sentence exactly as above.
+- **The app hears a wrong word:** say "clear answer" and speak again.
+- **An assistant reply is different:** check that the app heard the sentence correctly.
 - **No Kannada or Hindi sound:** check the internet and the computer's clock. The
   replies also appear on the screen.
 
