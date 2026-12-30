@@ -29,6 +29,9 @@ export function errorKeyFor(code) {
 
 const locales = lang => lang === 'en' ? ['en-IN', 'en-US', 'en-GB'] : [lang + '-IN']
 
+// Remember a failed on-device startup for the rest of this page visit.
+let offlineFails = false
+
 async function pack(lang, install = false) {
   const R = Recognition()
   if (!R?.available) return null
@@ -45,16 +48,48 @@ export async function installSpeech(lang) {
   try { return Boolean(await pack(lang, true)) } catch { return false }
 }
 
-// Chrome can report its offline engine as available and still end every attempt
-// without opening the microphone. After one such attempt, use its normal engine.
-let offlineFails = false
+// Give longer spoken requests room to finish without making every short
+// command wait for the full clip. Only measure loudness, never play mic audio.
+function watchSilence(stream, stop, onVoice, live) {
+  let context, interval
+  function release() {
+    clearInterval(interval)
+    context?.close().catch(() => {})
+    context = null
+  }
+  try {
+    const AudioContext = window.AudioContext || window.webkitAudioContext
+    if (!AudioContext) return release
+    context = new AudioContext()
+    const analyser = context.createAnalyser()
+    context.createMediaStreamSource(stream).connect(analyser)
+    const samples = new Float32Array(analyser.fftSize)
+    let voiced = 0, quiet = 0
+    interval = setInterval(() => {
+      if (context.state !== 'running') return
+      analyser.getFloatTimeDomainData(samples)
+      let power = 0
+      for (const sample of samples) power += sample * sample
+      release.measured = true
+      if (power / samples.length > 0.0001) {
+        release.heard = true
+        if (++voiced >= 2) onVoice?.()
+        quiet = 0
+      } else if (voiced >= (live ? 2 : 3) && ++quiet >= (live ? 8 : 10)) stop()
+    }, 100)
+  } catch {
+    release() // Metering is optional. The hard recording limit still applies.
+  }
+  return release
+}
 
 // Native speech and bounded MediaRecorder sessions share one cancellable handle.
-export function listen(lang, { onText, onEnd, mode, commands = false, onStatus = () => {} }) {
-  let done = false, recognition, stream, recorder, timer, stopping = false
+export function listen(lang, { onText, onEnd, mode, live = false, commands = false, controlsOnly = false, onStatus = () => {} }) {
+  let done = false, recognition, stream, recorder, timer, releaseMeter, stopping = false
   const controller = new AbortController()
   function release() {
     clearTimeout(timer)
+    releaseMeter?.()
     stream?.getTracks().forEach(track => track.stop())
   }
   function finish(error = null) {
@@ -68,22 +103,41 @@ export function listen(lang, { onText, onEnd, mode, commands = false, onStatus =
     if (done) return release()
     recorder = new MediaRecorder(stream)
     const chunks = []
-    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
+    const clip = () => new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
+    // Only local Whisper gets previews. Use the full WebM prefix (including
+    // the header) and serialize requests because Whisper has one worker.
+    let preview, voiced = false
+    const previews = live && mode === 'local'
+    recorder.ondataavailable = e => {
+      if (done || !e.data.size) return
+      chunks.push(e.data)
+      if (!previews || stopping || preview || !voiced) return
+      voiced = false
+      preview = api.transcribe(clip(), lang, controller.signal, mode, false)
+        .then(({ text }) => { if (!done && !stopping && text) onText(text, false) })
+        .catch(() => {}) // Some encoders only finalize the container at stop.
+        .finally(() => { preview = null })
+    }
     recorder.onerror = () => finish('listenFailed')
     recorder.onstop = async () => {
       release()
       if (done) return
+      if (live && releaseMeter?.measured && !releaseMeter.heard) return finish('noSpeech')
       onStatus('processing')
       timer = setTimeout(() => { controller.abort(); finish('transcriptionFailed') }, 30000)
       try {
-        const blob = new Blob(chunks, { type: recorder.mimeType.split(';')[0] })
+        if (preview) await preview
+        if (done) return
+        const blob = clip()
         const { text } = await api.transcribe(blob, lang, controller.signal, mode, commands)
         if (!done && text) onText(text)
         finish(text ? null : 'noSpeech')
       } catch { finish('transcriptionFailed') }
     }
-    recorder.start()
-    timer = setTimeout(stop, commands ? 4500 : 12000)
+    if (previews) recorder.start(1400)
+    else recorder.start()
+    if ((commands || live) && !controlsOnly) releaseMeter = watchSilence(stream, stop, () => { voiced = true }, live)
+    timer = setTimeout(stop, controlsOnly ? 2000 : 12000)
   }
   async function begin() {
     if (done) return
@@ -116,7 +170,12 @@ export function listen(lang, { onText, onEnd, mode, commands = false, onStatus =
     recognition.onresult = e => {
       started = true
       const text = Array.from(e.results).filter(r => !commands || r.isFinal).map(r => r[0].transcript).join(' ')
-      if (text && !done) onText(text.slice(0, 600))
+      if (!text || done) return
+      if (live) {
+        const final = Array.from(e.results).every(r => r.isFinal)
+        onText(text.slice(0, 600), final)
+        if (final) stop()
+      } else onText(text.slice(0, 600))
     }
     recognition.onerror = e => ended(e.error)
     recognition.onend = () => ended()

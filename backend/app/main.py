@@ -56,6 +56,7 @@ from .schemas import (
 from .validation import MAX_POINTS, validate_table
 from .teacher_auth import TeacherAuth
 from .transcription import MAX_AUDIO_BYTES, Transcriber
+from .voice_intent import Intent, Sequence as VoiceSequence, VoiceRequest, VoiceRouter
 from .voice import MAX_CHARS, KannadaVoice, VoiceError
 
 GRAPH_ID_RE = re.compile(r"[0-9a-f]{32}")
@@ -264,6 +265,13 @@ def create_app(settings: Settings, extractor: Extractor | None = None, tutor: Tu
         if open_only and attempt.ended_at:
             raise HTTPException(status_code=409, detail="This attempt is already finished.")
         return attempt
+
+    voice_router = VoiceRouter(settings)
+
+    @app.post("/voice/intent")
+    def voice_intent(request: Request, command: VoiceRequest) -> Intent | VoiceSequence:
+        auth.check_origin(request)
+        return voice_router.classify(command)
 
     @app.get("/voice/status")
     def voice_status():

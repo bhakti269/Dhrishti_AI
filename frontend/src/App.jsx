@@ -1,5 +1,9 @@
+import { useLiveChat } from './lib/useLiveChat.js'
 import HandsFree from './components/HandsFree.jsx'
-import { ALL_COMMANDS, command, HELP, meaning } from './lib/commands.js'
+import { explainReading, followUps, resolveFollowUp, simpleIntro } from './lib/followUp.js'
+import { prepareSequence } from './lib/voiceSequence.js'
+import { useVoiceSequence } from './lib/useVoiceSequence.js'
+import { ALL_COMMANDS, chatAction, command, HELP, meaning } from './lib/commands.js'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
@@ -48,6 +52,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const [playTo, setPlayTo] = useState(null)
   const [pausedX, setPausedX] = useState(null)
   const [playheadX, setPlayheadX] = useState(null)
+  const [announcementId, setAnnouncementId] = useState(0)
   const [message, setMessage] = useState(UI[lang].welcome)
   const [appVoice, setAppVoice] = useState(initialPreferences.appVoice)
   const [contrastOn, setContrastOn] = useState(false)
@@ -94,6 +99,11 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const inTable = pilot ? pilot.condition === 'table' : tableMode
   const coachingOn = !practice && (!pilot || (pilot.condition === 'drishti' && pilot.coaching))
 
+  // Store only an activity and a cursor, never a transcript or an executable callback.
+  const recent = useRef(null)
+  function remember(kind, offset = 0) {
+    if (!document.hidden) recent.current = { kind, offset, expires: Date.now() + 120000 }
+  }
   const wakeMic = useRef(null)
   const handsFree = useRef(null) // turns hands-free on or off (see HandsFree.jsx)
   const started = useRef(false) // the student has pressed a key or tapped since the page opened
@@ -102,7 +112,17 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const [useCloud, setCloud] = useState(false)
   const mode = voiceMode === 'local' || (voiceMode === 'cloud' && useCloud) ? voiceMode : null
   const floating = coachingOn && !pilot
+  const [live, setLive] = useState(false)
+  const liveRequest = useRef(null)
+  const v = VOICE[lang]
   function cancelInput() {
+    setLive(false)
+    if (liveRequest.current) {
+      liveRequest.current.abort()
+      liveRequest.current = null
+      tutorRequest.current++
+      setTutor(tu => ({ ...tu, busy: false }))
+    }
     if (stopListening.current) setVoiceNote('') // it said "Listening"
     stopListening.current?.cancel()
     stopListening.current = null
@@ -116,13 +136,19 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     sayTutor((l) => (answer ? `${UI[l].draftSays(answer)}. ${UI[l].answerHelp}` : UI[l].answerHelp))
   }
   function closeTutor() {
+    recent.current = null
     cancelInput()
     setPanel(false)
     playerRef.current?.focus()
     sayTutor((l) => UI[l].backAtGraph)
   }
   useEffect(() => {
-    const hide = () => { if (document.hidden) cancelInput() }
+    const hide = () => {
+      if (document.hidden) {
+        recent.current = null
+        cancelInput()
+      }
+    }
     document.addEventListener('visibilitychange', hide)
     return () => document.removeEventListener('visibilitychange', hide)
   }, [])
@@ -130,6 +156,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const priorUser = useRef(accountName)
   useEffect(() => {
     if (priorUser.current !== accountName && !pilot) {
+      recent.current = null
       tutorRequest.current++
       setTutor(NEW_TUTOR)
       setAnswer('')
@@ -140,11 +167,97 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     priorUser.current = accountName
   }, [accountName, pilot])
 
-  function voiceCommand({ action, value, wake }) {
+  const sequence = useVoiceSequence(executeStep, resetPlayback,
+    JSON.stringify([accountName, voiceMode, lang, Boolean(pilot), Boolean(practice)]))
+
+  function executeStep(plan, position, done, wait, cancel) {
+    const { action } = plan.steps[position]
+    const selecting = position === 0 && plan.selecting
+    if (practice || pilot || pilotBusy || tutor.busy || document.hidden ||
+        (!selecting && graphId !== plan.lessonId) || (selecting && answer.trim())) return cancel()
+
+    // Browser speech reports completion. With a screen reader, the student
+    // decides when the live region has finished by saying "continue".
+    function read(makeText) {
+      if (!appVoice) {
+        announce(makeText)
+        return wait()
+      }
+      setMessage(makeText(lang))
+      sayAloud(makeText, lang, done, 0.95, cancel)
+    }
+
+    if (selecting) return changeGraph(plan.lessonId, read)
+    switch (action) {
+      case 'describe graph': return info(read)
+      case 'repeat question':
+        remember('question')
+        return read(l => graph.question[l] || graph.question.en)
+      case 'table mode':
+      case 'sound mode':
+        if (inTable === (action === 'table mode')) return done()
+        return toggleTable(read)
+      case 'slow speed':
+      case 'normal speed': {
+        const desired = action === 'slow speed'
+        if (inTable) return cancel()
+        if (slow !== desired) {
+          setSlow(desired)
+          logEvent('speed', desired ? 'slow' : 'normal')
+        }
+        if (plan.steps[position + 1]?.action === 'play') return done()
+        return read(l => desired ? UI[l].slow : UI[l].normal)
+      }
+      case 'play':
+        logEvent('play', inTable ? 'table' : '')
+        if (inTable) {
+          remember('table')
+          return read(l => describeTable(graph, l))
+        }
+        remember('graph')
+        return startPlayback(graph.points[0].x, graph.points[last].x, speedFor(slow), done)
+      case 'first':
+      case 'last':
+      case 'next':
+      case 'previous':
+        return step(({ first: 0, last, next: index + 1, previous: index - 1 })[action], read)
+      case 'hint':
+        // Validation only permits a hint at the end. The normal tutor keeps
+        // its own cancellation, grounding, and draft-preservation rules.
+        done()
+        return askHint()
+      default: return cancel()
+    }
+  }
+
+  function voiceCommand({ action, value, wake, inferred, notice, steps }, resolve) {
     if (pilotBusy || pilot?.source === 'participant') return
-    const say = text => announce(() => text)
+    if (action === 'start live chat' && !inferred && floating && !practice) return startLive(true)
+    const slower = action === 'slower please'
+    const read = makeText => announce(makeText, lang, slower ? 0.72 : 0.95)
+    const say = text => read(() => text)
     const tell = key => announce(l => VOICE[l][key])
-    if (wake && floating) openTutor(false)
+    if (notice) return tell(notice)
+    if (steps) {
+      if (practice || pilot || tutor.busy || listening) return false
+      const plan = prepareSequence(steps, { lessons: [...SAMPLES, ...teacherGraphs], graphId, inTable, answer })
+      if (plan.error) return tell(plan.error)
+      if (wake && floating) openTutor(false)
+      resetPlayback()
+      sequence.start(plan)
+      return
+    }
+    if (action === 'draft' && typeof value !== 'string') return false
+    if (wake && floating && !inferred) openTutor(false)
+    const context = recent.current?.expires > Date.now() ? recent.current : null
+    const contextual = followUps.has(action)
+    if (contextual) {
+      action = resolveFollowUp(action, context, { practice, inTable, playing })
+      if (!action) return 'needContext'
+      // A relative reference gets the same protections as an inferred action.
+      inferred = true
+      resolve = null
+    }
     if (action === 'keyboard shortcuts') {
       document.querySelector('details.help').open = true
       return announce(describeKeys)
@@ -159,28 +272,88 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     if (lesson) {
       const numbers = 'zero one two three four five six seven eight nine ten'.split(' ')
       const number = Number(lesson[1]) || numbers.indexOf(lesson[1])
-      return selectLesson(number > 0 ? number - 1 : lessons.findIndex(g => (g.title[lang] || g.title.en).toLowerCase() === lesson[1]))
+      const target = number > 0 ? number - 1 : lessons.findIndex(g => (g.title[lang] || g.title.en).toLowerCase() === lesson[1])
+      if (target < 0 && resolve) return resolve(action)
+      if (inferred && answer.trim()) return tell('draftProtected')
+      return selectLesson(target)
     }
-    const readStep = () => announce(l => PRACTICE_WORDS[l].steps[practice.step].instruction)
+    const readStep = () => {
+      remember('practice')
+      read(l => PRACTICE_WORDS[l].steps[practice.step].instruction)
+    }
+    const feedback = offset => {
+      const replies = tutor.turns.filter(turn => turn.role === 'tutor')
+      const reply = replies[replies.length - 1 - offset]
+      if (!reply) return 'needContext'
+      remember('feedback', offset)
+      say(reply.text)
+    }
+    // These destinations can only be selected by the local reference resolver.
+    if (contextual) {
+      switch (action) {
+        case 'previous feedback': return feedback(context.offset + 1)
+        case 'next feedback': return feedback(context.offset - 1)
+        case 'current feedback': return feedback(context.offset)
+        case 'current reading':
+          if (!slower) return step(index)
+          remember('reading')
+          return read(l => describePoint(graph.points[index], graph, l))
+        case 'lesson summary':
+          remember('lesson')
+          return read(l => `${graph.title[l] || graph.title.en}. ${graph.question[l] || graph.question.en}`)
+        case 'restart graph':
+          if (inTable) return false
+          if (slower) setSlow(true)
+          setPausedX(null)
+          setContrastOn(false)
+          remember('graph')
+          startPlayback(graph.points[0].x, graph.points[last].x, speedFor(slower || slow))
+          return logEvent('play')
+        case 'explain reading': {
+          const k = context.kind === 'intro' ? 0 : context.kind === 'comparison' ? context.offset : index
+          remember('comparison', k)
+          return read(l => explainReading(graph, Math.max(0, k - 1), k, l))
+        }
+        case 'explain section':
+          if (playing) resetPlayback()
+          if (mark.start === null || mark.end === null || mark.end <= mark.start) return 'needContext'
+          remember('interval')
+          return read(l => explainReading(graph, mark.start, mark.end, l))
+        case 'simple introduction':
+          resetPlayback()
+          setIndex(0)
+          remember('intro')
+          return read(l => simpleIntro(graph, l, inTable))
+        case 'contrast explanation': return read(l => UI[l].contrastIntro)
+      }
+    }
     const actions = {
       wake: () => tell('woke'),
-      help: () => announce(l => HELP[l]), 'all commands': () => say(ALL_COMMANDS),
-      'open assistant': () => openTutor(), 'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
-      'read feedback': () => say(tutor.turns.filter(turn => turn.role === 'tutor').at(-1)?.text || message),
+      help: () => { remember('help'); read(l => HELP[l]) },
+      'all commands': () => say(lang === 'en' ? ALL_COMMANDS : HELP[lang]),
+      'open assistant': () => openTutor(),
+      'close assistant': closeTutor, 'focus player': () => playerRef.current?.focus(),
+      'read feedback': () => feedback(0),
       'repeat': () => say(message),
-      'repeat question': () => announce(l => graph.question[l] || graph.question.en),
-      'describe graph': info, 'read axes': info, info,
-      play: () => { if (!playing) togglePlay() },
+      'repeat question': () => { remember('question'); read(l => graph.question[l] || graph.question.en) },
+      'describe graph': () => info(read), 'read axes': info, info,
+      play: () => {
+        if (inTable && slower) return read(l => describeTable(graph, l))
+        if (!playing) togglePlay()
+      },
       pause: () => playing ? togglePlay() : stopSpeaking(),
       first: () => step(0), last: () => step(last), next: () => step(index + 1), previous: () => step(index - 1),
       'table mode': () => !inTable && toggleTable(), 'sound mode': () => inTable && toggleTable(),
       'voice on': () => !appVoice && toggleVoice(), 'voice off': () => appVoice && toggleVoice(),
       english: () => changeLang('en'), hindi: () => changeLang('hi'), kannada: () => changeLang('kn'),
-      ...(!inTable && { 'mark start': markStart, 'mark end': markEnd, 'replay section': replaySection,
+      ...(!inTable && { 'mark start': markStart, 'mark end': markEnd, 'replay section': () => replaySection(slower),
         'slow speed': () => !slow && toggleSpeed(), 'normal speed': () => slow && toggleSpeed() }),
       ...(!pilot && !practice && {
         'start practice': startPractice, 'skip practice': dismissPractice,
-        'list lessons': () => say(lessons.map((g,i) => (i+1) + '. ' + (g.title[lang] || g.title.en)).join('. ')),
+        'list lessons': () => {
+          remember('lessons')
+          say(lessons.map((g,i) => (i+1) + '. ' + (g.title[lang] || g.title.en)).join('. '))
+        },
         'next lesson': () => selectLesson(pos+1), 'previous lesson': () => selectLesson(pos-1),
       }),
       ...(practice && { 'read instructions': readStep, 'try step': () => tryPractice(PRACTICE_STEPS[practice.step]),
@@ -188,9 +361,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
         'finish practice': () => leavePractice(true), 'exit practice': () => leavePractice() }),
       ...(!practice && !tutor.busy && {
         hint: askHint, compare: playContrast, 'dictate answer': toggleListening,
-        draft: () => { openTutor(false); setAnswer(value.slice(0,600)); announce(l => VOICE[l].drafted.replace('{said}', () => value)) },
-        'clear answer': () => { setAnswer(''); tell('cleared') },
-        'read answer': () => say(answer || t.emptyAnswer),
+        draft: () => { remember('answer'); openTutor(false); setAnswer(value.slice(0,600)); announce(l => VOICE[l].drafted.replace('{said}', () => value)) },
+        'clear answer': () => { recent.current = null; setAnswer(''); tell('cleared') },
+        'read answer': () => { remember('answer'); say(answer || t.emptyAnswer) },
         'submit answer': () => { openTutor(false); if (!coachingOn) return tell('saveFinal'); if (answer.trim()) askTutor(answer); else say(t.emptyAnswer) },
         ...(pilot && { 'save final answer': finishPilot }),
       }),
@@ -198,15 +371,26 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     const aliases = { 'play graph':'play', 'play the graph':'play', 'read the next reading':'next', 'read the previous reading':'previous', 'read all':'play', resume:'play', stop:'pause', 'give me a hint':'hint',
       'read question':'repeat question', 'voice commands':'help' }
     const key = Object.hasOwn(aliases, action) ? aliases[action] : action.replace(/ reading$/, '').replace(/^switch to /,'')
-    const meant = Object.hasOwn(actions, key) ? key : meaning(action)
-    if (Object.hasOwn(actions, meant ?? '')) return actions[meant]()
-    // A whole sentence is most likely the answer itself. It is only written down, never sent.
-    // Saying it again replaces it. Kannada needs fewer words for the same sentence.
-    if (actions.draft && action.split(' ').length > (lang === 'kn' ? 2 : 3)) {
+    if (inferred && answer.trim() && ['next lesson', 'previous lesson'].includes(key)) return tell('draftProtected')
+    if (inferred && key === 'compare' && (!coachingOn || inTable || !tutor.offerContrast || !contrastAvailable(graph.points))) {
+      return false
+    }
+    if (Object.hasOwn(actions, key)) return actions[key]()
+    const meant = meaning(action)
+    // Filler removal must never turn vague speech into a submit or clear action.
+    if (meant && !['submit answer', 'clear answer'].includes(meant) && Object.hasOwn(actions, meant)) {
+      return actions[meant]()
+    }
+    // Keep spoken graph answers local. Unrelated chatter should stay silent.
+    if (!inferred && actions.draft && action.split(/\s+/).length > (lang === 'kn' ? 2 : 3) &&
+        /\b(?:stopped|stationary|travelled|traveled|rested|constant)\b|रुकी|रुका|रुके|नहीं बदली|ನಿಂತ|ನಿಂದಿತ್|ಏಕೆಂದರೆ/u.test(action)) {
       value = action
       return actions.draft()
     }
-    announce(l => VOICE[l].unknown.replace('{said}', () => action))
+    if (resolve && !['draft', 'save final answer', 'submit answer', 'clear answer', 'dictate answer'].includes(key)) {
+      return resolve(action)
+    }
+    return false
   }
 
   const voiceInputAvailable = canListen(mode) && pilot?.source !== 'participant'
@@ -226,27 +410,31 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
   // Speak a message: in English when this device has no voice for the language,
   // or when that voice stops working (it may need the internet).
-  function sayAloud(makeText, wanted = lang, onEnd) {
+  function sayAloud(makeText, wanted = lang, onEnd, rate = 0.95, onFail) {
     const l = hasVoice(wanted) ? wanted : 'en'
-    const inEnglish = () => speak(`${UI.en.noVoice[l]} ${makeText('en')}`, 'en', { onEnd })
-    speak(makeText(l), l, { onEnd, onFail: l === 'en' ? undefined : inEnglish })
+    const inEnglish = () => speak(`${UI.en.noVoice[l]} ${makeText('en')}`, 'en', { onEnd, rate, onFail })
+    speak(makeText(l), l, { onEnd, rate, onFail: l === 'en' ? onFail : inEnglish })
   }
 
   // Show a message, and speak it unless the student uses their own screen reader.
   // makeText(lang) returns the text in that language.
-  function announce(makeText, forLang = lang) {
+  function announce(makeText, forLang = lang, rate = 0.95) {
     clearTimeout(speakTimer.current) // a newer message replaces a pending one
     contrastPending.current = null
     setMessage(makeText(forLang))
-    if (!appVoice) return
-    sayAloud(makeText, forLang)
+    if (!appVoice) {
+      // Replace identical text inside the live region so a repeat is announced.
+      setAnnouncementId(id => id + 1)
+      return
+    }
+    sayAloud(makeText, forLang, undefined, rate)
   }
   const announceRef = useRef(announce)
   useEffect(() => {
     announceRef.current = announce
   })
 
-  function startPlayback(fromX, toX, secondsPerUnit) {
+  function startPlayback(fromX, toX, secondsPerUnit, done) {
     contrastPending.current = null
     stopSpeaking()
     clearTimeout(speakTimer.current)
@@ -260,6 +448,10 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
         setPlaying(false)
         setPausedX(null)
         setPlayheadX(null)
+        if (done) {
+          setMessage(t.end)
+          return done()
+        }
         const wholeGraph = toX === graph.points[last].x
         announceRef.current((l) => (wholeGraph ? UI[l].end : UI[l].sectionDone))
       },
@@ -278,8 +470,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     return i
   }
 
-  function togglePlay() {
+  function togglePlay(quiet = false) {
     if (inTable) {
+      remember('table')
       logEvent('play', 'table')
       announce((l) => describeTable(graph, l))
       return
@@ -289,7 +482,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       setPlaying(false)
       setContrastOn(false)
       setPlayheadX(null)
-      announce((l) => UI[l].paused)
+      if (quiet === true) setMessage(t.paused)
+      else announce((l) => UI[l].paused)
       return
     }
     if (playing) {
@@ -299,7 +493,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       setPlayheadX(x)
       if (x !== null) setIndex(readingAt(x))
       logEvent('pause')
-      announce((l) => UI[l].paused)
+      if (quiet === true) setMessage(t.paused)
+      else announce((l) => UI[l].paused)
       return
     }
     const first = graph.points[0].x
@@ -312,6 +507,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     setPausedX(null)
     try {
+      remember('graph')
       startPlayback(from, to, speedFor(slow))
       logEvent('play')
     } catch (error) {
@@ -323,7 +519,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
   }
 
-  function step(i) {
+  function step(i, read) {
+    remember('reading')
     const k = Math.min(Math.max(i, 0), last)
     if (!practice || k !== index) logEvent('step', k)
     contrastPending.current = null
@@ -333,7 +530,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setIndex(k)
     clearTimeout(speakTimer.current)
     if (inTable) {
-      announce((l) => describePoint(graph.points[k], graph, l)) // no tone in table mode
+      const report = read || announce
+      report((l) => describePoint(graph.points[k], graph, l))
       return
     }
     setPlayheadX(notes[k].x)
@@ -346,33 +544,38 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       return
     }
     speakTimer.current = setTimeout(() => {
-      announceRef.current((l) => describePoint(graph.points[k], graph, l))
+      const report = read || announceRef.current
+      report((l) => describePoint(graph.points[k], graph, l))
     }, 400)
   }
 
   function markStart() {
+    remember('reading')
     logEvent('mark_start', index)
     setMark((m) => ({ ...m, start: index }))
     announce((l) => `${UI[l].sectionStart}: ${describePoint(graph.points[index], graph, l)}`)
   }
 
   function markEnd() {
+    remember('reading')
     logEvent('mark_end', index)
     setMark((m) => ({ ...m, end: index }))
     announce((l) => `${UI[l].sectionEnd}: ${describePoint(graph.points[index], graph, l)}`)
   }
 
-  function replaySection() {
+  function replaySection(slower = false) {
     logEvent('replay')
     if (mark.start === null || mark.end === null || mark.end <= mark.start) {
       announce((l) => UI[l].needSection)
       return
     }
+    remember('section')
+    if (slower) setSlow(true)
     setPausedX(null)
     startPlayback(
       graph.points[mark.start].x,
       graph.points[mark.end].x,
-      speedFor(slow),
+      speedFor(slower || slow),
     )
   }
 
@@ -422,16 +625,18 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
   }
 
-  function info() {
+  function info(read = announce) {
+    remember('axes')
     logEvent('info')
-    announce((l) => describeGraph(graph, l))
+    read((l) => describeGraph(graph, l))
   }
 
-  function changeGraph(id) {
+  function changeGraph(id, read = announce) {
     if (practice || pilot || pilotBusy) return
     const g = graphs.find((x) => x.id === id)
     engine.stop()
     clearTimeout(speakTimer.current)
+    remember('lesson')
     setGraphId(id)
     setPlaying(false)
     setPausedX(null)
@@ -446,14 +651,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setTutor(NEW_TUTOR)
     setAnswer('')
     setVoiceNote('')
-    announce((l) => `${g.title[l]}. ${g.question[l]}`)
+    read((l) => `${g.title[l]}. ${g.question[l]}`)
   }
 
-  function toggleTable() {
+  function toggleTable(read = announce) {
     if (pilot) {
       announce((l) => UI[l].modeFixed)
       return
     }
+    remember('mode')
     const next = !tableMode
     engine.stop()
     setPlaying(false)
@@ -461,12 +667,13 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setPausedX(null)
     setPlayheadX(null)
     setTableMode(next)
-    announce((l) => (next ? UI[l].tableOnMsg : UI[l].tableOffMsg))
+    read((l) => (next ? UI[l].tableOnMsg : UI[l].tableOffMsg))
   }
 
   // ----- Pilot study -----
 
   function resetQuestion() {
+    recent.current = null
     engine.stop()
     clearTimeout(speakTimer.current)
     contrastPending.current = null
@@ -490,6 +697,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     if (pilot || pilotBusy || practice) return
     resetQuestion()
     stopSpeaking()
+    remember('practice')
     setPractice(newPractice())
     announce((l) => PRACTICE_WORDS[l].steps[0].instruction)
   }
@@ -515,7 +723,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     announce((l) => PRACTICE_WORDS[l][finished ? 'done' : 'exited'])
   }
 
-  function stopPracticePlayback() {
+  function resetPlayback() {
+    contrastPending.current = null
+    setContrastOn(false)
     engine.stop()
     clearTimeout(speakTimer.current)
     stopSpeaking()
@@ -526,10 +736,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   }
 
   function movePractice(back = false) {
-    stopPracticePlayback()
-    const next = back ? previousPractice(practice) : nextPractice(practice)
-    setPractice(next)
-    if (next.step !== practice.step) announce((l) => PRACTICE_WORDS[l].steps[next.step].instruction)
+    resetPlayback()
+    remember('practice')
+    setPractice((current) => back ? previousPractice(current) : nextPractice(current))
   }
 
   function tryPractice(action) {
@@ -633,17 +842,85 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     sayAloud(makeText)
   }
 
-  async function askTutor(text) {
+  function startLive(byVoice = false) {
+    if (!voiceInputAvailable || listening || tutor.busy || sequence.active || pilotBusy) return false
+    wakeMic.current?.()
+    clearTimeout(speakTimer.current)
+    stopSpeaking()
+    setVoiceNote('')
+    openTutor(false)
+    setLive(true)
+    if (byVoice) sayTutor(l => VOICE[l].liveHelp)
+  }
+
+  function endLive() {
+    cancelInput()
+    stopSpeaking()
+    setVoiceNote(v.liveEnded)
+    sayTutor(l => VOICE[l].liveEnded)
+  }
+
+  function chatTurn(text, spoken = true) {
+    const action = chatAction(text)
+    if (live && action === 'end') return endLive()
+    const respond = makeText => {
+      setTutor(tu => ({ ...tu, error: null, turns: [
+        ...tu.turns, { role: 'student', text, question: true }, { role: 'tutor', text: makeText(lang) },
+      ] }))
+      if (!spoken) setAnswer('')
+      sayTutor(makeText)
+    }
+    if (!inTable && (action === 'pause' || action === 'play')) {
+      const play = action === 'play'
+      if (playing !== play) togglePlay(true)
+      return respond(l => play ? UI[l].playing : UI[l].paused)
+    }
+    if (playing) togglePlay(true)
+    if (['describe graph', 'read axes', 'explain the axes', 'explain axes', 'info'].includes(action)) {
+      return info(respond)
+    }
+    if (action === 'repeat question') return respond(l => graph.question[l] || graph.question.en)
+    const previous = tutor.turns.at(-1)
+    if (action === 'again' && previous?.role === 'tutor') return respond(() => previous.text)
+    const positions = { first: 0, last, next: index + 1, previous: index - 1 }
+    if (Object.hasOwn(positions, action)) {
+      const k = Math.min(last, Math.max(0, positions[action]))
+      setIndex(k)
+      setPausedX(null)
+      setPlayheadX(inTable ? null : notes[k].x)
+      remember('reading')
+      logEvent('step', k)
+      return respond(l => describePoint(graph.points[k], graph, l))
+    }
+    askTutor(action === 'hint' ? '' : text, { spoken, display: text })
+  }
+
+  const { partial, status } = useLiveChat({
+    enabled: live && panel && floating && !practice, lang, mode, busy: tutor.busy,
+    onTurn: chatTurn,
+    onError(key) {
+      cancelInput()
+      setVoiceNote(t[key])
+      sayTutor(l => UI[l][key])
+    },
+  })
+
+  async function askTutor(text, { spoken = false, display = text.trim() } = {}) {
     if (!coachingOn || listening || tutor.busy) return
     const said = text.trim()
     const request = ++tutorRequest.current
-    const turns = said ? [...tutor.turns, { role: 'student', text: said }] : tutor.turns
+    const turns = display ? [...tutor.turns, { role: 'student', text: display, question: !said }] : tutor.turns
+    const controller = live ? new AbortController() : null
+    liveRequest.current = controller
     setTutor((tu) => ({ ...tu, turns, busy: true, error: null }))
-    setAnswer('')
+    // A follow-up hint must leave an unsent draft intact.
+    if (display && !spoken) setAnswer('')
     setVoiceNote('')
-    sayTutor((l) => UI[l].thinking)
+    if (!live) sayTutor((l) => UI[l].thinking)
+    const deadline = controller && setTimeout(() => controller.abort(), 30000)
     try {
       const reply = await api.tutorTurn({
+        ...(controller && { signal: controller.signal }),
         lessonId: graph.id,
         lessonRevision: graph.revision ?? null,
         lang,
@@ -652,6 +929,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
         attemptId: pilot?.id ?? null,
       })
       if (request !== tutorRequest.current) return
+      remember('feedback')
       // A direct question got a direct reply: it is not the student's answer.
       if (said && reply.kind && reply.kind !== 'tutor') turns[turns.length - 1].question = true
       setTutor((tu) => ({
@@ -671,6 +949,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       if (request !== tutorRequest.current) return
       setTutor((tu) => ({ ...tu, busy: false, error: 'tutorDown' }))
       sayTutor((l) => UI[l].tutorDown)
+    } finally {
+      clearTimeout(deadline)
+      if (controller === liveRequest.current) liveRequest.current = null
     }
   }
 
@@ -687,7 +968,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       sayTutor((l) => UI[l].emptyAnswer)
       return
     }
-    askTutor(answer)
+    if (floating) chatTurn(answer.trim(), false)
+    else askTutor(answer)
   }
 
   function askHint() {
@@ -697,11 +979,12 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       return
     }
     openTutor(false)
+    if (live && playing) togglePlay(true)
     if (!tutor.busy) askTutor('')
   }
 
   function toggleListening() {
-    if (practice || !voiceInputAvailable || pilotBusy) return
+    if (live || practice || !voiceInputAvailable || pilotBusy) return
     if (listening) {
       stopListening.current?.()
       return
@@ -724,6 +1007,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       mode, onStatus: () => setVoiceNote(t.thinking),
       onText: (text) => {
         heard = text
+        remember('answer')
         setAnswer(text)
       },
       onEnd: (errorKey) => {
@@ -750,6 +1034,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
   function playContrast() {
     if (!coachingOn || inTable || !tutor.offerContrast || !contrastAvailable(graph.points)) return
+    remember('contrast')
     logEvent('contrast')
     engine.stop()
     stopSpeaking()
@@ -817,7 +1102,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       KeyQ: () => announce((l) => graph.question[l] || graph.question.en),
       KeyN: nextGraph,
       KeyJ: () => announce(describeKeys),
-      KeyF: () => (handsFree.current ? handsFree.current() : announce((l) => VOICE[l].handsUnavailable)),
+      KeyF: () => live ? endLive() : (handsFree.current ? handsFree.current() : announce((l) => VOICE[l].handsUnavailable)),
       KeyR: soundOnly(replaySection),
       KeyS: soundOnly(toggleSpeed),
       KeyT: toggleTable,
@@ -965,6 +1250,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       const current = graphs.find((g) => g.id === graphId)
       const next = lessons.find((g) => g.id === graphId)
       if (!MOTION_IDS.has(graphId) && (!next || JSON.stringify(current) !== JSON.stringify(next))) {
+        sequence.cancel()
         resetQuestion()
         stopSpeaking()
         setGraphId(SAMPLES[0].id)
@@ -1012,7 +1298,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const turnsRef = useRef(null)
   useEffect(() => {
     if (turnsRef.current) turnsRef.current.scrollTop = turnsRef.current.scrollHeight
-  }, [tutor.turns, tutor.busy, tutor.error])
+  }, [tutor.turns, tutor.busy, tutor.error, partial])
 
   // Asking once makes the browser load its voices, so they are ready later.
   useEffect(() => {
@@ -1032,6 +1318,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       clearTimeout(speakTimer.current)
       stopSpeaking()
       stopListening.current?.cancel()
+      tutorRequest.current++
+      liveRequest.current?.abort()
     }
   }, [engine])
 
@@ -1043,7 +1331,16 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       </div>
 
       <main id="main-content" tabIndex={-1}>
-        {pilot?.source !== 'participant' && <HandsFree key={(accountName || 'guest') + voiceMode} lang={lang} mode={mode} cloud={useCloud} setCloud={voiceMode === 'cloud' ? setCloud : null} paused={listening || tutor.busy || pilotBusy} run={voiceCommand} mic={wakeMic} hands={handsFree} say={sayTutor} />}
+        {pilot?.source !== 'participant' && !live && (
+          <HandsFree playing={playing}
+            key={(accountName || 'guest') + voiceMode}
+            naturalAvailable={tutorMode === 'gemini' && !judgeMode && !pilot}
+            recent={recent} sequence={sequence} hands={handsFree} say={sayTutor}
+            scope={JSON.stringify([graphId, practice?.step, inTable])}
+            lang={lang} mode={mode} cloud={useCloud} setCloud={voiceMode === 'cloud' ? setCloud : null}
+            paused={listening || tutor.busy || pilotBusy} run={voiceCommand} mic={wakeMic}
+          />
+        )}
         {!pilot && (
           <PracticeGuide
             lang={lang} session={practice} seen={seenPractice} disabled={pilotBusy}
@@ -1053,7 +1350,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
             onExit={() => leavePractice()} onFinish={() => leavePractice(true)}
             onNext={() => movePractice()} onBack={() => movePractice(true)}
             onRead={() => {
-              stopPracticePlayback()
+              resetPlayback()
               announce((l) => PRACTICE_WORDS[l].steps[practice.step].instruction)
             }}
             onFocus={() => playerRef.current?.focus()} onTry={tryPractice} onVoice={toggleVoice}
@@ -1191,7 +1488,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                 />
               )}
               <p className="status" aria-live={appVoice ? 'off' : 'polite'}>
-                {message}
+                <span key={announcementId}>{message}</span>
               </p>
             </div>
 
@@ -1205,7 +1502,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   </button>
                   <button onClick={() => step(index - 1)}><Icon name="previous" />{t.prev} <kbd>←</kbd></button>
                   <button onClick={() => step(index + 1)}><Icon name="next" />{t.next} <kbd>→</kbd></button>
-                  <button onClick={info}><Icon name="info" />{t.info} <kbd>I</kbd></button>
+                  <button onClick={() => info()}><Icon name="info" />{t.info} <kbd>I</kbd></button>
                 </div>
               </div>
               {!inTable && (
@@ -1214,7 +1511,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                   <div className="group-buttons">
                     <button onClick={markStart}>{t.markStart} <kbd>[</kbd></button>
                     <button onClick={markEnd}>{t.markEnd} <kbd>]</kbd></button>
-                    <button onClick={replaySection}><Icon name="replay" />{t.replay} <kbd>R</kbd></button>
+                    <button onClick={() => replaySection()}><Icon name="replay" />{t.replay} <kbd>R</kbd></button>
                   </div>
                 </div>
               )}
@@ -1230,7 +1527,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                     <Icon name={appVoice ? 'voiceOn' : 'voiceOff'} />{appVoice ? t.voiceOn : t.voiceOff} <kbd>V</kbd>
                   </button>
                   {!pilot && (
-                    <button onClick={toggleTable} aria-pressed={tableMode}>
+                    <button onClick={() => toggleTable()} aria-pressed={tableMode}>
                       <Icon name="table" />{tableMode ? t.tableOn : t.tableOff} <kbd>T</kbd>
                     </button>
                   )}
@@ -1244,7 +1541,24 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
             {floating && <button className="dismiss" aria-label={VOICE[lang].closeAssistant} onClick={closeTutor}>×</button>}
             {coachingOn && <img className="robot" src={`/robot/${robotPose(tutor, listening)}.webp`} alt="" width="104" height="104" />}
             <h2 id="tutor-title">{coachingOn ? t.tutorTitle : t.answerLabel}</h2>
-            <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>
+            {floating && voiceInputAvailable ? (
+              <div className="live-chat">
+                <div className="live-actions">
+                  <button className="primary live-toggle" type="button" aria-describedby="live-policy"
+                    disabled={!live && (listening || tutor.busy || sequence.active || pilotBusy)}
+                    onClick={() => live ? endLive() : startLive()}>
+                    <Icon name={live ? 'stop' : 'speak'} />{live ? v.endLive : v.startLive}
+                  </button>
+                  {!inTable && <button type="button" disabled={sequence.active} onClick={() => togglePlay()}>
+                    {playing ? t.pause : t.play}
+                  </button>}
+                </div>
+                {live && <div className="live-status" role="status" aria-live="off">
+                  {tutor.busy ? t.thinking : status === 'listening' ? t.listening : v[status]}
+                </div>}
+                <p id="live-policy" className="hint-text">{v.liveHelp} {!live && v[mode === 'local' ? 'policyLocal' : mode === 'cloud' ? 'policyCloud' : 'policyBrowser']}</p>
+              </div>
+            ) : <p className="hint-text">{coachingOn ? t.tutorIntro : t.coachingOffIntro}</p>}
             {pilot?.source === 'participant' && <p className="hint-text">{TEACHER[lang].noAnswerHelp}</p>}
 
             {coachingOn && (
@@ -1258,6 +1572,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                     {turn.text}
                   </li>
                 ))}
+                {live && partial && <li className="from-student live-partial" aria-hidden="true"><strong>{t.you}:</strong> {partial}</li>}
                 {tutor.busy && <li className="from-tutor busy">{t.thinking}</li>}
                 {tutor.error && <li className="from-tutor error">{t[tutor.error]}</li>}
               </ol>
@@ -1280,7 +1595,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
                     if (!floating) sayTutor((l) => UI[l].backAtGraph) // closeTutor says it otherwise
                   }}
                 />
-                {voiceInputAvailable && (
+                {voiceInputAvailable && !live && (
                   <button
                     type="button"
                     className={listening ? 'mic listening' : 'mic'}
@@ -1336,7 +1651,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
 
             <p className="privacy">
               {coachingOn && (tutorMode === 'offline' ? t.privacyOffline : t.privacyGemini)}{' '}
-              {pilot && t.privacyPilot} {voiceInputAvailable && (mode === 'local' ? 'Audio is transcribed on the Drishti server.' : mode === 'cloud' ? 'Audio goes to Gemini for transcription.' : t.privacyVoice)}
+              {pilot && t.privacyPilot} {voiceInputAvailable && !live && (mode === 'local' ? 'Audio is transcribed on the Drishti server.' : mode === 'cloud' ? 'Audio goes to Gemini for transcription.' : t.privacyVoice)}
             </p>
           </section>}
         </div>

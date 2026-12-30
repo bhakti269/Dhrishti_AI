@@ -123,3 +123,46 @@ it('uses the local recorder without browser speech and releases the microphone',
   await vi.waitFor(() => expect(onText).toHaveBeenCalledWith('four'))
   expect(track.stop).toHaveBeenCalled()
 })
+
+it.each([
+  ['Can I hear it?', 'play'], ['Hey Drishti, chalu karo', 'play'],
+  ['Ek baar sunao', 'play'], ['Wait, wait!', 'pause'], ['Please stop', 'stop'],
+  ['धीरे चलाओ', 'slow speed'], ['ಒಮ್ಮೆ ಕೇಳಿಸು', 'play'], ['Can I get a hint?', 'hint'],
+])('handles familiar phrasing locally — %s', (phrase, expected) => {
+  expect(command(phrase, true).action).toBe(expected)
+})
+
+it('keeps recording a long command and finishes after a quiet second', async () => {
+  vi.useFakeTimers()
+  try {
+    let loud = true
+    const close = vi.fn(async () => {})
+    const track = { stop: vi.fn() }
+    vi.stubGlobal('window', { AudioContext: class {
+      state = 'running'
+      close = close
+      createMediaStreamSource() { return { connect: vi.fn() } }
+      createAnalyser() {
+        return { fftSize: 64, getFloatTimeDomainData: data => data.fill(loud ? 0.05 : 0) }
+      }
+    } })
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } })
+    vi.stubGlobal('MediaRecorder', class {
+      mimeType = 'audio/webm'
+      start() { this.state = 'recording' }
+      stop() { this.ondataavailable({data:new Blob(['sample'])}); this.onstop() }
+    })
+    const transcribe = vi.spyOn(api, 'transcribe').mockResolvedValue({text:'play then hint'})
+    const onText = vi.fn()
+    listen('en', { mode:'local', commands:true, onText, onEnd:vi.fn() })
+    await vi.advanceTimersByTimeAsync(6500)
+    expect(transcribe).not.toHaveBeenCalled()
+    loud = false
+    await vi.advanceTimersByTimeAsync(1100)
+    expect(onText).toHaveBeenCalledWith('play then hint')
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(track.stop).toHaveBeenCalled()
+  } finally {
+    vi.useRealTimers()
+  }
+})

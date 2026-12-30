@@ -165,3 +165,9 @@ describe('speak', () => {
     expect(onEnd).toHaveBeenCalledOnce()
   })
 })
+
+it('slows one requested replay without changing the next utterance', () => {
+  speak('Again', 'en', { rate: 0.72 })
+  speak('Next', 'en')
+  expect(said.map(u => u.rate)).toEqual([0.72, 0.95])
+})

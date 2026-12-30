@@ -176,8 +176,10 @@ it('writes down a spoken answer without sending it, and says what it heard', asy
       now.onend()
     })
   }
+  const before = spoken.length
   await hear('purple elephant')
-  expect(last()).toBe(VOICE.en.unknown.replace('{said}', 'purple elephant'))
+  expect(spoken).toHaveLength(before)
+  expect(find('#answer').value).toBe('')
   await hear('the bus stopped from 4 to 7 minutes')
   expect(find('#answer').value).toBe('the bus stopped from 4 to 7 minutes')
   expect(last()).toContain('say submit answer')

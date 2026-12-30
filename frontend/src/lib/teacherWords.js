@@ -1107,8 +1107,8 @@ const MESSAGES = [
   ],
   [
     /^Gemini is cooling down\. Please retry shortly\.$/,
-    () => 'Gemini अभी थोड़ा रुका हुआ है। कृपया कुछ देर बाद फिर कोशिश करें।',
-    () => 'Gemini ಸದ್ಯ ವಿರಾಮದಲ್ಲಿದೆ. ದಯವಿಟ್ಟು ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    () => 'Gemini अभी व्यस्त है। थोड़ी देर बाद फिर कोशिश करें।',
+    () => 'Gemini ಈಗ ಕಾರ್ಯನಿರತವಾಗಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
   ],
   [
     /^Could not reach Gemini \((.+)\)\. Check the internet connection\.$/,

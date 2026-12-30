@@ -1,0 +1,11 @@
+[
+  "play", "pause", "first", "last", "next", "previous",
+  "slow speed", "normal speed", "table mode", "sound mode",
+  "mark start", "mark end", "replay section",
+  "describe graph", "repeat question", "read feedback", "read answer",
+  "help", "hint", "compare", "list lessons", "next lesson", "previous lesson",
+  "open lesson", "read instructions", "try step", "next step", "previous step",
+  "english", "hindi", "kannada",
+  "again", "previous one", "next one", "other one", "explain that",
+  "slower please", "start over simply"
+]
