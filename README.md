@@ -361,13 +361,90 @@ sessions. Judge mode uses a temporary database. Keep runtime files private.
 Students and guests can explore published lessons and use the tutor. Teachers
 also manage graphs, publication and study results. This is a shared local classroom with no per-school isolation.
 
+For natural commands, launch with `python3.13 run.py --live --live-tutor` and a configured
+Gemini key. In **Voice controls**, select **Understand natural requests with Gemini**
+before enabling hands-free. Try “Hey Drishti, could you show numbers instead of music?”
+or “Could you take me to the second lesson?”
+If listening is already on, stop listening before changing the setting.
+
+Familiar phrases like “Can I hear it?”, “Chalu karo” and “Wait, wait” work without
+the Gemini command classifier. Speech recognition still needs a working provider.
+The optional classifier receives unfamiliar command text and language during the
+awake window, including any personal details spoken in that text. Audio transcription
+is configured separately. The classifier cannot submit or erase answers, start recording,
+publish lessons or change accounts. Unclear requests get a prompt to rephrase.
+Classification is off in offline tutor mode, judge mode and pilot sessions.
+
+### Live tutor chat
+
+Open the floating assistant and choose **Start live chat**, or enable hands-free and
+say “Hey Drishti, start live chat”. This switches from commands to automatic submission.
+Wait for **Listening** between turns. No wake word or submit command is needed.
+Try “play the graph”, “pause”, “give me a random reading”, “what about four minutes?”,
+“explain the axes” and “resume”. Graph controls run locally. Questions go to the
+existing grounded tutor one at a time. Replies appear in the log and are spoken
+when app voice is on. With a screen reader, headphones can prevent feedback.
+
+Browser recognition can display interim words. Local Whisper previews longer clips
+when the recorder supports it. Cloud clips are transcribed only after recording ends.
+Clip recording stops after a short pause or at 12 seconds. Only final text goes to
+the tutor. Use **End live chat**, say “stop listening”, or close the panel to stop.
+Hiding the tab also ends live chat. Live chat is unavailable during practice and
+pilot sessions. The separate **Speak** button still lets you check a draft first.
+
+### Multi-step voice commands
+
+Say “Hey Drishti, open lesson two, explain the axes, play it slowly and then give me a hint.”
+The app announces the selected lesson and question, describes its axes, switches to
+slow speed, plays the graph and requests a grounded hint when playback finishes.
+Use sound mode for speed controls. “Switch to sound mode” can be a step too.
+
+- Combine up to six actions. A lesson change must come first and a hint must come
+  last. Supported middle steps are graph description, repeating the question,
+  sound or table mode, playback speed, playback and reading navigation.
+- Familiar combinations work locally. The optional Gemini classifier handles
+  other phrasing. The entire list is checked before execution. No sequence may
+  submit, clear or save answers, or change lessons over an unsent draft.
+- Say “stop” or “cancel” during a sequence. Completed actions stay in effect.
+  Hiding the tab or taking over with a manual control also cancels pending steps.
+  Each step has a two-minute timeout. Practice and pilot sessions use single actions.
+- With app speech turned off, say “continue” after your screen reader finishes
+  each announcement, or use the Continue button. Graph playback advances automatically.
+- While running a sequence the microphone can hear app narration. Only local
+  stop and continue controls are accepted during execution. Your selected speech
+  recognition provider may process this audio. No new Gemini command classification
+  runs during a sequence.
+
+### Follow-up requests
+
+Drishti remembers the last relevant activity on this device for two minutes.
+After 30 seconds of silence, say “Hey Drishti” again. Closing the assistant,
+hiding the tab, switching accounts or stopping hands-free clears the reference.
+Changing lessons replaces it with the new lesson. The command classifier receives
+only the current phrase and language. The existing tutor handles hints separately.
+
+| Try saying | What happens |
+| --- | --- |
+| “Again” after a reading, marked section or hint | Repeats the same content without advancing or requesting another hint |
+| “The previous one” or “the next one” | Moves among readings, lessons, practice steps or existing tutor replies according to the recent activity |
+| “What does that mean?” after a reading | Compares it with the preceding reading, or explains the units at the first point |
+| “Explain that” after a question or tutor reply | Requests the next grounded hint without sending the draft |
+| “A little slower” | Slows graph playback or repeats spoken content more slowly with the app voice |
+| “No, the other one” after changing modes | Switches between table and sound |
+| “I didn't understand anything” | Starts with the axes and first reading |
+
+Local follow-ups include “फिर से”, “पिछला वाला”, “ಮತ್ತೊಮ್ಮೆ” and “ಅದರ ಅರ್ಥ ಏನು”.
+If the reference is missing, ask for a specific action such as “previous reading”.
+Follow-ups do not automatically clear a draft or submit it. Screen-reader speech
+speed remains controlled by the screen reader.
+
 Open **Voice controls → Enable hands-free** and grant microphone access on
 localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,
 “hint”, “answer four minutes”, “read answer”, then “submit answer”. Say “ask”
 followed by a question to draft a tutor message. “Help” reads the command list.
 After pressing F twice, commands need no name for about 30 seconds. “Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
 After 30 seconds without a command use the wake phrase again. Enable once per
-page visit. Recognition pauses for hidden tabs, app speech and dictation.
+page visit. Recognition pauses for hidden tabs, dictation and app speech outside a sequence.
 Participant studies keep voice input disabled. English has the full command set.
 Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and
 turning listening off. Many natural ways
@@ -386,8 +463,8 @@ of saying them work, such as “मेरा उत्तर भेज दो”
 - Optional cloud transcription needs DRISHTI_STT_CLOUD=1, GEMINI_API_KEY,
   `python3 run.py --live` and **Use Gemini for voice input**. This sends microphone
   clips to Gemini and can incur API usage. Local transcription takes precedence.
-  Judge mode disables Gemini. Server recording uses 4.5-second command clips
-  and up to 12 seconds for dictation. Pause between commands during processing.
+  Judge mode disables Gemini. Server recording uses up to 12 seconds per request or dictation,
+  with silence detection for commands and two-second clips during a sequence. Pause between commands during processing.
   Avoid cloud listening around sensitive conversations.
 
 ## The pilot study

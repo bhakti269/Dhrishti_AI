@@ -48,6 +48,7 @@ export const api = {
   session: () => request('/auth/session'),
   login: (username, password) => sendJson('POST', '/auth/login', { username, password }),
   logout: () => sendJson('POST', '/auth/logout', {}),
+  voiceIntent: (text, lang, signal) => sendJson('POST', '/voice/intent', { text, lang, consent: true }, { signal }),
   voiceStatus: () => request('/voice/status'),
   transcribe(blob, lang, signal, mode, commands) {
     const form = new FormData()
@@ -87,8 +88,8 @@ export const api = {
 
 // One tutor turn. An empty answer asks for a hint. Send only the latest text,
 // not prior turns. The attempt id is only used by the school backend.
-api.tutorTurn = ({ lessonId, lessonRevision = null, lang, answer, level, attemptId = null }) =>
-  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lesson_revision: lessonRevision, lang, answer, level, attempt_id: attemptId })
+api.tutorTurn = ({ lessonId, lessonRevision = null, lang, answer, level, attemptId = null, signal }) =>
+  sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lesson_revision: lessonRevision, lang, answer, level, attempt_id: attemptId }, { signal })
 
 // A text spoken by the backend's own voice, for languages the browser cannot speak.
 api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })

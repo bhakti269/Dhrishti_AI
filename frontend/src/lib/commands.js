@@ -1,4 +1,6 @@
-const wake = /^(?:(?:hey|hi|hello|okay),?\s+(?:drishti ai|[dt]?h?r+[aeiou]+s+h?t+h?(?:i|ee|y|ie|e))|(?:हे|हाय|हेलो)\s*दृष्टि|(?:ಹೇ|ಹಾಯ್|ಹಲೋ)\s*ದೃಷ್ಟಿ)(?=$|[\s,.!?])[,\s.!?]*/iu
+import actions from '../../../shared/voice-actions.json'
+
+const wake = /^(?:(?:hey|hi|hello|okay),?\s+(?:drishti ai|dristhi|[dt]?h?r+[aeiou]+s+h?t+h?(?:i|ee|y|ie|e))|(?:हे|हाय|हेलो)\s*दृष्टि|(?:ಹೇ|ಹಾಯ್|ಹಲೋ)\s*ದೃಷ್ಟಿ)(?=$|[\s,.!?])[,\s.!?]*/iu
 
 // What a student can say in Hindi and Kannada for each command. The first phrase
 // is the one the help reads out, so the help can never list a command that is missing.
@@ -72,6 +74,33 @@ function lessonNumber(body) {
   return NUMBERS.get(said) ?? (/^\d+$/.test(said ?? '') ? Number(said) : null)
 }
 
+// The model can only select one non-destructive student action.
+export function inferredAction(result) {
+  if (!actions.includes(result?.action)) return null
+  if (result.action === 'open lesson') {
+    const n = result.lesson
+    return Number.isInteger(n) && n > 0 && n <= 10000 ? 'open lesson ' + n : null
+  }
+  return result.lesson === 0 ? result.action : null
+}
+
+const familiar = new Map([
+  ['play', ['can i hear it', 'can i listen to it', "let's listen to this", 'start that sound thing',
+    'go ahead', 'chalu karo', 'ek baar sunao', 'चालू करो', 'एक बार सुनाओ', 'ಒಮ್ಮೆ ಕೇಳಿಸು']],
+  ['pause', ['wait', 'wait wait', 'hold on', 'pause it', 'stop it', 'ruk jao', 'रुक जाओ', 'ಸ್ವಲ್ಪ ನಿಲ್ಲಿಸಿ']],
+  ['again', ['again', 'repeat that', 'say it again', 'say that again', 'play that again', 'one more time',
+    'can i hear that again', 'फिर से', 'दोबारा', 'फिर सुनाओ', 'phir se', 'dobara', 'ಮತ್ತೊಮ್ಮೆ', 'ಮತ್ತೆ ಹೇಳಿ']],
+  ['previous one', ['the previous one', 'previous one', 'go back one', 'the one before that', 'पिछला वाला', 'pichla wala', 'ಹಿಂದಿನದು']],
+  ['next one', ['the next one', 'next one', 'अगला वाला', 'agla wala', 'ಮುಂದಿನದು']],
+  ['other one', ['the other one', 'no the other one', 'दूसरा वाला', 'ಬೇರೆಯದು']],
+  ['explain that', ['what does that mean', 'what did that mean', 'what was that sound', 'explain that',
+    'explain that in a simpler way', "i didn't understand that", 'इसका मतलब क्या है', 'इसका क्या मतलब है', 'iska matlab kya hai', 'ಅದರ ಅರ್ಥ ಏನು']],
+  ['start over simply', ["i didn't understand anything", 'start from the basics', 'मुझे कुछ समझ नहीं आया', 'ನನಗೆ ಏನೂ ಅರ್ಥವಾಗಲಿಲ್ಲ']],
+  ['slower please', ['a little slower', 'slower', 'slow it down', 'थोड़ा धीरे', 'ಸ್ವಲ್ಪ ನಿಧಾನವಾಗಿ']],
+  ['slow speed', ['धीरे चलाओ', 'ನಿಧಾನವಾಗಿ ಪ್ಲೇ ಮಾಡಿ']],
+  ['hint', ['give me a clue', 'can i get a hint', 'थोड़ा इशारा दो', 'ಒಂದು ಸುಳಿವು ಕೊಡಿ']],
+].flatMap(([action, phrases]) => phrases.map(text => [fold(text), action])))
+
 // Speech services often mishear the name ("interesting repeat question"). These
 // commands change nothing a student could lose, so they work after a misheard name.
 const SAFE = new Set(['play', 'pause', 'next', 'previous', 'first', 'last', 'help', 'hint', 'describe graph',
@@ -102,7 +131,9 @@ export function command(text, active) {
   const body = input.slice(prefix?.[0].length || 0).trim()
   const found = { wake: Boolean(prefix), value: undefined }
   const spoken = fold(body)
-  const known = ACTIONS.get(spoken)
+  const polite = spoken.replace(/’/g, "'").replace(/[,，]/g, '').replace(/^please /, '').replace(/ please$/, '')
+  const known = ACTIONS.get(spoken) || familiar.get(polite) ||
+    (['play', 'stop', 'pause', 'resume', 'stop listening'].includes(polite) ? polite : null)
   if (known) return { ...found, action: known }
   const lesson = lessonNumber(spoken)
   if (lesson) return { ...found, action: `open lesson ${lesson}` }
@@ -202,7 +233,16 @@ export function meaning(text) {
 const list = (lang) => Object.values(PHRASES[lang]).map(([phrase]) => phrase).join(', ')
 export const ALL_COMMANDS = 'Say keyboard shortcuts, focus player, repeat, read feedback, play, pause, describe graph, repeat question, first, next, previous, last, mark start, mark end, replay section, slow speed, normal speed, table mode, sound mode, voice on, voice off, English, Hindi, Kannada, list lessons, open lesson two, next lesson, previous lesson, start practice, skip practice, read instructions, try step, next step, previous step, finish practice, exit practice, hint, compare, dictate answer, read answer, clear answer, submit answer, save final answer, close assistant or stop listening. Say answer followed by your words to draft a response.'
 export const HELP = {
-  en: 'You can say: play, stop, describe graph, repeat question, next, previous, next graph, or hint. To answer, just say your answer, then say submit answer. To finish, say stop listening. For the full list, say all commands.',
-  hi: `आप ये कह सकते हैं: ${list('hi')}। कोई पाठ खोलने के लिए “पाठ दो” कहिए। उत्तर लिखवाने के लिए “उत्तर” कहकर अपनी बात बोलिए।`,
-  kn: `ನೀವು ಹೀಗೆ ಹೇಳಬಹುದು: ${list('kn')}. ಪಾಠ ತೆರೆಯಲು “ಪಾಠ ಎರಡು” ಎಂದು ಹೇಳಿ. ಉತ್ತರ ಬರೆಸಲು “ಉತ್ತರ” ಎಂದು ಹೇಳಿ ನಿಮ್ಮ ಮಾತು ಹೇಳಿ.`,
+  en: 'Try “again”, “the previous one” or “what does that mean?”. Say play, stop, describe graph, repeat question, next, previous or hint. Say “answer” followed by your words, then “submit answer”. Say “all commands” for the full list.',
+  hi: `“फिर से”, “पिछला वाला” या “इसका मतलब क्या है” कहिए। आप ये कह सकते हैं: ${list('hi')}। कोई पाठ खोलने के लिए “पाठ दो” कहिए। उत्तर लिखवाने के लिए “उत्तर” कहकर अपनी बात बोलिए।`,
+  kn: `“ಮತ್ತೊಮ್ಮೆ”, “ಹಿಂದಿನದು” ಅಥವಾ “ಅದರ ಅರ್ಥ ಏನು” ಎನ್ನಿ. ನೀವು ಹೀಗೆ ಹೇಳಬಹುದು: ${list('kn')}. ಪಾಠ ತೆರೆಯಲು “ಪಾಠ ಎರಡು” ಎಂದು ಹೇಳಿ. ಉತ್ತರ ಬರೆಸಲು “ಉತ್ತರ” ಎಂದು ಹೇಳಿ ನಿಮ್ಮ ಮಾತು ಹೇಳಿ.`,
+}
+
+// Only unambiguous controls may intercept a free-form tutor question.
+export function chatAction(text) {
+  const { action } = command(text, true)
+  if (['end chat', 'stop chat', 'stop listening', 'end live chat', 'stop live chat', 'close assistant'].includes(action)) return 'end'
+  if (['pause', 'stop'].includes(action) || /^(?:(?:can|could) you )?(?:please )?(?:pause|stop) (?:the )?(?:graph |audio )?playback(?: please)?$/.test(action)) return 'pause'
+  if (action === 'resume') return 'play'
+  return meaning(action) ?? action
 }

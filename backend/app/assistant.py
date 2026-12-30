@@ -15,6 +15,7 @@ The teacher's question is never answered here. Anything that asks why, when,
 where, or about speed goes to the tutor, which guides with hints.
 """
 
+import random
 import re
 import unicodedata
 from typing import Literal
@@ -191,10 +192,10 @@ def reading_reply(lesson: Lesson, x: float, lang: str) -> str:
     if before and after:
         a, b = _at(lesson, before[-1], lang), _at(lesson, after[0], lang)
         if lang == "hi":
-            return f"{here} कोई रीडिंग नहीं है। सबसे पास की रीडिंग {a} और {b} हैं। तीर वाली कुंजियों से उन्हें सुनिए।"
+            return f"{here} कोई रीडिंग नहीं है। सबसे पास की रीडिंग {a} और {b} हैं। पूछिए, “{a} रीडिंग क्या है?”"
         if lang == "kn":
-            return f"{here} ರೀಡಿಂಗ್ ಇಲ್ಲ. ಹತ್ತಿರದ ರೀಡಿಂಗ್ ಇರುವುದು {a} ಮತ್ತು {b}. ಬಾಣದ ಕೀಗಳಿಂದ ಅವನ್ನು ಕೇಳಿ."
-        return f"There is no reading {here}. The nearest readings are {a} and {b}. Use the arrow keys to hear them."
+            return f"{here} ರೀಡಿಂಗ್ ಇಲ್ಲ. ಹತ್ತಿರದ ರೀಡಿಂಗ್ ಇರುವುದು {a} ಮತ್ತು {b}. “{a} ರೀಡಿಂಗ್ ಎಷ್ಟು?” ಎಂದು ಕೇಳಿ."
+        return f"There is no reading {here}. The nearest readings are {a} and {b}. Try asking “What is the reading {a}?”"
     first, last = _at(lesson, points[0].x, lang), _at(lesson, points[-1].x, lang)
     if lang == "hi":
         return f"{here} कोई रीडिंग नहीं है। पहली रीडिंग {first} है और आख़िरी {last}।"
@@ -319,11 +320,43 @@ def off_topic_reply(lesson: Lesson, lang: str) -> str:
 # ----- What tutor.py calls -----
 
 
+_RANDOM_READING = _nfc(
+    r"(?:(?:please |can you |could you )*(?:give me |tell me |read |pick |show me |can i get )?"
+    r"(?:a |any |one |another )*(?:random |arbitrary |sample |single )?(?:graph )?(?:reading|(?:data )?point)(?: please)?)"
+    r"|(?:मुझे )?(?:कोई |एक )+रीडिंग (?:बताओ|बताइए)|ಒಂದು ರೀಡಿಂಗ್ ಹೇಳಿ"
+)
+
+
+def _short_reading(lesson: Lesson, said: str) -> float | None:
+    """An explicit x lookup or a short follow-up in the displayed x unit."""
+    unit = _unit_pattern(lesson.x_axis.unit)
+    match = re.fullmatch(
+        rf"(?:what about|how about|and at|at|(?:(?:what is|what's|tell me|give me|read) )?"
+        rf"(?:the )?(?:reading|value|distance) (?:at|for))\s+([\w.]+)(?:\s*(?:{unit}))?",
+        said,
+    )
+    if not match:
+        return None
+    value = match[1]
+    if value in NUMBER_WORDS:
+        return NUMBER_WORDS[value]
+    return float(value) if re.fullmatch(r"\d+(?:\.\d+)?", value) else None
+
+
 def quick_reply(lesson: Lesson, text: str, lang: str) -> tuple[Kind, str] | None:
     """A reply to a clear direct question, or None when the tutor should take it."""
     said = _clean(text)
     if not said:
         return None
+    short = said.rstrip("?!.,। ")
+    if _RANDOM_READING.fullmatch(short):
+        eligible = [p.x for p in lesson.points if not _is_teachers_question(lesson, p.x)]
+        if eligible:
+            return "reading", reading_reply(lesson, random.choice(eligible), lang)
+        return None
+    x = _short_reading(lesson, short)
+    if x is not None and not _is_teachers_question(lesson, x):
+        return "reading", reading_reply(lesson, x, lang)
     if ASKS_WHO.search(said):
         return "controls", about(lang)
     if ASKS_HOW.search(said) and (reply := control_reply(said, lang)):

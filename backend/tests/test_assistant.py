@@ -204,3 +204,27 @@ def test_a_number_in_wrong_time_units_is_not_a_direct_lookup():
     assert quick_reply(BUS_A, "What is the distance at 4 seconds?", "en") is None
     reply = fake_tutor(answer(asks="reading")).turn(BUS_A, req("What is the distance at 4 seconds?"))
     assert "At 4 minutes" not in reply.reply
+
+
+@pytest.mark.parametrize("text", ["What about four?", "Reading at 4", "at four minutes", "How about 4 minutes?"])
+def test_short_spoken_lookup(text):
+    reply = OfflineTutor().turn(BUS_A, req(text))
+    assert reply.kind == "reading"
+    assert reply.reply == "At 4 minutes the distance is 2 kilometres."
+
+
+@pytest.mark.parametrize("text", ["reading at 4 seconds", "what about 4 km?", "what about speed at 4?", "at 4 and 7"])
+def test_short_lookup_does_not_guess(text):
+    assert quick_reply(BUS_A, text, "en") is None
+
+
+def test_random_reading_uses_only_allowed_points(monkeypatch):
+    lesson = BUS_A.model_copy(update={"question": Words(en="What is the distance at 4 minutes?", hi="")})
+    def choose(options):
+        assert 4 not in options
+        assert 2 in options
+        return 2
+    monkeypatch.setattr("app.assistant.random.choice", choose)
+    for text in ("Give me a random reading.", "any reading", "Can you read a random point?", "कोई रीडिंग बताओ"):
+        assert quick_reply(lesson, text, "en") == ("reading", "At 2 minutes the distance is 1 kilometre.")
+    assert quick_reply(lesson, "What about four?", "en") is None

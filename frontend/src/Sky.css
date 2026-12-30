@@ -81,3 +81,12 @@ button.launcher:hover:not(:disabled) { background:linear-gradient(120deg,#025c94
   .topbar .language span { position:absolute; clip-path:inset(100%) }
   .readings td,.readings th { padding:7px }
 }
+
+.app .tutor.floating .robot { width:3.5rem; height:auto; margin-bottom:.5rem }
+.live-chat { clear:both; margin-block:.65rem; padding:.75rem; border:1px solid currentColor; border-radius:1rem; background:color-mix(in srgb,var(--brand) 6%,transparent) }
+.live-actions { display:flex; flex-wrap:wrap; gap:.5rem }
+.live-toggle { flex:1 1 auto }
+.live-chat .hint-text { margin:.5rem 0 0; font-size:.93em; line-height:1.4 }
+.live-status { display:flex; align-items:center; gap:.55rem; font-weight:700; margin-top:.6rem }
+.live-status::before { content:""; width:.65rem; height:.65rem; background:#008057; border-radius:50%; box-shadow:0 0 0 4px #00805720 }
+.turns .live-partial { border:1px dashed currentColor }

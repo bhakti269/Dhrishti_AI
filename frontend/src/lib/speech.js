@@ -11,6 +11,7 @@ let onlineFailed = false
 let backendFailed = false
 let backendVoices = [] // languages the backend can speak, e.g. ['kn']
 let playing = null // the backend's sound that is playing now
+let preparing = false
 let newest = 0 // only the newest message may speak
 
 function supported() {
@@ -51,12 +52,15 @@ function pickVoice(lang) {
 
 // onEnd (optional) runs when the voice has finished speaking.
 // onFail (optional) runs instead when no voice could speak this language.
-export function speak(text, lang, { onEnd, onFail } = {}) {
+export function speak(text, lang, { onEnd, onFail, rate = 0.95 } = {}) {
   stopSpeaking()
   const mine = newest
   const voice = pickVoice(lang)
   if (!voice && backendSpeaks(lang)) {
-    speakFromBackend(text, lang, mine, { onEnd, onFail })
+    preparing = true
+    speakFromBackend(text, lang, mine, { onEnd, onFail, rate }).finally(() => {
+      if (mine === newest) preparing = false
+    })
     return
   }
   if (!supported()) {
@@ -66,7 +70,7 @@ export function speak(text, lang, { onEnd, onFail } = {}) {
   const utterance = new SpeechSynthesisUtterance(text)
   if (voice) utterance.voice = voice
   utterance.lang = `${lang}-IN`
-  utterance.rate = 0.95
+  utterance.rate = rate
   if (onEnd) utterance.onend = onEnd
   utterance.onerror = (event) => {
     // "interrupted" and "canceled" mean a newer message took over.
@@ -75,7 +79,7 @@ export function speak(text, lang, { onEnd, onFail } = {}) {
     if (voice && !voice.localService && !onlineFailed) {
       onlineFailed = true
       if (hasVoice(lang)) {
-        speak(text, lang, { onEnd, onFail }) // once more, with another voice
+        speak(text, lang, { onEnd, onFail, rate }) // once more, with another voice
         return
       }
     }
@@ -86,10 +90,11 @@ export function speak(text, lang, { onEnd, onFail } = {}) {
 }
 
 // Play one sound; the promise ends when the sound does.
-function playToEnd(sound) {
+function playToEnd(sound, rate) {
   const url = URL.createObjectURL(sound)
   return new Promise((resolve, reject) => {
     playing = new Audio(url)
+    playing.playbackRate = rate / 0.95
     playing.onended = resolve
     playing.onerror = () => reject(new Error('the sound could not be played'))
     playing.play().catch(reject)
@@ -98,7 +103,7 @@ function playToEnd(sound) {
 
 // Sentence by sentence, so a long message starts quickly: the next sentence
 // is made while this one is spoken.
-async function speakFromBackend(text, lang, mine, { onEnd, onFail }) {
+async function speakFromBackend(text, lang, mine, { onEnd, onFail, rate }) {
   const sentences = text.split(/(?<=[.?!।])\s+/).filter((s) => s.trim())
   const make = (i) => {
     const sound = i < sentences.length ? api.speech(sentences[i], lang) : null
@@ -111,7 +116,7 @@ async function speakFromBackend(text, lang, mine, { onEnd, onFail }) {
       const sound = await next
       if (mine !== newest) return // a newer message took over while we waited
       next = make(i + 1)
-      await playToEnd(sound)
+      await playToEnd(sound, rate)
       if (mine !== newest) return
     }
     onEnd?.()
@@ -125,6 +130,7 @@ async function speakFromBackend(text, lang, mine, { onEnd, onFail }) {
 }
 
 export function stopSpeaking() {
+  preparing = false
   newest += 1
   playing?.pause()
   playing = null
@@ -132,5 +138,5 @@ export function stopSpeaking() {
 }
 
 export function isSpeaking() {
-  return Boolean((playing && !playing.paused) || (supported() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)))
+  return Boolean(preparing || (playing && !playing.paused) || (supported() && (window.speechSynthesis.speaking || window.speechSynthesis.pending)))
 }

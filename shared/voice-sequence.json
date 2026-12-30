@@ -1,0 +1,7 @@
+{
+  "maximum": 6,
+  "firstOnly": ["open lesson", "next lesson", "previous lesson"],
+  "allowed": ["describe graph", "repeat question", "table mode", "sound mode",
+              "play", "first", "last", "next", "previous", "slow speed", "normal speed"],
+  "lastOnly": ["hint"]
+}
