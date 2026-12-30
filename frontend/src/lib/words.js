@@ -9,10 +9,10 @@ export const LANGUAGES = [
 
 // UI[lang].keys in the groups the page shows: the group's title and which keys.
 export const KEY_GROUPS = [
-  { title: 'groupListen', from: 0, to: 4 }, // Space ... Home / End
-  { title: 'groupSection', from: 4, to: 6 }, // [ and ], R
-  { title: 'groupSettings', from: 6, to: 10 }, // S, L, V, T
-  { title: 'tutorTitle', from: 10, to: 14 }, // A, M, H, C
+  { title: 'groupListen', from: 0, to: 6 }, // Space, I, Q, N ... Home / End
+  { title: 'groupSection', from: 6, to: 8 }, // [ and ], R
+  { title: 'groupSettings', from: 8, to: 12 }, // S, L, V, T
+  { title: 'tutorTitle', from: 12, to: 18 }, // A, M, H, C, F, J
 ]
 
 export function nextLanguage(lang) {
@@ -98,6 +98,12 @@ export function describeGraph(graph, lang) {
   )
 }
 
+// Every key and what it does, with words for the keys a voice cannot read, such as arrows.
+export function describeKeys(lang) {
+  const { keys, keyNames } = UI[lang]
+  return keys.map(([key, what]) => `${(key.length > 1 && keyNames[key[0]]) || key}: ${what}.`).join(' ')
+}
+
 // Table mode reads every reading in one go, like a spoken data table.
 export function describeTable(graph, lang) {
   const rows = graph.points.map((p) => describePoint(p, graph, lang))
@@ -128,6 +134,14 @@ export const UI = {
     voiceOn: 'App voice: on',
     voiceOff: 'App voice: off (screen reader)',
     welcome: 'Press I to hear the graph information, then Space to play.',
+    startHint: 'Cannot see the screen? Press any key, and the app will tell you how to start.',
+    spokenWelcome: (question) => `Welcome to Drishti AI. To use your voice, press F twice. F is on the left of the middle row of letters, and has a small raised line. To hear all the keys, press J, the other key with a raised line. Your question is: ${question} Press I to hear about the graph, Space to play it, and A to answer. If you use a screen reader, press V to turn my voice off.`,
+    keyNames: { '←': 'Left and right arrows', '[': 'Left and right square brackets', H: 'Home and End' },
+    answerHelp: 'Answer box. Type your answer, then press Enter. To speak it instead, press Escape, then M.',
+    draftSays: (text) => `It says: ${text}`,
+    backAtGraph: 'Back at the graph.',
+    noControlName: 'This button cannot be read aloud in your language on this device. Press L to change the language.',
+    roles: { button: 'Button', link: 'Link', list: 'List. Use the up and down arrows to change it', box: 'Text box', ticked: 'Ticked', notTicked: 'Not ticked', open: 'Open. Press Enter to close', closed: 'Closed. Press Enter to open' },
     playing: 'Playing.',
     paused: 'Paused.',
     end: 'End of the graph.',
@@ -183,6 +197,7 @@ export const UI = {
     micBlocked: 'The microphone is blocked. Allow it in the browser (the icon at the left of the address bar), or type your answer. Voice typing works in Chrome or Edge.',
     noMic: 'No microphone was found. Plug one in, or type your answer.',
     transcriptionFailed: 'Drishti could not transcribe the clip. Check the backend and try again.',
+    micStuck: 'The browser could not open the microphone. Restart the computer, then press F twice. You can still use all the keys.',
     listenNetwork: 'Browser speech is unavailable. Open Voice controls to check offline speech or configured alternatives. You can also use device dictation.',
     listenLanguage: 'This browser cannot do voice typing in this language. Please type your answer.',
     noSpeech: 'I did not hear anything. Try again, or type your answer.',
@@ -229,6 +244,8 @@ export const UI = {
     keys: [
       ['Space', 'Play or pause the whole graph'],
       ['I', 'Hear the graph information'],
+      ['Q', 'Hear the question again'],
+      ['N', 'Next graph'],
       ['← →', 'Step to the previous or next reading'],
       ['Home / End', 'First or last reading'],
       ['[ and ]', 'Mark the start and end of a section'],
@@ -241,6 +258,8 @@ export const UI = {
       ['M', 'Speak your answer or question (press again to stop)'],
       ['H', 'Ask the assistant for a hint'],
       ['C', 'Hear a steady version to compare, when the assistant offers it'],
+      ['F', 'Hands-free: use your voice instead of keys'],
+      ['J', 'Hear all the keys'],
     ],
   },
   hi: {
@@ -264,6 +283,14 @@ export const UI = {
     voiceOn: 'ऐप की आवाज़: चालू',
     voiceOff: 'ऐप की आवाज़: बंद (स्क्रीन रीडर)',
     welcome: 'ग्राफ़ की जानकारी के लिए I दबाएँ, फिर चलाने के लिए Space दबाएँ।',
+    startHint: 'स्क्रीन नहीं देख सकते? कोई भी कुंजी दबाइए, ऐप बताएगा कि शुरुआत कैसे करें।',
+    spokenWelcome: (question) => `दृष्टि AI में आपका स्वागत है। अपनी आवाज़ से चलाने के लिए F दो बार दबाइए। F अक्षरों की बीच वाली पंक्ति में बाईं ओर है, और उस पर छोटी उभरी हुई रेखा है। सभी कुंजियाँ सुनने के लिए J दबाइए, उस पर भी उभरी हुई रेखा है। आपका सवाल है: ${question} ग्राफ़ की जानकारी के लिए I, ग्राफ़ चलाने के लिए Space, और उत्तर देने के लिए A दबाइए। अगर आप स्क्रीन रीडर इस्तेमाल करते हैं, तो मेरी आवाज़ बंद करने के लिए V दबाइए।`,
+    keyNames: { '←': 'बायाँ और दायाँ तीर', '[': 'बायाँ और दायाँ चौकोर कोष्ठक', H: 'Home और End' },
+    answerHelp: 'उत्तर वाला बॉक्स। अपना उत्तर लिखिए, फिर Enter दबाइए। बोलकर उत्तर देने के लिए Escape दबाइए, फिर M।',
+    draftSays: (text) => `इसमें लिखा है: ${text}`,
+    backAtGraph: 'ग्राफ़ पर वापस।',
+    noControlName: 'यह डिवाइस इस बटन को आपकी भाषा में नहीं पढ़ सकता। भाषा बदलने के लिए L दबाइए।',
+    roles: { button: 'बटन', link: 'लिंक', list: 'सूची। बदलने के लिए ऊपर और नीचे तीर दबाइए', box: 'लिखने का बॉक्स', ticked: 'चुना हुआ', notTicked: 'चुना हुआ नहीं', open: 'खुला है। बंद करने के लिए Enter दबाइए', closed: 'बंद है। खोलने के लिए Enter दबाइए' },
     playing: 'चल रहा है।',
     paused: 'रुका हुआ।',
     end: 'ग्राफ़ समाप्त।',
@@ -315,6 +342,7 @@ export const UI = {
     micBlocked: 'माइक्रोफ़ोन बंद है। ब्राउज़र में अनुमति दीजिए (पता-पट्टी के बाईं ओर का निशान), या उत्तर लिखिए। बोलकर लिखना Chrome या Edge में काम करता है।',
     noMic: 'कोई माइक्रोफ़ोन नहीं मिला। माइक्रोफ़ोन लगाइए, या उत्तर लिखिए।',
     transcriptionFailed: 'आवाज़ को लिख नहीं सके। सर्वर जाँचें और फिर प्रयास करें।',
+    micStuck: 'ब्राउज़र माइक्रोफ़ोन नहीं खोल पाया। कंप्यूटर को रीस्टार्ट कीजिए, फिर F दो बार दबाइए। सभी कुंजियाँ अब भी काम करती हैं।',
     listenNetwork: 'आवाज़ सेवा उपलब्ध नहीं है। “आवाज़ से नियंत्रण” में ऑफ़लाइन विकल्प देखें या डिवाइस पर बोलकर लिखें।',
     listenLanguage: 'यह ब्राउज़र इस भाषा में बोलकर लिखना नहीं कर सकता। कृपया उत्तर लिखिए।',
     noSpeech: 'कुछ सुनाई नहीं दिया। फिर से कोशिश कीजिए, या उत्तर लिखिए।',
@@ -361,6 +389,8 @@ export const UI = {
     keys: [
       ['Space', 'पूरा ग्राफ़ चलाएँ या रोकें'],
       ['I', 'ग्राफ़ की जानकारी सुनें'],
+      ['Q', 'सवाल फिर से सुनें'],
+      ['N', 'अगला ग्राफ़'],
       ['← →', 'पिछली या अगली रीडिंग'],
       ['Home / End', 'पहली या आख़िरी रीडिंग'],
       ['[ और ]', 'हिस्से की शुरुआत और अंत चिह्नित करें'],
@@ -373,6 +403,8 @@ export const UI = {
       ['M', 'अपना उत्तर या सवाल बोलिए (रोकने के लिए फिर दबाएँ)'],
       ['H', 'असिस्टेंट से संकेत माँगें'],
       ['C', 'तुलना के लिए एक-सी दर वाला रूप सुनें, जब असिस्टेंट सुझाए'],
+      ['F', 'कुंजियों की जगह अपनी आवाज़ से चलाएँ'],
+      ['J', 'सभी कुंजियों के बारे में सुनें'],
     ],
   },
   // Written by Claude; a Kannada reader should check it before students use it.
@@ -397,6 +429,14 @@ export const UI = {
     voiceOn: 'ಆ್ಯಪ್ ಧ್ವನಿ: ಆನ್',
     voiceOff: 'ಆ್ಯಪ್ ಧ್ವನಿ: ಆಫ್ (ಸ್ಕ್ರೀನ್ ರೀಡರ್)',
     welcome: 'ಗ್ರಾಫ್ ಮಾಹಿತಿ ಕೇಳಲು I ಒತ್ತಿ, ನಂತರ ಪ್ಲೇ ಮಾಡಲು Space ಒತ್ತಿ.',
+    startHint: 'ಪರದೆ ಕಾಣುತ್ತಿಲ್ಲವೇ? ಯಾವುದೇ ಕೀ ಒತ್ತಿ, ಹೇಗೆ ಪ್ರಾರಂಭಿಸಬೇಕೆಂದು ಆ್ಯಪ್ ಹೇಳುತ್ತದೆ.',
+    spokenWelcome: (question) => `ದೃಷ್ಟಿ AI ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ಧ್ವನಿ ಬಳಸಲು F ಅನ್ನು ಎರಡು ಬಾರಿ ಒತ್ತಿ. F ಅಕ್ಷರಗಳ ಮಧ್ಯದ ಸಾಲಿನಲ್ಲಿ ಎಡಭಾಗದಲ್ಲಿದೆ, ಅದರ ಮೇಲೆ ಚಿಕ್ಕ ಉಬ್ಬು ಗೆರೆ ಇದೆ. ಎಲ್ಲಾ ಕೀಗಳ ಬಗ್ಗೆ ಕೇಳಲು J ಒತ್ತಿ, ಅದರ ಮೇಲೂ ಉಬ್ಬು ಗೆರೆ ಇದೆ. ನಿಮ್ಮ ಪ್ರಶ್ನೆ: ${question} ಗ್ರಾಫ್ ಮಾಹಿತಿಗೆ I, ಗ್ರಾಫ್ ಪ್ಲೇ ಮಾಡಲು Space, ಉತ್ತರಿಸಲು A ಒತ್ತಿ. ನೀವು ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಬಳಸುತ್ತಿದ್ದರೆ, ನನ್ನ ಧ್ವನಿ ಆಫ್ ಮಾಡಲು V ಒತ್ತಿ.`,
+    keyNames: { '←': 'ಎಡ ಮತ್ತು ಬಲ ಬಾಣದ ಕೀ', '[': 'ಎಡ ಮತ್ತು ಬಲ ಚೌಕ ಆವರಣ', H: 'Home ಮತ್ತು End' },
+    answerHelp: 'ಉತ್ತರದ ಬಾಕ್ಸ್. ನಿಮ್ಮ ಉತ್ತರ ಬರೆದು Enter ಒತ್ತಿ. ಮಾತಿನಲ್ಲಿ ಹೇಳಲು Escape ಒತ್ತಿ, ನಂತರ M ಒತ್ತಿ.',
+    draftSays: (text) => `ಇದರಲ್ಲಿ ಹೀಗಿದೆ: ${text}`,
+    backAtGraph: 'ಮತ್ತೆ ಗ್ರಾಫ್‌ಗೆ ಬಂದಿದ್ದೀರಿ.',
+    noControlName: 'ಈ ಸಾಧನ ಈ ಬಟನ್ ಅನ್ನು ನಿಮ್ಮ ಭಾಷೆಯಲ್ಲಿ ಓದಲು ಸಾಧ್ಯವಿಲ್ಲ. ಭಾಷೆ ಬದಲಿಸಲು L ಒತ್ತಿ.',
+    roles: { button: 'ಬಟನ್', link: 'ಲಿಂಕ್', list: 'ಪಟ್ಟಿ. ಬದಲಿಸಲು ಮೇಲಿನ ಮತ್ತು ಕೆಳಗಿನ ಬಾಣದ ಕೀ ಒತ್ತಿ', box: 'ಬರೆಯುವ ಬಾಕ್ಸ್', ticked: 'ಆಯ್ಕೆಯಾಗಿದೆ', notTicked: 'ಆಯ್ಕೆಯಾಗಿಲ್ಲ', open: 'ತೆರೆದಿದೆ. ಮುಚ್ಚಲು Enter ಒತ್ತಿ', closed: 'ಮುಚ್ಚಿದೆ. ತೆರೆಯಲು Enter ಒತ್ತಿ' },
     playing: 'ಪ್ಲೇ ಆಗುತ್ತಿದೆ.',
     paused: 'ನಿಲ್ಲಿಸಲಾಗಿದೆ.',
     end: 'ಗ್ರಾಫ್ ಮುಗಿಯಿತು.',
@@ -450,6 +490,7 @@ export const UI = {
     micBlocked: 'ಮೈಕ್ರೊಫೋನ್‌ಗೆ ಅನುಮತಿ ಇಲ್ಲ. ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಅನುಮತಿ ಕೊಡಿ (ವಿಳಾಸ ಪಟ್ಟಿಯ ಎಡಭಾಗದ ಚಿಹ್ನೆ), ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ. ಮಾತಿನಿಂದ ಬರೆಯುವುದು Chrome ಅಥವಾ Edge ನಲ್ಲಿ ಕೆಲಸ ಮಾಡುತ್ತದೆ.',
     noMic: 'ಮೈಕ್ರೊಫೋನ್ ಸಿಗಲಿಲ್ಲ. ಒಂದನ್ನು ಜೋಡಿಸಿ, ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
     transcriptionFailed: 'ಧ್ವನಿಯನ್ನು ಬರೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸರ್ವರ್ ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+    micStuck: 'ಬ್ರೌಸರ್‌ಗೆ ಮೈಕ್ರೊಫೋನ್ ತೆರೆಯಲು ಆಗಲಿಲ್ಲ. ಕಂಪ್ಯೂಟರ್ ಅನ್ನು ರೀಸ್ಟಾರ್ಟ್ ಮಾಡಿ, ನಂತರ F ಅನ್ನು ಎರಡು ಬಾರಿ ಒತ್ತಿ. ಎಲ್ಲಾ ಕೀಗಳು ಈಗಲೂ ಕೆಲಸ ಮಾಡುತ್ತವೆ.',
     listenNetwork: 'ಧ್ವನಿ ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ. “ಧ್ವನಿ ನಿಯಂತ್ರಣಗಳು” ನಲ್ಲಿ ಆಫ್‌ಲೈನ್ ಆಯ್ಕೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
     listenLanguage: 'ಈ ಬ್ರೌಸರ್ ಈ ಭಾಷೆಯಲ್ಲಿ ಮಾತಿನಿಂದ ಬರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
     noSpeech: 'ಏನೂ ಕೇಳಿಸಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ, ಅಥವಾ ಉತ್ತರವನ್ನು ಬರೆಯಿರಿ.',
@@ -496,6 +537,8 @@ export const UI = {
     keys: [
       ['Space', 'ಇಡೀ ಗ್ರಾಫ್ ಪ್ಲೇ ಮಾಡಿ ಅಥವಾ ನಿಲ್ಲಿಸಿ'],
       ['I', 'ಗ್ರಾಫ್ ಮಾಹಿತಿ ಕೇಳಿ'],
+      ['Q', 'ಪ್ರಶ್ನೆ ಮತ್ತೆ ಕೇಳಿ'],
+      ['N', 'ಮುಂದಿನ ಗ್ರಾಫ್'],
       ['← →', 'ಹಿಂದಿನ ಅಥವಾ ಮುಂದಿನ ರೀಡಿಂಗ್'],
       ['Home / End', 'ಮೊದಲ ಅಥವಾ ಕೊನೆಯ ರೀಡಿಂಗ್'],
       ['[ ಮತ್ತು ]', 'ಭಾಗದ ಆರಂಭ ಮತ್ತು ಅಂತ್ಯ ಗುರುತಿಸಿ'],
@@ -508,6 +551,8 @@ export const UI = {
       ['M', 'ನಿಮ್ಮ ಉತ್ತರ ಅಥವಾ ಪ್ರಶ್ನೆಯನ್ನು ಹೇಳಿ (ನಿಲ್ಲಿಸಲು ಮತ್ತೆ ಒತ್ತಿ)'],
       ['H', 'ಸಹಾಯಕನಿಂದ ಸುಳಿವು ಕೇಳಿ'],
       ['C', 'ಸಹಾಯಕ ಸೂಚಿಸಿದಾಗ, ಹೋಲಿಸಲು ಒಂದೇ ದರದ ರೂಪವನ್ನು ಕೇಳಿ'],
+      ['F', 'ಕೀಗಳ ಬದಲು ನಿಮ್ಮ ಧ್ವನಿಯಿಂದ ನಿಯಂತ್ರಿಸಿ'],
+      ['J', 'ಎಲ್ಲಾ ಕೀಗಳ ಬಗ್ಗೆ ಕೇಳಿ'],
     ],
   },
 }
@@ -516,6 +561,9 @@ export const UI = {
 export const TOUCH = {
   en: {
     welcome: 'Tap Graph info to hear about the graph, then tap Play.',
+    startHint: 'Cannot see the screen? Tap an empty place, and the app will tell you how to start.',
+    spokenWelcome: (question) => `Welcome to Drishti AI. Here you can listen to a graph and answer a question about it. The question is: ${question} To find the buttons without seeing them, turn on your phone's screen reader. It is called TalkBack or VoiceOver. Then turn my voice off with the App voice button.`,
+    answerHelp: 'Answer box. Type or speak your answer, then use the Send button.',
     replyOnScreen: 'The reply is on the screen, but this device cannot speak that language now. You can change the language at the top.',
     youSaid: (text) => `You said: ${text}. Tap Send, or correct it first.`,
     contrastDone: 'End of the steady version. Tap Play to hear the real graph again.',
@@ -524,6 +572,9 @@ export const TOUCH = {
   },
   hi: {
     welcome: 'ग्राफ़ के बारे में सुनने के लिए “ग्राफ़ जानकारी” पर टैप करें, फिर “चलाएँ” पर।',
+    startHint: 'स्क्रीन नहीं देख सकते? किसी खाली जगह पर टैप कीजिए, ऐप बताएगा कि शुरुआत कैसे करें।',
+    spokenWelcome: (question) => `दृष्टि AI में आपका स्वागत है। यहाँ आप ग्राफ़ सुनकर उसके बारे में सवाल का उत्तर दे सकते हैं। सवाल है: ${question} बिना देखे बटन ढूँढने के लिए फ़ोन का स्क्रीन रीडर चालू कीजिए। उसका नाम TalkBack या VoiceOver है। फिर ऐप की आवाज़ वाले बटन से मेरी आवाज़ बंद कीजिए।`,
+    answerHelp: 'उत्तर वाला बॉक्स। अपना उत्तर लिखिए या बोलिए, फिर “भेजें” बटन दबाइए।',
     replyOnScreen: 'जवाब स्क्रीन पर है, पर यह डिवाइस अभी यह भाषा नहीं बोल सकता। भाषा ऊपर से बदल सकते हैं।',
     youSaid: (text) => `आपने कहा: ${text}। “भेजें” पर टैप कीजिए, या पहले उसे ठीक कीजिए।`,
     contrastDone: 'एक-सी दर वाला रूप समाप्त। असली ग्राफ़ फिर से सुनने के लिए “चलाएँ” पर टैप कीजिए।',
@@ -532,6 +583,9 @@ export const TOUCH = {
   },
   kn: {
     welcome: 'ಗ್ರಾಫ್ ಬಗ್ಗೆ ಕೇಳಲು “ಗ್ರಾಫ್ ಮಾಹಿತಿ” ಟ್ಯಾಪ್ ಮಾಡಿ, ನಂತರ “ಪ್ಲೇ ಮಾಡಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.',
+    startHint: 'ಪರದೆ ಕಾಣುತ್ತಿಲ್ಲವೇ? ಖಾಲಿ ಜಾಗದಲ್ಲಿ ಟ್ಯಾಪ್ ಮಾಡಿ, ಹೇಗೆ ಪ್ರಾರಂಭಿಸಬೇಕೆಂದು ಆ್ಯಪ್ ಹೇಳುತ್ತದೆ.',
+    spokenWelcome: (question) => `ದೃಷ್ಟಿ AI ಗೆ ಸ್ವಾಗತ. ಇಲ್ಲಿ ನೀವು ಗ್ರಾಫ್ ಕೇಳಿ, ಅದರ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸಬಹುದು. ಪ್ರಶ್ನೆ: ${question} ನೋಡದೆ ಬಟನ್‌ಗಳನ್ನು ಹುಡುಕಲು, ಫೋನ್‌ನ ಸ್ಕ್ರೀನ್ ರೀಡರ್ ಆನ್ ಮಾಡಿ. ಅದರ ಹೆಸರು TalkBack ಅಥವಾ VoiceOver. ನಂತರ ಆ್ಯಪ್ ಧ್ವನಿ ಬಟನ್‌ನಿಂದ ನನ್ನ ಧ್ವನಿ ಆಫ್ ಮಾಡಿ.`,
+    answerHelp: 'ಉತ್ತರದ ಬಾಕ್ಸ್. ನಿಮ್ಮ ಉತ್ತರ ಬರೆಯಿರಿ ಅಥವಾ ಹೇಳಿ, ನಂತರ “ಕಳುಹಿಸಿ” ಬಟನ್ ಒತ್ತಿ.',
     replyOnScreen: 'ಉತ್ತರ ಪರದೆಯ ಮೇಲಿದೆ, ಆದರೆ ಈ ಸಾಧನ ಈಗ ಆ ಭಾಷೆಯನ್ನು ಮಾತನಾಡಲು ಸಾಧ್ಯವಿಲ್ಲ. ಭಾಷೆಯನ್ನು ಮೇಲ್ಭಾಗದಲ್ಲಿ ಬದಲಿಸಬಹುದು.',
     youSaid: (text) => `ನೀವು ಹೇಳಿದ್ದು: ${text}. “ಕಳುಹಿಸಿ” ಟ್ಯಾಪ್ ಮಾಡಿ, ಅಥವಾ ಮೊದಲು ಅದನ್ನು ಸರಿಪಡಿಸಿ.`,
     contrastDone: 'ಒಂದೇ ದರದ ರೂಪ ಮುಗಿಯಿತು. ನಿಜವಾದ ಗ್ರಾಫ್ ಮತ್ತೆ ಕೇಳಲು “ಪ್ಲೇ ಮಾಡಿ” ಟ್ಯಾಪ್ ಮಾಡಿ.',
