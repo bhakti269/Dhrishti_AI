@@ -310,6 +310,10 @@ All the sound is ordinary code, not AI, so it is exact and the same every time.
 
 ## How the AI Voice Assistant works
 
+Run `backend/.venv/bin/python scripts/benchmark_voice.py` from the repository root
+to check voice controls and graph readings. See the [voice benchmark](docs/voice-reliability.md)
+for the baseline, recording instructions and limits of the results.
+
 The student speaks (M key) or types, checks the words, and presses Enter. The assistant replies in the
 chat and aloud, in English, Hindi or Kannada. It does two jobs:
 
@@ -375,6 +379,40 @@ is configured separately. The classifier cannot submit or erase answers, start r
 publish lessons or change accounts. Unclear requests get a prompt to rephrase.
 Classification is off in offline tutor mode, judge mode and pilot sessions.
 
+### A voice-only lesson after activation
+
+On the student page, activate **Start voice lesson** and allow microphone
+access if prompted. Browser or operating system prompts may need touch or
+assistive technology. With hands-free already enabled, say “Hey Drishti,
+start voice lesson”. Leave app voice on for spoken guidance, or use a screen
+reader and headphones. Say “voice on” to restore app speech.
+
+Drishti starts with a sound check. Answer after each spoken prompt. Try “You’re
+speaking a little fast” and then “Yes, I can hear you”. The app adjusts its
+speech for this session only. A screen reader keeps its own speed. If the
+student is new to graphs, Drishti explains the first reading of the selected
+lesson. Otherwise it offers a guided walkthrough. The student can ask for
+a repeat or go straight to a lesson command. Silence does not trigger reminders.
+Recognised setup answers stay out of grading. Other phrases use the usual
+chat routing, which can send them to the tutor.
+
+1. Say “list lessons”. Hear three titles at a time. Say “more lessons”,
+   “previous page” or “open lesson two”.
+2. Say “walk me through this graph”, “pause”, “next reading” or “give me a hint”.
+3. Say “I'm ready to answer”. Wait for the prompt, then speak your answer.
+   Drishti reads it back. Say “try again” to replace it, “clear answer” to
+   discard it, or “submit answer” to send it. “Cancel” during a replacement
+   keeps the previous draft. Outside dictation, ordinary live chat still
+   sends questions and answers automatically.
+4. Say “what next?” for guidance, “my progress” for a count, “next lesson”
+   to continue, or “stop listening” to finish.
+
+Only correct answers with verified evidence count toward completion. Each
+lesson revision counts once in the open student session. The count resets
+when leaving the student page, reloading or changing accounts. It is separate
+from pilot records. Lessons without a supported grading rubric can still
+be explored and do not receive automatic completion credit.
+
 ### Live tutor chat
 
 Open the floating assistant and choose **Start live chat**, or enable hands-free and
@@ -391,6 +429,42 @@ Clip recording stops after a short pause or at 12 seconds. Only final text goes 
 the tutor. Use **End live chat**, say “stop listening”, or close the panel to stop.
 Hiding the tab also ends live chat. Live chat is unavailable during practice and
 pilot sessions. The separate **Speak** button still lets you check a draft first.
+
+### Interrupting Drishti
+
+In live chat say **pause**, **stop**, or **Hey Drishti** on its own during
+narration. Wait for Listening before asking the next question. The Interrupt
+button works during narration and while the tutor is thinking. During playback
+it becomes Pause. Resume continues the graph from the saved position, without
+restarting a canceled sequence or requesting a queued hint.
+
+The microphone remains on during narration. The selected speech service can
+hear the speaker output. Drishti accepts only short interruption phrases in
+this window and drops matches found in its own narration. Use headphones to
+reduce echo. If the reply includes “stop”, try “pause” instead. Recognition
+speed depends on the browser or transcription service. The button works
+without waiting for transcription. Say “stop listening” to end live chat.
+
+### Switching between tutoring and controls
+
+Live chat and the typed assistant use the same controls as hands-free. Try
+“Walk me through this graph” to hear the axes, slow playback and a grounded
+hint. In table mode Drishti reads the table instead. During playback, ask
+“What's the reading here?” to hear the verified point at or just before the
+cursor. “Go back a little” moves back one reading. “Resume” plays from that row.
+A new live request during playback cancels remaining steps, including a queued hint.
+
+- A specific or random reading returned by the tutor selects that verified row.
+  “Next” and “what does that mean?” then use it. Missing values never move the cursor.
+- In live chat, “open lesson two” keeps listening and starts a fresh lesson log.
+  An unsent typed answer blocks spoken lesson changes. Selecting a lesson manually
+  ends live chat.
+- In hands-free command mode, address a direct question explicitly, for example
+  “Hey Drishti, give me a random reading”. Use live chat for automatic submission
+  of arbitrary questions and answers. During narration the microphone accepts interruption controls only.
+- The optional Gemini command setting is shared by the two modes. Local controls
+  and recognized reading requests bypass the command classifier. If it cannot
+  classify a live chat message, the regular grounded tutor handles it.
 
 ### Multi-step voice commands
 
@@ -414,6 +488,22 @@ Use sound mode for speed controls. “Switch to sound mode” can be a step too.
   stop and continue controls are accepted during execution. Your selected speech
   recognition provider may process this audio. No new Gemini command classification
   runs during a sequence.
+
+### Comparing readings in conversation
+
+In live chat or the typed assistant, open bus A and ask “What is the distance
+at four minutes?”, “And at seven?”, then “Why are both the same?” Drishti
+checks the two verified rows and all recorded points in between. It asks a
+guiding question without grading the comparison or advancing the hint ladder.
+Try “what was the earlier reading?”, “compare them” or “repeat that”.
+
+The active comparison uses the last two distinct readings in the order you
+asked for them. Each row reference expires after two minutes. A missing reading
+clears the pair. Closing the assistant, ending live chat, hiding the page and
+changing lessons or accounts clear the references too. Say “forget those
+readings” to reset them while keeping the visible chat. The comparison stays
+in page memory. Neither the pair nor the transcript is sent to the command
+classifier. This feature is disabled during practice and pilot sessions.
 
 ### Follow-up requests
 
@@ -444,7 +534,7 @@ localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, �
 followed by a question to draft a tutor message. “Help” reads the command list.
 After pressing F twice, commands need no name for about 30 seconds. “Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
 After 30 seconds without a command use the wake phrase again. Enable once per
-page visit. Recognition pauses for hidden tabs, dictation and app speech outside a sequence.
+page visit. Recognition pauses for hidden tabs and dictation. During narration, hands-free listens for interruptions only.
 Participant studies keep voice input disabled. English has the full command set.
 Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and
 turning listening off. Many natural ways

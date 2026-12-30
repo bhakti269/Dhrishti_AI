@@ -60,12 +60,27 @@ describe("the backend's voice", () => {
     expect(hasVoice('kn')).toBe(true)
     speak('ದೂರ', 'kn', { onEnd })
     await settle()
-    expect(speech).toHaveBeenCalledWith('ದೂರ', 'kn')
+    expect(speech).toHaveBeenCalledWith('ದೂರ', 'kn', expect.any(AbortSignal))
     expect(sounds[0].play).toHaveBeenCalledOnce()
     sounds[0].onended()
     await settle()
     expect(onEnd).toHaveBeenCalledOnce()
     expect(said).toEqual([])
+  })
+
+  it('aborts prefetched sentences, releases audio and suppresses late completion', async () => {
+    window.speechSynthesis.getVoices = () => [voice('en-US', true)]
+    const speech = vi.spyOn(api, 'speech').mockResolvedValue('sound')
+    const onEnd = vi.fn()
+    speak('ದೂರ 97.22 ಇದೆ. ಸಮಯ ಎಷ್ಟು?', 'kn', { onEnd })
+    await settle()
+    stopSpeaking()
+    expect(speech.mock.calls[1][2].aborted).toBe(true)
+    await settle()
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:sound')
+    expect(sounds[0].pause).toHaveBeenCalledOnce()
+    expect(sounds).toHaveLength(1)
+    expect(onEnd).not.toHaveBeenCalled()
   })
 
   it('speaks a long message sentence by sentence', async () => {

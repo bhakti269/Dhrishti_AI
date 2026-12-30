@@ -17,7 +17,7 @@ export function resolveFollowUp(action, focus, { practice, inTable, playing }) {
   }
   if (action === 'previous one' || action === 'next one') {
     const direction = action === 'previous one' ? 'previous' : 'next'
-    if (kind === 'reading' || kind === 'comparison' || kind === 'table') return direction
+    if (kind === 'reading' || kind === 'comparison' || kind === 'pair' || kind === 'table') return direction
     if (practice) return direction + ' step'
     if (['lesson', 'lessons', 'question'].includes(kind)) return direction + ' lesson'
     if (kind === 'feedback') return direction + ' feedback'

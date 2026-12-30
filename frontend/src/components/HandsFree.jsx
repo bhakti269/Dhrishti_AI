@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { localSteps, validateSteps } from '../lib/voiceSequence.js'
+import { routeConversation, suggestedRoute } from '../lib/conversation.js'
 import { api } from '../lib/api.js'
-import { ALL_COMMANDS, chatAction, command, HELP, inferredAction } from '../lib/commands.js'
+import { ALL_COMMANDS, chatAction, command, HELP, withoutWake } from '../lib/commands.js'
 import { canListen, listen, installSpeech } from '../lib/listen.js'
-import { isSpeaking } from '../lib/speech.js'
+import { interruption } from '../lib/interruption.js'
+import { isSpeaking, narrationText, stopSpeaking } from '../lib/speech.js'
 import { UI } from '../lib/words.js'
 import { VOICE } from '../lib/voiceWords.js'
 
-export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud, setCloud, naturalAvailable, scope, recent, sequence, hands, say }) {
+export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud, setCloud, naturalAvailable, natural, setNatural, scope, recent, sequence, hands, say }) {
   const v = VOICE[lang]
   const [enabled, enable] = useState(false)
   const [message, setMessage] = useState('')
   const [awake, setAwake] = useState(false)
-  const [natural, setNatural] = useState(false)
   const [resolving, setResolving] = useState(false)
   const allowIntent = naturalAvailable && natural
   const latest = useRef(run)
@@ -115,19 +115,18 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
       setResolving(false)
       if (document.hidden || Date.now() >= until.current) return
       if (!result || request.signal.aborted) return noticeOnce('unavailable')
-      if (Object.hasOwn(result, 'steps')) {
-        if (!validateSteps(result.steps)) return noticeOnce('invalidSequence')
-        return dispatch({ steps: result.steps, inferred: true, wake: explicitWake })
-      }
-      const action = inferredAction(result)
-      if (action) dispatch({ action, inferred: true, wake: explicitWake })
+      const route = suggestedRoute(result)
+      if (route?.notice) return noticeOnce(route.notice)
+      if (route) dispatch({ ...route, inferred: true, wake: explicitWake })
       else if (explicitWake) noticeOnce('clarify')
     }
+    let restricted = false
     function start() {
-      if (disposed || document.hidden || (!running && isSpeaking()) || stop) return
+      if (disposed || document.hidden || stop) return
+      const spoken = restricted ? narrationText() : ''
       let text = ''
       setAwake(running || Date.now() < until.current)
-      stop = listen(lang, { commands: true, controlsOnly: running, mode, onText: value => { text = value }, onEnd: error => {
+      stop = listen(lang, { commands: !restricted, interrupting: restricted, controlsOnly: running || restricted, mode, onText: value => { text = value }, onEnd: error => {
         if (disposed || !stop) return
         stop = null
         if (error && error !== 'noSpeech') {
@@ -139,6 +138,17 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
           return
         }
         if (!text || document.hidden || running !== flow.current.active) return
+        if (restricted || isSpeaking()) {
+          const signal = interruption(text, spoken || narrationText(), true)
+          if (!signal) return
+          cancelIntent()
+          stopSpeaking()
+          if (running) flow.current.cancel()
+          else if (graphPlaying.current) dispatch({action:'pause'})
+          if (signal === 'end') return disable()
+          until.current = Date.now() + 30000
+          return
+        }
         if (running) {
           // During a sequence never classify our own narration as a new request.
           const { action } = command(text, true)
@@ -150,7 +160,6 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
           until.current = Date.now() + 30000
           return
         }
-        if (isSpeaking()) return
         const parsed = graphPlaying.current && chatAction(text) === 'pause'
           ? { action: 'pause' }
           : command(text, Date.now() < until.current)
@@ -164,8 +173,12 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
         if (off || parsed.action === 'close assistant') until.current = 0
         setAwake(Boolean(until.current))
         if (off) { disable(); return }
-        const steps = localSteps(parsed)
-        if (steps) dispatch({ steps, wake: parsed.wake })
+        const route = routeConversation(text, parsed)
+        if (route?.question || route?.action === 'another reading') {
+          if (withoutWake(text) !== text.trim()) dispatch({ ...parsed, question: withoutWake(text) })
+          return
+        }
+        if (route && route.action !== 'end') dispatch({ ...route, wake: parsed.wake })
         else dispatch(parsed)
       } })
       mic.current = cancel
@@ -177,8 +190,10 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
         until.current = 0
         setAwake(false)
       }
-      if (document.hidden || (!running && isSpeaking())) cancel()
-      else start()
+      const speaking = isSpeaking()
+      if (document.hidden || restricted !== speaking) cancel()
+      restricted = speaking
+      if (!document.hidden) start()
     }
     timer = setInterval(tick, 350)
     document.addEventListener('visibilitychange', tick)

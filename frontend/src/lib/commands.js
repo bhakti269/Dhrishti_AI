@@ -105,21 +105,18 @@ const familiar = new Map([
 // commands change nothing a student could lose, so they work after a misheard name.
 const SAFE = new Set(['play', 'pause', 'next', 'previous', 'first', 'last', 'help', 'hint', 'describe graph',
   'repeat question', 'table mode', 'sound mode', 'slow speed', 'normal speed', 'list lessons', 'next lesson', 'previous lesson'])
-const GREETING = /^(?:hey|hi|hello|okay|हे|हाय|हेलो|ಹೇ|ಹಾಯ್|ಹಲೋ)$/u
-const DRAFT = /^(?:answer|type|ask|my|मेरा|उत्तर|जवाब|सवाल|ನನ್ನ|ಉತ್ತರ|ಪ್ರಶ್ನೆ|don't|not)$/u
-
+// Never strip arbitrary classroom speech just because it ends in a command.
 function afterMisheardName(input) {
-  const words = fold(input.replace(/[,.!?]/g, ' ')).split(' ')
-  if (DRAFT.test(words[0])) return null
-  for (const skip of [1, 2, 3]) {
-    const said = words.slice(skip).join(' ')
-    const action = ACTIONS.get(said) ?? said
-    if (!SAFE.has(action)) continue
-    // One word such as "play" is common in class talk, so it also needs the greeting.
-    const greeted = GREETING.test(words[0])
-    if (greeted ? skip > 1 : skip < 3 && said.includes(' ')) return action
-  }
-  return null
+  const match = fold(input.replace(/[,.!?]/g, ' ')).match(/^(interesting|(?:hey|hi|hello) krishna|हे सृष्टि) (.+)$/u)
+  if (!match) return null
+  const [, prefix, said] = match
+  if (prefix === 'interesting' && said !== 'repeat question') return null
+  const action = ACTIONS.get(said) ?? said
+  return SAFE.has(action) && !action.includes('lesson') ? action : null
+}
+
+export function withoutWake(text) {
+  return text.trim().replace(wake, '').trim()
 }
 
 export function command(text, active) {
@@ -160,7 +157,7 @@ const NATURAL = [
   ['hint', /^(?:give|get|hear|say|tell)? ?(?:hint|hints|clue)$/],
   ['describe graph', /^(?:describe|explain|read|tell|show|what is|what's|what does)? ?(?:about|in)? ?(?:describe )?(?:it|graph|chart|picture)(?: information| info| details| about| show| mean)?$|^(?:describe|explain|information|info)$/],
   ['play', /^(?:play|start|begin|resume|continue|hear|listen)(?: graph| sound| music| it| audio| whole graph)*$/],
-  ['pause', /^(?:stop|pause|wait|quiet|silence|be quiet|stop talking|stop speaking)(?: graph| sound| music| it| playing)*$/],
+  ['pause', /^(?:stop|pause|wait(?: second| moment)?|hold(?: it)? there|quiet|silence|be quiet|stop talking|stop speaking)(?: graph| sound| audio| music| it| playing)*$/],
   ['next', /^(?:go|read|move)? ?(?:next|forward)(?: point| value| reading| one)?$/],
   ['previous', /^(?:go|read|move)? ?(?:previous|back|backward)(?: point| value| reading| one)?$/],
   ['first', /^(?:go|read)? ?first(?: point| value| reading| one)?$/],
@@ -175,7 +172,7 @@ const NATURAL = [
 // the sentence is not a command. Kannada joins endings on, so its words are stems.
 const IDEAS = {
   hi: {
-    skip: 'को का की के से में पर मुझे मैं हम कृपया प्लीज ज़रा फिर दोबारा वापस अब यह ये इस मेरा मेरी अपना अपनी एक आप तुम तो और सकते सकता हैं है हो हूँ लो करो करें कीजिए कर करना करके दो दीजिए दें दे देना देनी जाओ जाइए जाएँ चाहता चाहती चाहिए क्या कौनसा सा बार ओके',
+    skip: 'थोड़ा थोड़ी को का की के से में पर मुझे मैं हम कृपया प्लीज ज़रा फिर दोबारा वापस अब यह ये इस मेरा मेरी अपना अपनी एक आप तुम तो और सकते सकता हैं है हो हूँ लो करो करें कीजिए कर करना करके दो दीजिए दें दे देना देनी जाओ जाइए जाएँ चाहता चाहती चाहिए क्या कौनसा सा बार ओके',
     graph: 'ग्राफ़ चार्ट', lesson: 'पाठ लेसन', question: 'सवाल प्रश्न क्वेश्चन', answer: 'उत्तर जवाब आंसर',
     play: 'चलाओ चलाएँ चलाइए चलाना चला प्ले सुनाओ सुनाइए सुनाएँ सुनना सुनाना शुरू बजाओ बजाइए',
     read: 'दोहराओ दोहराइए दोहराएँ पढ़ो पढ़िए पढ़ें बताओ बताइए बताएँ बोलो बोलिए रिपीट',

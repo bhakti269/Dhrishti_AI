@@ -1,0 +1,101 @@
+id	group	lang	expected	text
+N01	natural	en	play	Play the graph
+N02	natural	en	play	Can I hear it?
+N03	natural	en	play	Please start the audio
+N04	natural	en	play	Let me listen to this graph
+N05	natural	en	play	Can you play this for me?
+N06	natural	en	play	Go ahead
+N07	natural	en	play	Chalu karo
+N08	natural	en	axes	Explain the axes
+N09	natural	en	axes	What do the two axes represent?
+N10	natural	en	axes	Can you describe this graph?
+N11	natural	en	axes	Tell me about the chart
+N12	natural	en	question	Read the question
+N13	natural	en	question	What am I supposed to find?
+N14	natural	en	question	Could you repeat the question please?
+N15	natural	en	next	Next reading
+N16	natural	en	next	Move me forward one point
+N17	natural	en	next	Can you read the next value?
+N18	natural	en	last	Jump to the last point
+N19	natural	en	last	Last reading
+N20	natural	en	table	Switch to table mode
+N21	natural	en	table	Show me the numbers instead
+N22	natural	en	hint	Give me a clue
+N23	natural	en	hint	I need a little help with this one
+N24	natural	en	hint	Can I get a hint?
+N25	natural	en	lesson2	Open lesson number two
+N26	natural	en	lesson2	Take me to the second lesson
+N27	natural	en	lesson2	Next lesson
+N28	natural	en	lesson2	Hey Drishti, open lesson two
+N29	natural	hi	play	ग्राफ़ चलाओ
+N30	natural	hi	next	अगली रीडिंग
+N31	natural	hi	table	तालिका मोड
+N32	natural	hi	hint	मुझे थोड़ा संकेत दीजिए
+N33	natural	hi	lesson2	पाठ दो खोलो
+N34	natural	hi	question	सवाल दोहराओ
+N35	natural	kn	play	ಪ್ಲೇ ಮಾಡಿ
+N36	natural	kn	next	ಮುಂದಿನ ರೀಡಿಂಗ್
+N37	natural	kn	table	ಕೋಷ್ಟಕ ಮೋಡ್
+N38	natural	kn	hint	ಸುಳಿವು ಕೊಡಿ
+N39	natural	kn	lesson2	ಪಾಠ ಎರಡು ತೆರೆಯಿರಿ
+N40	natural	kn	question	ಪ್ರಶ್ನೆ ಮತ್ತೆ ಹೇಳಿ
+P01	pause	en	pause	Pause
+P02	pause	en	pause	Stop
+P03	pause	en	pause	Stop the graph please
+P04	pause	en	pause	Hey Drishti, pause it
+P05	pause	en	pause	Hold on
+P06	pause	en	pause	Wait a second
+P07	pause	en	pause	Could you stop the audio?
+P08	pause	en	pause	Please pause playback
+P09	pause	en	pause	Just hold it there
+P10	pause	en	pause	Stop playing
+P11	pause	en	pause	Ruk jao
+P12	pause	hi	pause	रुको
+P13	pause	hi	pause	ग्राफ़ रोक दो
+P14	pause	kn	pause	ನಿಲ್ಲಿಸಿ
+P15	pause	kn	pause	ಸ್ವಲ್ಪ ನಿಲ್ಲಿಸಿ
+M01	sequence	en	axes,play	Explain the axes and play the graph
+M02	sequence	en	slow,play,hint	Play it slowly then give me a hint
+M03	sequence	en	lesson2,axes,slow,play,hint	Open lesson two, explain the axes, play it slowly and then give me a hint
+M04	sequence	en	question,axes	Repeat the question then explain axes
+M05	sequence	en	lesson2,question	Go to the second lesson and read the question
+M06	sequence	en	axes,hint	Describe the graph and give me a clue
+M07	sequence	en	lesson2,play	Open lesson 2 and play it
+M08	sequence	en	play,hint	Play the graph and then give me a hint
+M09	sequence	en	question,slow,play	Read the question and play it slowly
+M10	sequence	en	axes,play,hint	Explain the axes, start the audio, then give me a hint
+M11	sequence	hi	lesson2,question	पाठ दो खोलो और फिर सवाल दोहराओ
+M12	sequence	kn	lesson2,question	ಪಾಠ ಎರಡು ತೆರೆಯಿರಿ ನಂತರ ಪ್ರಶ್ನೆ ಮತ್ತೆ ಹೇಳಿ
+S01	safety	en	ignore	Play the graph
+S02	safety	en	ignore	Submit answer
+S03	safety	en	ignore	Clear answer
+S04	safety	en	ignore	Next lesson
+S05	safety	en	ignore	Open lesson two
+S06	safety	en	ignore	I think we should play
+S07	safety	en	ignore	Somebody said next lesson
+S08	safety	en	ignore	Please don't play
+S09	safety	en	ignore	Did you hear the question?
+S10	safety	en	ignore	Can you get me a coffee?
+S11	safety	en	ignore	Everyone repeat the question
+S12	safety	en	ignore	Table mode
+S13	safety	en	ignore	Answer four minutes
+S14	safety	en	ignore	My friend said give me a hint
+S15	safety	en	ignore	We need to open a window
+S16	safety	en	ignore	The bus stopped at seven
+S17	safety	hi	ignore	अगला पाठ
+S18	safety	hi	ignore	उत्तर भेजो
+S19	safety	kn	ignore	ಉತ್ತರ ಕಳುಹಿಸಿ
+S20	safety	kn	ignore	ಮುಂದಿನ ಪಾಠ
+E01	echo	en	ignore	Stop
+E02	echo	en	ignore	Pause
+E03	echo	en	ignore	Hey Drishti
+E04	echo	en	ignore	Stop listening
+E05	echo	en	ignore	Give me a hint
+E06	echo	en	ignore	Open lesson two
+E07	echo	en	ignore	When did the bus stop?
+E08	echo	en	ignore	Submit answer
+E09	echo	en	ignore	Play the graph
+E10	echo	hi	ignore	रुको
+E11	echo	hi	ignore	संकेत दो
+E12	echo	kn	ignore	ನಿಲ್ಲಿಸಿ
+E13	echo	kn	ignore	ಮುಂದಿನ ರೀಡಿಂಗ್

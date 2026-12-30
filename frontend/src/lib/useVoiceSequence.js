@@ -13,16 +13,20 @@ export function useVoiceSequence(execute, interrupt, scope) {
     current.current = first
     setCursor(first)
   }
-  const cancel = useCallback(() => {
+  const detach = useCallback(() => {
     if (!current.current) return
     current.current = null
     setCursor(null)
-    latest.current.interrupt()
   }, [])
+  const cancel = useCallback(() => {
+    if (!current.current) return
+    detach()
+    latest.current.interrupt()
+  }, [detach])
 
   useEffect(() => {
     const onInput = event => {
-      if (event.target.closest?.('[data-voice-continue]') &&
+      if (event.target.closest?.('[data-voice-continue], [data-voice-interrupt]') &&
           (event.type === 'click' || ['Enter', ' '].includes(event.key))) return
       if (event.type === 'keydown' && ['Tab', 'Shift'].includes(event.key)) return
       cancel()
@@ -73,6 +77,6 @@ export function useVoiceSequence(execute, interrupt, scope) {
     return () => clearTimeout(timer)
   }, [cursor, cancel])
 
-  return { start, cancel, active: Boolean(cursor), resume: cursor?.resume,
+  return { start, cancel, detach, active: Boolean(cursor), resume: cursor?.resume,
     position: cursor && [cursor.index + 1, cursor.plan.steps.length] }
 }

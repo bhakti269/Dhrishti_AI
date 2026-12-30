@@ -228,3 +228,14 @@ def test_random_reading_uses_only_allowed_points(monkeypatch):
     for text in ("Give me a random reading.", "any reading", "Can you read a random point?", "कोई रीडिंग बताओ"):
         assert quick_reply(lesson, text, "en") == ("reading", "At 2 minutes the distance is 1 kilometre.")
     assert quick_reply(lesson, "What about four?", "en") is None
+
+
+def test_graph_cursor_matches_verified_reading_and_never_guesses(monkeypatch):
+    monkeypatch.setattr("app.assistant.random.choice", lambda options: options[1])
+    tutor = OfflineTutor()
+    reply = tutor.turn(BUS_A, req("Give me a random reading"))
+    assert reply.reading_x == 2 and "2 minutes" in reply.reply
+    assert tutor.turn(BUS_A, req("Reading at zero")).reading_x == 0
+    assert tutor.turn(BUS_A, req("What about 5 minutes?")).reading_x is None
+    assert tutor.turn(BUS_A, req("When did it stop?")).reading_x is None
+    assert fake_tutor(answer(asks="reading")).turn(BUS_A, req("at the 7 minute mark")).reading_x == 7
