@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { listen } from './listen.js'
 import { isSpeaking, narrationText } from './speech.js'
 import { interruption } from './interruption.js'
+import { mayContinue } from './conversation.js'
 
 // A session that heard any narration must never submit text as a tutor turn.
 // Keep one microphone and switch to a restricted listener while audio plays.
@@ -29,7 +30,7 @@ export function useLiveChat({ enabled, lang, mode, busy, playing, onTurn, onInte
       const spoken = speaking ? narrationText() : ''
       setStatus(speaking ? 'speaking' : 'listening')
       const session = listen(lang, {
-        mode, live: true, interrupting: controls,
+        mode, live: true, interrupting: controls, more: controls ? undefined : mayContinue,
         onStatus: state => { if (!controls && !disposed && session === mic) setStatus(state) },
         onText(text, complete = true) {
           if (disposed || session !== mic || consumed || document.hidden) return

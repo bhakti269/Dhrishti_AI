@@ -514,7 +514,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     }
     // Keep spoken graph answers local. Unrelated chatter should stay silent.
     if (!inferred && actions.draft && action.split(/\s+/).length > (lang === 'kn' ? 2 : 3) &&
-        /\b(?:stopped|stationary|travelled|traveled|rested|constant)\b|रुकी|रुका|रुके|नहीं बदली|ನಿಂತ|ನಿಂದಿತ್|ಏಕೆಂದರೆ/u.test(action)) {
+        /\b(?:stopped|stationary|travelled|traveled|rested|constant|steady|because)\b|रुकी|रुका|रुके|नहीं बदली|ನಿಂತ|ನಿಂದಿತ್|ಏಕೆಂದರೆ/u.test(action)) {
       value = action
       return actions.draft()
     }

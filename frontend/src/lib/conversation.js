@@ -1,5 +1,5 @@
 import { memoryIntent } from './readingMemory.js'
-import { chatAction, command, inferredAction } from './commands.js'
+import { chatAction, command, inferredAction, meaning, withoutWake } from './commands.js'
 import { localSteps, validateSteps } from './voiceSequence.js'
 
 // Keep content questions out of the optional command classifier. In wake
@@ -44,6 +44,25 @@ export function routeConversation(text, parsed = command(text, true)) {
   }
   if (question.test(clean)) return { question:true }
   return null
+}
+
+// An explanation may continue after a pause for thought. Commands and complete
+// questions are answered at once.
+const dangling = /\b(?:and|then|because|but|or|so|the|a|an|at|to|from|between)$|(?:^|\s)(?:और|फिर|क्योंकि|से|ಮತ್ತು|ನಂತರ|ಏಕೆಂದರೆ|ಇಂದ)$/iu
+const explaining = /^(?:answer|i think|because|it|they)\b|\b(?:because|bus|cyclist|car|train|object|distance|speed|sound|note|line|slope|stopped|stationary|moved|moving|constant|steady)\b|[\u0900-\u0dff]/iu
+export function mayContinue(text) {
+  const clean = withoutWake(text).replace(/[.,!?।]+$/, '').trim()
+  const words = clean.split(/\s+/).length
+  if (words > 1 && dangling.test(clean)) return true
+  if (words < 4 || meaning(clean) || !explaining.test(clean) || question.test(clean.toLowerCase())) return false
+  const route = routeConversation(text)
+  return !route || Boolean(route.question)
+}
+
+// "The sound did not change" explains the graph. It is not a question for the tutor.
+export function isExplanation(text) {
+  const clean = withoutWake(text)
+  return clean.split(/\s+/).length > 3 && explaining.test(clean) && !question.test(clean.toLowerCase()) && !/\?$/.test(clean) && !/^(?:i|please|can|could)\b/i.test(clean)
 }
 
 // Revalidate all remote suggestions at the point of use, including the

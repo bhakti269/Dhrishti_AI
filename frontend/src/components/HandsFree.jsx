@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { routeConversation, suggestedRoute } from '../lib/conversation.js'
+import { isExplanation, mayContinue, routeConversation, suggestedRoute } from '../lib/conversation.js'
 import { api } from '../lib/api.js'
 import { ALL_COMMANDS, chatAction, command, HELP, withoutWake } from '../lib/commands.js'
 import { canListen, listen, installSpeech } from '../lib/listen.js'
@@ -143,7 +143,9 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
       const spoken = restricted ? narrationText() : ''
       let text = ''
       setAwake(running || Date.now() < until.current)
-      stop = listen(lang, { commands: !restricted, interrupting: restricted, controlsOnly: running || restricted, mode, onText: value => { text = value }, onEnd: error => {
+      stop = listen(lang, { commands: !restricted, interrupting: restricted, controlsOnly: running || restricted, mode,
+        more: value => !running && !restricted && (Date.now() < until.current || withoutWake(value) !== value.trim()) && mayContinue(value),
+         onText: value => { text = value }, onEnd: error => {
         if (disposed || !stop) return
         stop = null
         if (error && error !== 'noSpeech') {
@@ -195,7 +197,8 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
         const route = routeConversation(text, parsed)
         if (route?.question || route?.action === 'another reading') {
           // A follow-up question needs no name while the student is still in conversation.
-          if (addressed) dispatch({ ...parsed, question: withoutWake(text) })
+          // An answer is written down and read back first, and never sent by itself.
+          if (addressed) dispatch(isExplanation(text) ? { action: 'draft', value: withoutWake(text), wake: parsed.wake } : { ...parsed, question: withoutWake(text) })
           return
         }
         if (route && route.action !== 'end') dispatch({ ...route, wake: parsed.wake })
