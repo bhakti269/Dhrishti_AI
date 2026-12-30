@@ -24,7 +24,7 @@ from .analysis import (
     is_constant_rate,
     rate_unit,
 )
-from .assistant import Kind, quick_reply, reply_for, unit_name
+from .assistant import DirectAnswer, Kind, quick_answer, reply_for, unit_name
 from .gemini import NETWORK_ERRORS, TIMEOUT_ERRORS, TRY_FALLBACK_CODES, make_client, model_list
 from .schemas import Lang, Lesson
 from .grounding import Assessment, EvidenceStatus, Misconception, assess, motion_graph, rubric_for, focus_for_answer
@@ -65,6 +65,7 @@ class TutorReply(BaseModel):
     verdict: Literal["correct", "partly", "not_yet"] | None  # None: not judged
     offer_contrast: bool
     source: str  # classifier model, "fixed hints" (local), or "code" (direct question)
+    reading_x: float | None = None
     kind: Kind = "tutor"  # Others: a direct question.
     misconception: Misconception = "none"
     evidence_status: EvidenceStatus = "not_checked"
@@ -242,10 +243,10 @@ NOT_CHECKED = {
 }
 
 
-def direct_reply(kind_and_text: tuple[Kind, str], request: TutorRequest) -> TutorReply:
+def direct_reply(answer: DirectAnswer, request: TutorRequest) -> TutorReply:
     """A direct question is not an answer: it is not judged and uses no hint."""
-    kind, text = kind_and_text
-    return TutorReply(reply=text, level=request.level, verdict=None, offer_contrast=False, source="code", kind=kind)
+    return TutorReply(reply=answer.text, level=request.level, verdict=None, offer_contrast=False,
+                      source="code", kind=answer.kind, reading_x=answer.reading_x)
 
 
 def next_level(request: TutorRequest) -> int:
@@ -381,7 +382,7 @@ class OfflineTutor:
     source = "fixed hints"
 
     def turn(self, lesson: Lesson, request: TutorRequest) -> TutorReply:
-        if direct := quick_reply(lesson, request.answer, request.lang):
+        if direct := quick_answer(lesson, request.answer, request.lang):
             return direct_reply(direct, request)
         assessment = assess(lesson, rubric_for(lesson), request.answer)
         return grounded_reply(lesson, request, assessment, self.source)
@@ -480,7 +481,7 @@ class GeminiTutor:
         return None
 
     def turn(self, lesson: Lesson, request: TutorRequest) -> TutorReply:
-        if direct := quick_reply(lesson, request.answer, request.lang):
+        if direct := quick_answer(lesson, request.answer, request.lang):
             return direct_reply(direct, request)
         assessment = assess(lesson, rubric_for(lesson), request.answer)
         # Explicit hints and reliably checked answers do not cost an API call.

@@ -1,5 +1,6 @@
 [
   "play", "pause", "first", "last", "next", "previous",
+  "current reading", "compare readings", "rewind reading", "guided exploration",
   "slow speed", "normal speed", "table mode", "sound mode",
   "mark start", "mark end", "replay section",
   "describe graph", "repeat question", "read feedback", "read answer",

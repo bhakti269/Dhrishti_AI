@@ -50,7 +50,7 @@ export async function installSpeech(lang) {
 
 // Give longer spoken requests room to finish without making every short
 // command wait for the full clip. Only measure loudness, never play mic audio.
-function watchSilence(stream, stop, onVoice, live) {
+function watchSilence(stream, stop, onVoice, live, interrupting) {
   let context, interval
   function release() {
     clearInterval(interval)
@@ -75,7 +75,7 @@ function watchSilence(stream, stop, onVoice, live) {
         release.heard = true
         if (++voiced >= 2) onVoice?.()
         quiet = 0
-      } else if (voiced >= (live ? 2 : 3) && ++quiet >= (live ? 8 : 10)) stop()
+      } else if (voiced >= (live ? 2 : 3) && ++quiet >= (interrupting ? 3 : live ? 8 : 10)) stop()
     }, 100)
   } catch {
     release() // Metering is optional. The hard recording limit still applies.
@@ -84,7 +84,7 @@ function watchSilence(stream, stop, onVoice, live) {
 }
 
 // Native speech and bounded MediaRecorder sessions share one cancellable handle.
-export function listen(lang, { onText, onEnd, mode, live = false, commands = false, controlsOnly = false, onStatus = () => {} }) {
+export function listen(lang, { onText, onEnd, mode, live = false, interrupting = false, commands = false, controlsOnly = false, onStatus = () => {} }) {
   let done = false, recognition, stream, recorder, timer, releaseMeter, stopping = false
   const controller = new AbortController()
   function release() {
@@ -134,10 +134,10 @@ export function listen(lang, { onText, onEnd, mode, live = false, commands = fal
         finish(text ? null : 'noSpeech')
       } catch { finish('transcriptionFailed') }
     }
-    if (previews) recorder.start(1400)
+    if (previews) recorder.start(interrupting ? 700 : 1400)
     else recorder.start()
-    if ((commands || live) && !controlsOnly) releaseMeter = watchSilence(stream, stop, () => { voiced = true }, live)
-    timer = setTimeout(stop, controlsOnly ? 2000 : 12000)
+    if (interrupting || ((commands || live) && !controlsOnly)) releaseMeter = watchSilence(stream, stop, () => { voiced = true }, live, interrupting)
+    timer = setTimeout(stop, controlsOnly ? 2000 : interrupting ? 3000 : 12000)
   }
   async function begin() {
     if (done) return

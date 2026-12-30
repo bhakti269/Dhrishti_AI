@@ -1,52 +1,72 @@
 import { useEffect, useRef, useState } from 'react'
 import { listen } from './listen.js'
-import { isSpeaking } from './speech.js'
+import { isSpeaking, narrationText } from './speech.js'
+import { interruption } from './interruption.js'
 
-// One microphone owner. Wait for tutor audio (including synthesis) to finish
-// before starting the next turn so the app cannot answer its own voice.
-export function useLiveChat({ enabled, lang, mode, busy, onTurn, onError }) {
+// A session that heard any narration must never submit text as a tutor turn.
+// Keep one microphone and switch to a restricted listener while audio plays.
+export function useLiveChat({ enabled, lang, mode, busy, playing, onTurn, onInterrupt, onError }) {
   const latest = useRef({})
-  useEffect(() => { latest.current = { onTurn, onError } })
+  useEffect(() => { latest.current = { onTurn, onInterrupt, onError, playing } })
   const [partial, setPartial] = useState('')
   const [status, setStatus] = useState('')
   useEffect(() => {
-    if (!enabled || busy) return
-    let disposed = false, mic, readyAt = 0
+    if (!enabled) return
+    let disposed = false, mic, readyAt = 0, restricted = false
     function tick() {
       if (disposed || document.hidden) return
-      if (isSpeaking()) {
+      const speaking = isSpeaking()
+      if (restricted !== (speaking || busy)) {
+        restricted = speaking || busy
         mic?.cancel()
         mic = null
         setPartial('')
-        setStatus('speaking')
-        readyAt = Date.now() + 250
-        return
+        readyAt = restricted ? 0 : Date.now() + 220
       }
       if (mic || Date.now() < readyAt) return
-      let final = ''
-      setStatus('listening')
+      let final = '', consumed = false
+      const controls = restricted
+      const spoken = speaking ? narrationText() : ''
+      setStatus(speaking ? 'speaking' : 'listening')
       const session = listen(lang, {
-        mode, live: true,
-        onStatus: setStatus,
+        mode, live: true, interrupting: controls,
+        onStatus: state => { if (!controls && !disposed && session === mic) setStatus(state) },
         onText(text, complete = true) {
-          if (disposed || session !== mic) return
+          if (disposed || session !== mic || consumed || document.hidden) return
+          if (controls || isSpeaking() || latest.current.playing) {
+            const signal = interruption(text, spoken || (isSpeaking() ? narrationText() : ''), complete)
+            if (signal) {
+              consumed = true
+              setPartial('')
+              latest.current.onInterrupt(signal, text)
+              if (mode && !complete) {
+                // A local preview already identified the control. No second
+                // transcription of this clip is needed.
+                session.cancel()
+                mic = null
+                readyAt = Date.now() + 180
+              } else session()
+              return
+            }
+            if (controls || isSpeaking()) return
+          }
           setPartial(text)
           final = complete ? text.trim() : ''
         },
         onEnd(error) {
           if (disposed || session !== mic) return
           mic = null
-          readyAt = Date.now() + 250
+          readyAt = Date.now() + (controls ? 80 : 180)
           setPartial('')
-          if (document.hidden || isSpeaking() || error === 'noSpeech') return
+          if (document.hidden || consumed || error === 'noSpeech') return
           if (error) return latest.current.onError(error)
-          if (final) latest.current.onTurn(final)
+          if (!controls && !isSpeaking() && final) latest.current.onTurn(final)
         },
       })
       mic = session
     }
     tick()
-    const timer = setInterval(tick, 120)
+    const timer = setInterval(tick, 80)
     return () => {
       disposed = true
       clearInterval(timer)

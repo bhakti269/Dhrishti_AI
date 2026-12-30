@@ -166,3 +166,11 @@ it('keeps recording a long command and finishes after a quiet second', async () 
     vi.useRealTimers()
   }
 })
+
+it('never treats a quoted classroom instruction as a wake phrase', () => {
+  for (const text of ['Somebody said next lesson', 'try table mode', 'hey everyone next lesson']) {
+    expect(command(text, false)).toBeNull()
+  }
+  for (const text of ['wait a moment', 'stop the audio', 'hold it there']) expect(meaning(text)).toBe('pause')
+  expect(meaning('when did the bus stop')).toBeNull()
+})

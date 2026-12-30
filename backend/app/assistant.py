@@ -18,7 +18,7 @@ where, or about speed goes to the tutor, which guides with hints.
 import random
 import re
 import unicodedata
-from typing import Literal
+from typing import Literal, NamedTuple
 
 from .analysis import fmt, numbers_in
 from .schemas import Lang, Lesson, LessonAxis
@@ -343,7 +343,26 @@ def _short_reading(lesson: Lesson, said: str) -> float | None:
     return float(value) if re.fullmatch(r"\d+(?:\.\d+)?", value) else None
 
 
+class DirectAnswer(NamedTuple):
+    kind: Kind
+    text: str
+    reading_x: float | None = None
+
+
+def _reading(lesson: Lesson, x: float, lang: str) -> DirectAnswer:
+    # Only actual rows can move the learner's cursor. Never snap a missing
+    # value to a nearby row, or sample a random point twice.
+    row = next((p for p in lesson.points if abs(p.x - x) < 1e-6), None)
+    return DirectAnswer("reading", reading_reply(lesson, x, lang), row.x if row else None)
+
+
 def quick_reply(lesson: Lesson, text: str, lang: str) -> tuple[Kind, str] | None:
+    """Text-only interface for callers that do not need the graph cursor."""
+    answer = quick_answer(lesson, text, lang)
+    return (answer.kind, answer.text) if answer else None
+
+
+def quick_answer(lesson: Lesson, text: str, lang: str) -> DirectAnswer | None:
     """A reply to a clear direct question, or None when the tutor should take it."""
     said = _clean(text)
     if not said:
@@ -352,35 +371,35 @@ def quick_reply(lesson: Lesson, text: str, lang: str) -> tuple[Kind, str] | None
     if _RANDOM_READING.fullmatch(short):
         eligible = [p.x for p in lesson.points if not _is_teachers_question(lesson, p.x)]
         if eligible:
-            return "reading", reading_reply(lesson, random.choice(eligible), lang)
+            return _reading(lesson, random.choice(eligible), lang)
         return None
     x = _short_reading(lesson, short)
     if x is not None and not _is_teachers_question(lesson, x):
-        return "reading", reading_reply(lesson, x, lang)
+        return _reading(lesson, x, lang)
     if ASKS_WHO.search(said):
-        return "controls", about(lang)
+        return DirectAnswer("controls", about(lang))
     if ASKS_HOW.search(said) and (reply := control_reply(said, lang)):
-        return "controls", reply
+        return DirectAnswer("controls", reply)
     if ASKS_VALUE.search(said) and _names_value(lesson, said):
         x = _asked_x(lesson, said)
         if x is not None and not _is_teachers_question(lesson, x):
-            return "reading", reading_reply(lesson, x, lang)
+            return _reading(lesson, x, lang)
     return None
 
 
-def reply_for(kind: str, lesson: Lesson, text: str, lang: str) -> tuple[Kind, str] | None:
+def reply_for(kind: str, lesson: Lesson, text: str, lang: str) -> DirectAnswer | None:
     """The reply once Gemini has said what kind of question it is.
     None: treat the text as an answer, so the tutor gives a hint."""
     if kind == "off_topic":
-        return "off_topic", off_topic_reply(lesson, lang)
+        return DirectAnswer("off_topic", off_topic_reply(lesson, lang))
     if kind == "controls":
-        return "controls", control_reply(text, lang) or about(lang)
+        return DirectAnswer("controls", control_reply(text, lang) or about(lang))
     if kind == "reading":
         if _needs_reasoning(lesson, text):  # Gemini was wrong: this one is for the tutor
             return None
         x = _asked_x(lesson, text)
         if x is None:
-            return "reading", which_reading(lesson, lang)
+            return DirectAnswer("reading", which_reading(lesson, lang))
         if not _is_teachers_question(lesson, x):
-            return "reading", reading_reply(lesson, x, lang)
+            return _reading(lesson, x, lang)
     return None

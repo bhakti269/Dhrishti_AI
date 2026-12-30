@@ -92,7 +92,7 @@ api.tutorTurn = ({ lessonId, lessonRevision = null, lang, answer, level, attempt
   sendJson('POST', '/tutor/turn', { lesson_id: lessonId, lesson_revision: lessonRevision, lang, answer, level, attempt_id: attemptId }, { signal })
 
 // A text spoken by the backend's own voice, for languages the browser cannot speak.
-api.speech = (text, lang) => sendJson('POST', '/speech', { text, lang }, { sound: true })
+api.speech = (text, lang, signal) => sendJson('POST', '/speech', { text, lang }, { sound: true, signal })
 
 // Pilot study. A learner is a code like "L3", never a name.
 api.startAttempt = ({ learner, lessonId, lessonRevision = null, condition, coaching, lang, source = "rehearsal", consentConfirmed = false }) =>

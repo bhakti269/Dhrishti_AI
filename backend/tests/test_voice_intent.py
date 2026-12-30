@@ -59,7 +59,8 @@ def test_provider_failure_does_not_echo_text(live):
 
 
 @pytest.mark.parametrize("action", ["again", "previous one", "next one", "other one", "explain that",
-                                    "slower please", "start over simply"])
+                                    "slower please", "start over simply", "current reading",
+                                    "rewind reading", "guided exploration", "compare readings"])
 def test_context_resolved_by_device_only(live, action):
     client, generate = live
     generate.return_value.text = '{"steps":[{"action":"' + action + '","lesson":0}]}'
