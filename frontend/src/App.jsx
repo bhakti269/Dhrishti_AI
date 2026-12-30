@@ -7,7 +7,7 @@ import HandsFree from './components/HandsFree.jsx'
 import { explainReading, followUps, resolveFollowUp, simpleIntro } from './lib/followUp.js'
 import { prepareSequence } from './lib/voiceSequence.js'
 import { useVoiceSequence } from './lib/useVoiceSequence.js'
-import { ALL_COMMANDS, command, HELP, meaning, withoutWake } from './lib/commands.js'
+import { ALL_COMMANDS, command, HELP, meaning, onlyStop, startsLive, withoutWake } from './lib/commands.js'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { GRAPHS as SAMPLES } from './data/graphs.js'
 import { api } from './lib/api.js'
@@ -139,6 +139,9 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   const onboarding = useRef(null)
   const speechRate = useRef(0.95)
   const [live, setLive] = useState(false)
+  const [liveByVoice, setLiveByVoice] = useState(false)
+  const [resumeHands, setResumeHands] = useState(false)
+  const handsResumed = useCallback(() => setResumeHands(false), [])
   const [dictating, setDictating] = useState(false)
   const [completed, setCompleted] = useState(() => new Set())
   const catalogPage = useRef(0)
@@ -290,7 +293,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
       openTutor(false)
       return dispatchChat(question, true, routeConversation(question))
     }
-    if (['start live chat','start voice lesson'].includes(action) && !inferred && floating && !practice) return startLive(true)
+    if (action && (action === 'start voice lesson' || startsLive(action)) && !inferred && floating && !practice) return startLive(true, true)
     const draft = typed ? '' : answer
     const slower = action === 'slower please'
     const read = makeText => {
@@ -977,7 +980,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     sayAloud(makeText)
   }
 
-  function startLive(guided = false) {
+  function startLive(guided = false, byVoice = false) {
     if (!voiceInputAvailable || listening || tutor.busy || sequence.active || pilotBusy) return false
     wakeMic.current?.()
     // Unlock Web Audio on the initial tap, before later voice-only playback.
@@ -990,6 +993,8 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     setVoiceNote('')
     openTutor(false)
     setLive(true)
+    setLiveByVoice(byVoice)
+    setResumeHands(false)
     if (guided) {
       catalogPage.current = 0
       onboarding.current = 'welcome'
@@ -1010,17 +1015,20 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
     stopSpeaking()
     if (playing) togglePlay(true)
     else stopGraph()
-    if (signal === 'end') return endLive()
+    if (signal === 'end') return endLive(meaning(text) !== 'stop listening')
     if (text) logChat(text, 'student')
     logChat(playing ? t.paused : v.interrupted)
   }
 
-  function endLive() {
+  // Voice control goes back on only if it started this chat and the student ended it by voice.
+  function endLive(keepHands = false) {
+    const back = keepHands && liveByVoice
     recent.current = null
     cancelInput()
     stopSpeaking()
-    setVoiceNote(v.liveEnded)
-    sayTutor(l => VOICE[l].liveEnded)
+    setResumeHands(back)
+    setVoiceNote(back ? v.liveEndedHands : v.liveEnded)
+    sayTutor(l => VOICE[l][back ? 'liveEndedHands' : 'liveEnded'])
   }
 
   // Use the latest lesson and draft after awaiting a model suggestion.
@@ -1126,13 +1134,15 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
   async function chatTurn(text, spoken = true) {
     cancelIntent()
     const route = routeConversation(text)
+    // When nothing is playing or waiting, "stop" can only mean the chat.
+    if (live && spoken && !playing && !dictating && !resolving && !tutor.busy && !sequence.active && onlyStop(text)) return endLive(true)
     if (live && route?.action === 'pause') {
       if (!spoken) setAnswer('')
       return interruptLive('interrupt', text)
     }
     if (live && route?.action === 'end') {
       sequence.cancel()
-      return endLive()
+      return endLive(meaning(text) !== 'stop listening')
     }
     if (live && spoken && dictating) return voiceLessonTurn(text)
     const cancelling = /^(?:cancel|cancel sequence|stop sequence)[.!]?$/i.test(text)
@@ -1668,7 +1678,7 @@ export default function App({ lang, setLang, studentChange, health, voiceMode, c
           <HandsFree playing={playing}
             key={(accountName || 'guest') + voiceMode}
             naturalAvailable={naturalAvailable} natural={natural} setNatural={setNatural}
-            recent={recent} sequence={sequence} hands={handsFree} say={sayTutor}
+            recent={recent} sequence={sequence} hands={handsFree} say={sayTutor} resume={resumeHands} onResumed={handsResumed}
             scope={JSON.stringify([graphId, practice?.step, inTable])}
             lang={lang} mode={mode} cloud={useCloud} setCloud={voiceMode === 'cloud' ? setCloud : null}
             paused={listening || tutor.busy || pilotBusy} run={voiceCommand} mic={wakeMic}

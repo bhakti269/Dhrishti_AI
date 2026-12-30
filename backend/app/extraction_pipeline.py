@@ -57,6 +57,10 @@ def read_graph(reader: Extractor, png: bytes, rotated_by: float, source: str) ->
     try:
         raw, source = reader.extract(png)
         initial, grid = _checked(raw, png, rotated_by, source)
+        if initial.image_check.reason == "unjoined":
+            # Clear dots with no line anywhere between them: a scatter plot, not a journey.
+            raise UnsupportedGraph("The points on this graph are not joined by a line. "
+                                   "Please upload a graph with one line.", source, "unjoined")
         if initial.image_check.reason == "markers":
             proposal = reconstruct(initial.table, initial.image_check, grid)
             if proposal is not None:

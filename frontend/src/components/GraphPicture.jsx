@@ -7,7 +7,8 @@ import { unitName } from '../lib/words.js'
 
 const W = 640
 const H = 360
-const PAD = { left: 72, right: 24, top: 24, bottom: 64 }
+// Room for the numbers to stay clear of the ring around the current reading.
+const PAD = { left: 88, right: 24, top: 24, bottom: 64 }
 
 export default function GraphPicture({ graph, lang, label, index, playheadX, mark }) {
   // English keeps the unit as the teacher typed it, such as "min"
@@ -40,14 +41,14 @@ export default function GraphPicture({ graph, lang, label, index, playheadX, mar
         <g key={`x${x}`}>
           <line className="grid" x1={sx(x)} y1={PAD.top} x2={sx(x)} y2={H - PAD.bottom} />
           {i % xEvery === 0 && (
-            <text className="tick" x={sx(x)} y={H - PAD.bottom + 26} textAnchor="middle">{x}</text>
+            <text className="tick" x={sx(x)} y={H - PAD.bottom + 34} textAnchor="middle">{x}</text>
           )}
         </g>
       ))}
       {ticks(ya.min, ya.max, yStep).map((y) => (
         <g key={`y${y}`}>
           <line className="grid" x1={PAD.left} y1={sy(y)} x2={W - PAD.right} y2={sy(y)} />
-          <text className="tick" x={PAD.left - 14} y={sy(y) + 7} textAnchor="end">{y}</text>
+          <text className="tick" x={PAD.left - 22} y={sy(y) + 7} textAnchor="end">{y}</text>
         </g>
       ))}
 

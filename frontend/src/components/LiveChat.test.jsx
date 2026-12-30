@@ -492,3 +492,47 @@ it('keeps volume issues out of grading and accepts a direct lesson request', asy
   expect(audio).toHaveBeenCalledOnce()
   expect(tutor).not.toHaveBeenCalled()
 })
+
+it.each(['Start a live chat', 'start chat', 'live chat'])('starts when a student says "%s"', async words => {
+  await say('Stop listening')
+  await act(async () => find('.hands .primary').click())
+  await say('Hey Drishti')
+  await say(words)
+  expect(find('.live-toggle').textContent).toContain('End live chat')
+})
+
+it.each(['Stop', 'and live chat', 'End chat'])('ends when a student says "%s", and voice control stays on', async words => {
+  await say('Stop listening')
+  await act(async () => find('.hands .primary').click())
+  await say('Hey Drishti, start live chat')
+  await say(words)
+  expect(find('.live-toggle').textContent).toContain('Start live chat')
+  expect(tutor).not.toHaveBeenCalled()
+  expect(speech.at(-1).text).toContain('Voice control is still on')
+  await say('Play the graph')
+  expect(audio).toHaveBeenCalledOnce()
+})
+
+it('pauses a playing graph before "stop" can end the chat', async () => {
+  vi.spyOn(AudioEngine.prototype, 'stop').mockReturnValue(2)
+  await say('Play the graph')
+  await say('Stop')
+  expect(find('.live-toggle').textContent).toContain('End live chat')
+  await say('Stop')
+  expect(find('.live-toggle').textContent).toContain('Start live chat')
+  // This chat was started with the button, so the microphone stays off.
+  expect(find('.hands .mic-off')).toBeNull()
+})
+
+it('goes quiet when a student says "stop" over the app voice', async () => {
+  tutor.mockImplementationOnce(async () => {
+    speechSynthesis.speaking = true
+    return { reply:'A long explanation', level:1 }
+  })
+  await say('Give me a random reading')
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  speechSynthesis.cancel.mockClear()
+  await say('Stop')
+  expect(speechSynthesis.cancel).toHaveBeenCalled()
+  expect(find('.live-toggle').textContent).toContain('End live chat')
+})

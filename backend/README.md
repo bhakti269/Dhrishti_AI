@@ -147,8 +147,9 @@ Three layers, each a safety net for the one before:
    because that is often the true value). The teacher decides on the review screen (Phase 3); the
    backend never changes a value by itself. A straightened photo also gets a warning that says so.
 
-Gemini read the simulated angled and curved-page photos correctly without extra code, so there is
-no perspective correction yet. Very steep angles or strong curls may still fail.
+Photos taken at an angle and mild page bends are flattened before Gemini reads them (`perspective.py`,
+with a simpler method in `images.py` as the fallback). Very steep angles and strong curls may still fail:
+curved pages were the weakest group in the [Motion-200 test](../docs/motion-200-first-run.md).
 
 ## Test
 

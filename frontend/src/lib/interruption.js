@@ -13,6 +13,8 @@ export function interruption(text, spoken, complete) {
   const wakeOnly = addressed && !withoutWake(text).replace(/[.!?।]/gu, '').trim()
   if (!wakeOnly && action !== 'pause' && action !== 'end' &&
       !/^(?:cancel|cancel sequence|stop sequence|interrupt)$/.test(words)) return null
+  // The welcome quotes “stop listening”. That must not block a student's plain "stop".
+  if (words === 'stop') spoken = spoken?.replace(/“stop listening”/giu, ' ')
   if (spoken && (' ' + normalize(spoken) + ' ').includes(' ' + words + ' ')) return null
   return action === 'end' ? 'end' : 'interrupt'
 }

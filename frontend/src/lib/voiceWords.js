@@ -9,8 +9,9 @@ export const VOICE = {
     endLive: 'End live chat',
     processing: 'Transcribing…',
     speaking: 'Speaking…',
-    liveHelp: 'Questions send automatically. The mic stays on during replies. Say “pause” or “Hey Drishti” to interrupt. Use headphones to reduce echo.',
+    liveHelp: 'Questions send automatically. The mic stays on during replies. Say “pause” or “Hey Drishti” to interrupt. When it is quiet, say “stop” to end. Use headphones to reduce echo.',
     liveEnded: 'Live chat ended.',
+    liveEndedHands: 'Live chat ended. Voice control is still on.',
 
     needContext: 'Which part? Try “repeat question”, “previous reading” or “previous lesson”.',
     natural: 'Understand natural requests with Gemini. Unfamiliar requests from hands-free or chat are sent as text to Gemini.',
@@ -63,6 +64,7 @@ export const VOICE = {
     speaking: 'बोल रहे हैं…',
     liveHelp: 'रुकते ही आपकी बात ट्यूटर को भेजी जाएगी। “रुको” या “कोई रीडिंग बताओ” कहें। बीच में “रुको” कहें। जवाब के दौरान भी माइक्रोफ़ोन चालू रहता है। गूँज कम करने के लिए हेडफ़ोन लगाएँ।',
     liveEnded: 'लाइव चैट बंद है।',
+    liveEndedHands: 'लाइव चैट बंद है। आवाज़ से चलाना चालू है।',
 
     needContext: 'कौन सा हिस्सा? “सवाल दोहराओ”, “पिछली रीडिंग” या “पिछला पाठ” कहिए।',
     natural: 'Gemini से अपने शब्दों में आदेश दें। चैट या आवाज़ के अनजान आदेश लिखकर Gemini को भेजे जाते हैं।',
@@ -115,6 +117,7 @@ export const VOICE = {
     speaking: 'ಮಾತನಾಡುತ್ತಿದ್ದೇನೆ…',
     liveHelp: 'ಮಾತು ನಿಲ್ಲಿಸಿದಾಗ ನಿಮ್ಮ ಮಾತು ಶಿಕ್ಷಕರಿಗೆ ಹೋಗುತ್ತದೆ. “ನಿಲ್ಲಿಸಿ” ಅಥವಾ “ಒಂದು ರೀಡಿಂಗ್ ಹೇಳಿ” ಎನ್ನಿ. ಮಧ್ಯದಲ್ಲಿ “ನಿಲ್ಲಿಸಿ” ಎನ್ನಿ. ಉತ್ತರದ ಸಮಯದಲ್ಲೂ ಮೈಕ್ರೊಫೋನ್ ಚಾಲನೆಯಲ್ಲಿರುತ್ತದೆ. ಪ್ರತಿಧ್ವನಿ ತಪ್ಪಿಸಲು ಹೆಡ್‌ಫೋನ್ ಬಳಸಿ.',
     liveEnded: 'ಲೈವ್ ಚಾಟ್ ಮುಗಿದಿದೆ.',
+    liveEndedHands: 'ಲೈವ್ ಚಾಟ್ ಮುಗಿದಿದೆ. ಧ್ವನಿ ನಿಯಂತ್ರಣ ಆನ್ ಆಗಿದೆ.',
 
     needContext: 'ಯಾವ ಭಾಗ? “ಪ್ರಶ್ನೆ ಮರುಕಳಿಸಿ”, “ಹಿಂದಿನ ರೀಡಿಂಗ್” ಅಥವಾ “ಹಿಂದಿನ ಪಾಠ” ಎನ್ನಿ.',
     natural: 'Gemini ಮೂಲಕ ನಿಮ್ಮ ಮಾತಿನಲ್ಲಿ ಸೂಚನೆ ನೀಡಿ. ಚಾಟ್ ಅಥವಾ ಧ್ವನಿಯಲ್ಲಿ ಗುರುತಿಸಲಾಗದ ಸೂಚನೆಗಳನ್ನು ಪಠ್ಯವಾಗಿ Gemini ಗೆ ಕಳುಹಿಸಲಾಗುತ್ತದೆ.',

@@ -93,7 +93,7 @@ without a backend once the frontend is loaded.
 |---|---|
 | The prototype is runnable keylessly | Launcher and isolated end-to-end smoke check |
 | Published lessons are human-verified | Review/lock gate, revision and authentication tests; built-in reference tables |
-| Real extraction accuracy | **Partly measured:** live Gemini run on 50 simulated views: 9/10 clear views and 32/40 tilted, dim or blurred views fully correct (15/40 before the app flattened angled photos). The same images guided the fix. Real camera photos are pending. See [extraction evaluation](extraction-evaluation.md). |
+| Real extraction accuracy | **Partly measured,** on computer-made photos with live Gemini: 146 of 200 photos fully correct, up from 116 for the older version on the same photos. Of the 108 graphs it accepted, 107 were read correctly, and it accepted none of the 40 graphs it should refuse. These photos helped fix two mistakes; on a further 135 unseen photos, 106 were fully correct. See [the results](line-evidence-results.md) and the [earlier run, 114 of 200](motion-200-first-run.md). Real camera photos are pending. See [extraction evaluation](extraction-evaluation.md). |
 | Accessible workflow | Implemented controls, browser accessibility/reflow checks documented in [accessibility validation](accessibility-validation.md); manual assistive-technology sessions pending. |
 | Learning improvement | **Pending:** consented 5-learner, 15-task pilot; see [study protocol](pilot-study-protocol.md). No fabricated or rehearsal results count. |
 | Live provider and voice | Optional; check actual credentials, quotas, network and device before recording. |

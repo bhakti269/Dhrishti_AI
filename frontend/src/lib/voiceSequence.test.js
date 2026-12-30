@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { command } from './commands.js'
+import { chatAction, command, startsLive } from './commands.js'
 import { localSteps, prepareSequence, validateSteps } from './voiceSequence.js'
 
 const plan = text => localSteps(command(text, true))
@@ -28,4 +28,19 @@ it('checks every action before starting', () => {
   expect(validateSteps([{action:'play', lesson:0}, {action:'hint', lesson:0, extra:1}])).toBe(false)
   expect(plan('Answer play then give me a hint')).toBeNull()
   expect(plan('No, the other one')).toBeNull()
+})
+
+it.each(['open a lesson 2 and then give me a hint', 'open the lesson two and then give me a hint'])('accepts a small extra word: %s', text => {
+  const steps = plan(text)
+  expect(steps.map(s => s.action)).toEqual(['open lesson', 'hint'])
+  expect(steps[0].lesson).toBe(2)
+  expect(command('open a lesson 2', true).action).toBe('open lesson 2')
+  expect(command('answer open a lesson 2', true).action).toBe('draft')
+})
+
+it('knows live chat requests in three languages and leaves questions alone', () => {
+  for (const text of ['start live chat', 'start a life chat', 'लाइव चैट शुरू करें', 'ಲೈವ್ ಚಾಟ್ ಆರಂಭಿಸಿ']) expect(startsLive(text), text).toBe(true)
+  for (const text of ['play the graph', 'start', 'what is a live chat', 'explain the chart']) expect(startsLive(text), text).toBe(false)
+  for (const text of ['end live chat', 'and live chat', 'लाइव चैट बंद करें', 'ಲೈವ್ ಚಾಟ್ ನಿಲ್ಲಿಸಿ']) expect(chatAction(text), text).toBe('end')
+  expect(chatAction('and when did it stop')).not.toBe('end')
 })

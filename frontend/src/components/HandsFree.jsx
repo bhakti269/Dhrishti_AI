@@ -8,9 +8,9 @@ import { isSpeaking, narrationText, stopSpeaking } from '../lib/speech.js'
 import { UI } from '../lib/words.js'
 import { VOICE } from '../lib/voiceWords.js'
 
-export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud, setCloud, naturalAvailable, natural, setNatural, scope, recent, sequence, hands, say }) {
+export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud, setCloud, naturalAvailable, natural, setNatural, scope, recent, sequence, hands, say, resume, onResumed }) {
   const v = VOICE[lang]
-  const [enabled, enable] = useState(false)
+  const [enabled, enable] = useState(Boolean(resume)) // still on after a live chat it started
   const [message, setMessage] = useState('')
   const [awake, setAwake] = useState(false)
   const [resolving, setResolving] = useState(false)
@@ -20,6 +20,11 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
   const flow = useRef(sequence)
   useEffect(() => { flow.current = sequence })
   const running = sequence.active
+  useEffect(() => {
+    if (!resume) return
+    until.current = Date.now() + 30000
+    onResumed()
+  }, [resume, onResumed])
   const wasRunning = useRef(false)
   useEffect(() => {
     if (wasRunning.current && enabled && !document.hidden) until.current = Date.now() + 30000
