@@ -122,7 +122,7 @@ it('only resolves unfamiliar wake-window speech with consent and cancels stale r
     await say('unrelated conversation')
     await say('some more background speech')
     expect(find('.status').textContent).toBe(question)
-    await act(async () => vi.advanceTimersByTimeAsync(6000))
+    await act(async () => vi.advanceTimersByTimeAsync(36000))
     await say('table mode')
     expect(find('.readings')).toBeNull()
     await say('Hey Drishti, hold on')

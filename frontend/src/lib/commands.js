@@ -241,6 +241,8 @@ export const HELP = {
 // "Start live chat" in the ways it is said and misheard. Whole requests only.
 const plain = (text) => fold(text.replace(/[,.!?।]/g, ' '))
 const START_LIVE = [
+  // The last word is often misheard, so "start live" with any one word is enough.
+  /^(?:please )?(?:start|open|begin)(?: a| the)? (?:live|life|light)(?: [a-z]+)?$/,
   /^(?:please )?(?:(?:start|open|begin|turn on|switch on) )?(?:(?:a|the|my) )?(?:live|life|light) (?:chat|chart|chatting)(?: please| now)?$/,
   /^(?:please )?(?:start|open|begin)(?: a| the)? (?:chat|chatting)(?: please| now)?$/,
   /^(?:लाइव|लाईव|live) (?:चैट|chat)(?: (?:शुरू|चालू|स्टार्ट|start)(?: (?:करो|करें|कीजिए|करिए))?)?$/,

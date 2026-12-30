@@ -8,6 +8,9 @@ import { isSpeaking, narrationText, stopSpeaking } from '../lib/speech.js'
 import { UI } from '../lib/words.js'
 import { VOICE } from '../lib/voiceWords.js'
 
+// How long commands need no name, counted from the last command or the app's last sound.
+const AWAKE = 60000
+
 export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud, setCloud, naturalAvailable, natural, setNatural, scope, recent, sequence, hands, say, resume, onResumed }) {
   const v = VOICE[lang]
   const [enabled, enable] = useState(Boolean(resume)) // still on after a live chat it started
@@ -22,12 +25,12 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
   const running = sequence.active
   useEffect(() => {
     if (!resume) return
-    until.current = Date.now() + 30000
+    until.current = Date.now() + AWAKE
     onResumed()
   }, [resume, onResumed])
   const wasRunning = useRef(false)
   useEffect(() => {
-    if (wasRunning.current && enabled && !document.hidden) until.current = Date.now() + 30000
+    if (wasRunning.current && enabled && !document.hidden) until.current = Date.now() + AWAKE
     wasRunning.current = running
   }, [running, enabled])
   const disable = useCallback(() => {
@@ -37,17 +40,26 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
     enable(false)
   }, [recent])
   const warned = useRef(false)
+  const rested = useRef(false) // the student has been told how to wake it
+  const [heard, setHeard] = useState('')
   const details = useRef(null)
   const heardPolicy = useRef(null) // where the sound goes, once the student has been told
   const policy = (l) => VOICE[l][mode === 'local' ? 'policyLocal' : cloud ? 'policyCloud' : 'policyBrowser']
   const graphPlaying = useRef(playing)
   useEffect(() => { latest.current = run; graphPlaying.current = playing })
   const speakError = useRef(null)
-  useEffect(() => { speakError.current = (key) => say?.((l) => UI[l][key]) })
+  const speakRest = useRef(null)
+  useEffect(() => {
+    speakError.current = (key) => say?.((l) => UI[l][key])
+    speakRest.current = () => say?.((l) => VOICE[l].resting)
+  })
 
   function start() {
     details.current.open = false
     until.current = 0
+    warned.current = false
+    rested.current = false
+    setHeard('')
     setMessage('')
     enable(true)
   }
@@ -66,7 +78,7 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
       } else {
         start()
         // Pressing F is as clear as saying the name, so the first commands need no name.
-        until.current = Date.now() + 45000 // the spoken message uses about 10 s of this
+        until.current = Date.now() + AWAKE
         say((l) => VOICE[l].handsOn)
       }
     }
@@ -95,7 +107,7 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
       } else if (handled === false) {
         if (parsed.wake) noticeOnce('clarify')
       } else if (!pending && parsed.action !== 'close assistant') {
-        until.current = Date.now() + 30000
+        until.current = Date.now() + AWAKE
       }
     }
     function resolve(text, explicitWake) {
@@ -151,7 +163,7 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
           if (running) flow.current.cancel()
           else if (graphPlaying.current) dispatch({action:'pause'})
           if (signal === 'end') return disable()
-          until.current = Date.now() + 30000
+          until.current = Date.now() + AWAKE
           return
         }
         if (running) {
@@ -162,25 +174,28 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
                'रद्द करो', 'ರದ್ದು ಮಾಡಿ'].includes(action)) flow.current.cancel()
           else if (['continue', 'next', 'जारी रखो', 'ಮುಂದುವರಿಸಿ'].includes(action)) flow.current.resume?.()
           else return
-          until.current = Date.now() + 30000
+          until.current = Date.now() + AWAKE
           return
         }
         const parsed = graphPlaying.current && chatAction(text) === 'pause'
           ? { action: 'pause' }
           : command(text, Date.now() < until.current)
         if (!parsed) return
+        setHeard(text)
+        const addressed = parsed.wake || Date.now() < until.current
         cancelIntent()
         const off = parsed.action === 'stop listening'
         if (parsed.wake && Date.now() >= until.current) {
           warned.current = false
-          until.current = Date.now() + 30000
+          until.current = Date.now() + AWAKE
         }
         if (off || parsed.action === 'close assistant') until.current = 0
         setAwake(Boolean(until.current))
         if (off) { disable(); return }
         const route = routeConversation(text, parsed)
         if (route?.question || route?.action === 'another reading') {
-          if (withoutWake(text) !== text.trim()) dispatch({ ...parsed, question: withoutWake(text) })
+          // A follow-up question needs no name while the student is still in conversation.
+          if (addressed) dispatch({ ...parsed, question: withoutWake(text) })
           return
         }
         if (route && route.action !== 'end') dispatch({ ...route, wake: parsed.wake })
@@ -196,6 +211,18 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
         setAwake(false)
       }
       const speaking = isSpeaking()
+      if (until.current && !document.hidden) {
+        // Listening to a long answer or to the graph must not use up the student's time.
+        if (Date.now() < until.current) {
+          if (speaking || graphPlaying.current) until.current = Date.now() + AWAKE
+        } else if (!speaking && !running) {
+          until.current = 0
+          setAwake(false)
+          // Going back to sleep in silence looks like a fault. Say it once.
+          if (!rested.current) speakRest.current()
+          rested.current = true
+        }
+      }
       if (document.hidden || restricted !== speaking) cancel()
       restricted = speaking
       if (!document.hidden) start()
@@ -235,5 +262,6 @@ export default function HandsFree({ lang, mode, paused, playing, run, mic, cloud
     {running && <button onClick={sequence.cancel}>{v.cancelSequence}</button>}
     {sequence.resume && <button data-voice-continue="true" onClick={sequence.resume}>{v.continueSequence}</button>}
     <span role="status">{running ? `${v.sequence} ${sequence.position.join(' / ')} ${sequence.resume ? v.continueSequence : ''}` : enabled ? paused ? v.paused : resolving ? v.resolving : awake ? v.awake : v.waiting : message}</span>
+    {enabled && heard && <span className="hint-text"> {v.heard} “{heard}”</span>}
   </div>
 }
