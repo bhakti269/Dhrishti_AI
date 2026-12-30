@@ -134,6 +134,9 @@ export function command(text, active) {
   if (known) return { ...found, action: known }
   const lesson = lessonNumber(spoken)
   if (lesson) return { ...found, action: `open lesson ${lesson}` }
+  // Speech services often add a small word: "open a lesson 2".
+  const heard = polite.match(/^open (?:a|the) lesson (\w+)$/)
+  if (heard) return { ...found, action: `open lesson ${heard[1]}` }
   // Words after "answer" only fill the answer box; sending is its own command.
   if (/[\u0900-\u097f\u0c80-\u0cff]/.test(body) && meaning(body)) return { ...found, action: meaning(body) }
   if (meaning(body) === 'dictate answer') return { ...found, action: 'dictate answer' }
@@ -235,9 +238,33 @@ export const HELP = {
   kn: `“ಮತ್ತೊಮ್ಮೆ”, “ಹಿಂದಿನದು” ಅಥವಾ “ಅದರ ಅರ್ಥ ಏನು” ಎನ್ನಿ. ನೀವು ಹೀಗೆ ಹೇಳಬಹುದು: ${list('kn')}. ಪಾಠ ತೆರೆಯಲು “ಪಾಠ ಎರಡು” ಎಂದು ಹೇಳಿ. ಉತ್ತರ ಬರೆಸಲು “ಉತ್ತರ” ಎಂದು ಹೇಳಿ ನಿಮ್ಮ ಮಾತು ಹೇಳಿ.`,
 }
 
+// "Start live chat" in the ways it is said and misheard. Whole requests only.
+const plain = (text) => fold(text.replace(/[,.!?।]/g, ' '))
+const START_LIVE = [
+  // The last word is often misheard, so "start live" with any one word is enough.
+  /^(?:please )?(?:start|open|begin)(?: a| the)? (?:live|life|light)(?: [a-z]+)?$/,
+  /^(?:please )?(?:(?:start|open|begin|turn on|switch on) )?(?:(?:a|the|my) )?(?:live|life|light) (?:chat|chart|chatting)(?: please| now)?$/,
+  /^(?:please )?(?:start|open|begin)(?: a| the)? (?:chat|chatting)(?: please| now)?$/,
+  /^(?:लाइव|लाईव|live) (?:चैट|chat)(?: (?:शुरू|चालू|स्टार्ट|start)(?: (?:करो|करें|कीजिए|करिए))?)?$/,
+  /^(?:ಲೈವ್|live) (?:ಚಾಟ್|ಚ್ಯಾಟ್|chat)(?: (?:ಆರಂಭಿಸಿ|ಆರಂಭಿಸು|ಶುರು ಮಾಡಿ|ಶುರು ಮಾಡು|ಪ್ರಾರಂಭಿಸಿ|ಸ್ಟಾರ್ಟ್ ಮಾಡಿ))?$/,
+].map((pattern) => new RegExp(fold(pattern.source), 'u'))
+const END_LIVE = [
+  // "End" is often heard as "and".
+  /^(?:please )?(?:end|and|an|stop|close|exit|finish|quit)(?: the| this| my)? (?:(?:live|life|light) (?:chat|chart)|chat)(?: please| now)?$/,
+  /^(?:लाइव |लाईव |live )?(?:चैट|chat) (?:बंद|खत्म|समाप्त)(?: (?:करो|करें|कीजिए|कर दो))?$/,
+  /^(?:ಲೈವ್ |live )?(?:ಚಾಟ್|ಚ್ಯಾಟ್|chat) (?:ನಿಲ್ಲಿಸಿ|ನಿಲ್ಲಿಸು|ಮುಗಿಸಿ|ಮುಚ್ಚಿ|ಬಂದ್ ಮಾಡಿ)$/,
+].map((pattern) => new RegExp(fold(pattern.source), 'u'))
+export const startsLive = (action) => START_LIVE.some((pattern) => pattern.test(plain(action)))
+
+// "Stop" and nothing else.
+const STOP = '(?:stop|stop it|stop now|stop talking|stop speaking|be quiet|रुको|रुकिए|चुप|बंद करो|ನಿಲ್ಲಿಸಿ|ನಿಲ್ಲಿಸು)'
+const ONLY_STOP = new RegExp(`^(?:please )?${fold(STOP)}(?: ${fold(STOP)}| please)*$`, 'u')
+export const onlyStop = (text) => ONLY_STOP.test(plain(text))
+
 // Only unambiguous controls may intercept a free-form tutor question.
 export function chatAction(text) {
   const { action } = command(text, true)
+  if (END_LIVE.some((pattern) => pattern.test(plain(action)))) return 'end'
   if (['end chat', 'stop chat', 'stop listening', 'end live chat', 'stop live chat', 'close assistant'].includes(action)) return 'end'
   if (['pause', 'stop'].includes(action) || /^(?:(?:can|could) you )?(?:please )?(?:pause|stop) (?:the )?(?:graph |audio )?playback(?: please)?$/.test(action)) return 'pause'
   if (action === 'resume') return 'play'

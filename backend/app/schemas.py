@@ -53,7 +53,7 @@ class TeacherText(BaseModel):
 class ImageCheck(BaseModel):
     """Pixel evidence for the saved normalized table, never sent to learners."""
     state: Literal["aligned", "suspicious", "unverified"]
-    reason: Literal["markers", "grid", "scale", "ambiguous", "invalid", "unavailable"]
+    reason: Literal["markers", "grid", "scale", "ambiguous", "unjoined", "invalid", "unavailable"]
     bounds: tuple[int, int, int, int] | None = None  # left, top, right, bottom
     grid_intervals: tuple[int, int] | None = None
     markers: list[tuple[int, int]] = Field(default_factory=list)

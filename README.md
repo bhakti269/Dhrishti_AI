@@ -508,7 +508,7 @@ classifier. This feature is disabled during practice and pilot sessions.
 ### Follow-up requests
 
 Drishti remembers the last relevant activity on this device for two minutes.
-After 30 seconds of silence, say “Hey Drishti” again. Closing the assistant,
+After 60 seconds of silence, Drishti says once that it is resting; say “Hey Drishti” again. Closing the assistant,
 hiding the tab, switching accounts or stopping hands-free clears the reference.
 Changing lessons replaces it with the new lesson. The command classifier receives
 only the current phrase and language. The existing tutor handles hints separately.
@@ -532,8 +532,8 @@ Open **Voice controls → Enable hands-free** and grant microphone access on
 localhost or HTTPS. Say “Hey Drishti, open lesson two”, “table mode”, “next reading”,
 “hint”, “answer four minutes”, “read answer”, then “submit answer”. Say “ask”
 followed by a question to draft a tutor message. “Help” reads the command list.
-After pressing F twice, commands need no name for about 30 seconds. “Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
-After 30 seconds without a command use the wake phrase again. Enable once per
+After pressing F twice, commands and questions need no name until 60 quiet seconds have passed. “Close assistant” returns to wake mode. “Stop listening” turns off hands-free.
+After 60 quiet seconds without a command use the wake phrase again. Enable once per
 page visit. Recognition pauses for hidden tabs and dictation. During narration, hands-free listens for interruptions only.
 Participant studies keep voice input disabled. English has the full command set.
 Hindi and Kannada cover the main commands: the graph, readings, hints, lessons, the answer box and

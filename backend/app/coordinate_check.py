@@ -66,16 +66,41 @@ def _regular_peaks(profile, strength, trim=False):
     return peaks
 
 
-def _centres(gray, bounds):
+def _ink(gray):
+    # Use local contrast so shadows do not turn faint grid lines into ink.
+    paper = cv2.dilate(gray, np.ones((25, 25), np.uint8))
+    return (gray < 145) & (gray < paper * .62)
+
+
+def _fill_rings(mask, largest, frame):
+    """Fill small round holes, so a hollow circle can be measured like a solid one.
+
+    Slivers where strokes cross are not round and stay open. An axis can cut a
+    circle into pieces, so any small hole right beside the frame is filled.
+    """
+    x0, y0, x1, y1 = frame
+    _, labels, stats, _ = cv2.connectedComponentsWithStats((~mask).astype(np.uint8), connectivity=4)
+    x, y, w, h, area = stats.T
+    fill = area / (w * h)
+    small = (w <= largest) & (h <= largest)
+    is_round = (w >= 4) & (h >= 4) & (abs(w - h) <= .3 * np.maximum(w, h)) & (fill > .66) & (fill < .94)
+    edge = np.minimum.reduce([abs(x - x0), abs(x + w - x0), abs(x - x1), abs(x + w - x1),
+                              abs(y - y0), abs(y + h - y0), abs(y - y1), abs(y + h - y1)]) <= 5
+    keep = small & (is_round | edge)
+    keep[0] = False  # the ink itself
+    return mask | keep[labels]
+
+
+def _centres(gray, bounds, hollow=False):
     x0, y0, x1, y1 = bounds
     # A disk has a thicker core than a stroke. Find peaks of the distance
     # from foreground to paper, collapsing plateaus into one centre.
     pad = 18
     left, top = max(x0-pad, 0), max(y0-pad, 0)
     region = gray[top:y1+pad, left:x1+pad]
-    # Use local contrast so shadows do not turn faint grid lines into ink.
-    paper = cv2.dilate(region, np.ones((25, 25), np.uint8))
-    mask = (region < 145) & (region < paper * .62)
+    mask = _ink(region)
+    if hollow:
+        mask = _fill_rings(mask, min(x1-x0, y1-y0)*.05, (x0-left, y0-top, x1-left, y1-top))
     distance = cv2.distanceTransform(mask.astype(np.uint8), cv2.DIST_L2, 5)
     # Characters just outside the axes may be thicker than a marker. Keep
     # their pixels for the distance transform, but exclude their centres.
@@ -109,8 +134,34 @@ def _centres(gray, bounds):
     return sorted(markers)
 
 
-def detect_grid(gray: np.ndarray, strict=False) -> tuple[list[int], list[int]] | None:
+def _ticks(gray, rows):
+    """Regular tick marks below the bottom axis, for plots without vertical rulings.
+
+    The left axis stands in for the first tick, which a dot at the origin can cover.
+    """
+    top, bottom = rows[0], rows[-1]
+    strip = gray[bottom+3:bottom+7]
+    if strip.shape[0] < 4:
+        return []
+    solid = np.flatnonzero(np.mean(gray[top:bottom] < 145, axis=0) >= .8)
+    if not solid.size:
+        return []
+    left = round(solid[solid <= solid[0]+6].mean())
+    ink = cv2.morphologyEx(strip, cv2.MORPH_BLACKHAT, np.ones((1, 15), np.uint8))
+    profile = np.minimum(ink, 60).mean(axis=0)
+    ids = np.flatnonzero(profile >= max(14, .4*profile.max()))
+    groups = [g for g in np.split(ids, np.flatnonzero(np.diff(ids) > 3) + 1) if g.size]
+    marks = [round(g.mean()) for g in groups if g[0] > left+14 and len(g) <= 8]
+    # Judge the spacing with the same rule as printed rulings.
+    even = np.zeros(len(profile))
+    even[[left, *marks]] = 60
+    return _regular_peaks(even, .4)
+
+
+def detect_grid(gray: np.ndarray, strict=False, ticks=False) -> tuple[list[int], list[int]] | None:
     xs, ys = _rulings(gray, strict), _rulings(gray.T, strict)
+    if ticks and ys and not xs:
+        xs = _ticks(gray, ys)
     if not xs or not ys:
         return None
     left, right, top, bottom = xs[0], xs[-1], ys[0], ys[-1]
@@ -120,6 +171,111 @@ def detect_grid(gray: np.ndarray, strict=False) -> tuple[list[int], list[int]] |
             np.mean(gray[bottom-3:bottom+4, left:right].min(axis=0) < 145) < .8):
         return None
     return xs, ys
+
+
+def _strokes(gray):
+    """How dark the darkest nearby stroke is, from 0 (paper) to 1 (black).
+
+    Averaging over three pixels keeps the plotted line and fades thin rulings.
+    """
+    paper = cv2.dilate(gray, np.ones((25, 25), np.uint8)).astype(np.float32)
+    dark = cv2.erode(cv2.blur(gray, (3, 3)), np.ones((5, 5), np.uint8))
+    return 1 - dark / np.maximum(paper, 1)
+
+
+def _joined(gray, bounds, markers):
+    """Length and visible share of the stroke between each pair of neighbouring markers."""
+    x0, y0, x1, y1 = bounds
+    dark = _strokes(gray)
+    clear = max(8, .02*min(x1-x0, y1-y0))  # leave out the markers themselves
+    pieces = []
+    for (ax, ay), (bx, by) in zip(markers, markers[1:]):
+        length = math.hypot(bx-ax, by-ay)
+        if length < 2*clear + 6 or min(ay, by) > y1-5:
+            continue  # too short to see, or hidden by the bottom axis
+        t = np.arange(clear, length-clear, 2) / length
+        xs, ys = np.rint(ax+t*(bx-ax)).astype(int), np.rint(ay+t*(by-ay)).astype(int)
+        pieces.append((length, float(np.mean(dark[ys, xs] > .35))))
+    return pieces
+
+
+def _runs_on(mask, bounds, end, other):
+    """True when the ink continues past the proposed end of an unmarked line."""
+    x0, y0, x1, y1 = bounds
+    if not x0+5 < end[0] < x1-5:
+        return False  # the line stops at the frame; only the grid goes on
+    angles = np.arange(0, 2*np.pi, .06)
+    back = math.atan2(other[1]-end[1], other[0]-end[0])
+    away = np.abs((angles-back+np.pi) % (2*np.pi) - np.pi) > .6
+    for r in (11, 15):
+        x = np.rint(end[0]+r*np.cos(angles[away])).astype(int)
+        y = np.rint(end[1]+r*np.sin(angles[away])).astype(int)
+        inside = (x > x0+5) & (x < x1-5) & (y > y0+5) & (y < y1-5)
+        if np.count_nonzero(mask[y[inside], x[inside]]) >= 2:
+            return True
+    return False
+
+
+def _other_lines(gray, grid, corners):
+    """True when strong strokes remain after taking away the proposed line and the grid."""
+    xs, ys = map(np.asarray, grid)
+    dark = (_strokes(gray) > .35).astype(np.uint8)
+    cv2.polylines(dark, [np.rint(corners).astype(np.int32)], False, 0, 25)
+    across, down = np.arange(xs[0]+9, xs[-1]-9), np.arange(ys[0]+9, ys[-1]-9)
+    across = across[np.abs(across[:, None]-xs).min(axis=1) > 4]
+    down = down[np.abs(down[:, None]-ys).min(axis=1) > 4]
+    # A grid so fine that it leaves little paper cannot show that the line is alone.
+    if len(across) < .3*(xs[-1]-xs[0]) or len(down) < .3*(ys[-1]-ys[0]):
+        return True
+    return np.mean(dark[np.ix_(down, across)].any(axis=0)) > .1
+
+
+def _follows_line(gray, grid, corners):
+    """True when an unmarked line runs exactly through the proposed corners.
+
+    Every interior reading must be a clear bend, because a reading in the middle
+    of a straight piece leaves nothing on the page to check it against.
+    """
+    xs, ys = grid
+    bounds = x0, y0, x1, y1 = xs[0], ys[0], xs[-1], ys[-1]
+    turns = []
+    for a, b, c in zip(corners, corners[1:], corners[2:]):
+        turn = math.degrees(math.atan2(c[1]-b[1], c[0]-b[0]) - math.atan2(b[1]-a[1], b[0]-a[0]))
+        if abs(turn) < 5:
+            return False
+        turns.append(turn)
+    # Readings along a smooth curve all bend the same way. Do not accept those.
+    if not turns or (len(turns) >= 3 and (min(turns) > 0 or max(turns) < 0)):
+        return False
+    # The bottom axis or top frame can hide a flat piece before the first reading or after the last.
+    hidden = [not y0+5 < y < y1-5 for _, y in (corners[0], corners[-1])]
+    if (hidden[0] and corners[0][0] > x0+5) or (hidden[1] and corners[-1][0] < x1-5):
+        return False
+    mask = _ink(gray)
+    limit = max(2.5, .004*min(x1-x0, y1-y0))
+    for (ax, ay), (bx, by) in zip(corners, corners[1:]):
+        length = math.hypot(bx-ax, by-ay)
+        nx, ny = -(by-ay)/length, (bx-ax)/length
+        offsets, looked = [], 0
+        for along in np.arange(6, length-6, 2):
+            x, y = ax+(bx-ax)*along/length, ay+(by-ay)*along/length
+            if x < x0+6 or y > y1-6:
+                continue  # the axes are dark too
+            looked += 1
+            across = np.arange(-8, 9)
+            hits = across[mask[np.clip(np.rint(y+across*ny).astype(int), 0, mask.shape[0]-1),
+                               np.clip(np.rint(x+across*nx).astype(int), 0, mask.shape[1]-1)]]
+            if hits.size and np.ptp(hits) <= 9:
+                offsets.append(hits.mean())
+        if looked < 5 or len(offsets) < .85*looked:
+            return False
+        # A slight bend that was left out shows as a small bulge anywhere along the piece.
+        width = min(7, len(offsets))
+        if np.max(np.abs(np.convolve(offsets, np.ones(width)/width, "valid"))) > limit:
+            return False
+    return not (_other_lines(gray, grid, corners) or
+                _runs_on(mask, bounds, corners[0], corners[1]) or
+                _runs_on(mask, bounds, corners[-1], corners[-2]))
 
 
 def _verify(gray: np.ndarray, table: GraphTable, grid) -> ImageCheck:
@@ -136,17 +292,15 @@ def _verify(gray: np.ndarray, table: GraphTable, grid) -> ImageCheck:
         if (steps < 1 or not math.isclose(steps, round(steps), abs_tol=1e-6)
                 or n % round(steps) != 0):
             return ImageCheck(state="unverified", reason="scale", **evidence)
+    def unclear(found):
+        return len(found) < 2 or any(b[0]-a[0] < 5 for a, b in zip(found, found[1:]))
+
     markers = _centres(gray, bounds)
-    if len(markers) < 2 or any(b[0]-a[0] < 5 for a,b in zip(markers, markers[1:])):
+    if unclear(markers):
+        markers = _centres(gray, bounds, hollow=True)
+    unmarked = len(markers) < 2
+    if not unmarked and unclear(markers):
         return ImageCheck(state="unverified", reason="ambiguous", **evidence)
-
-    if not (_label_support(gray, bounds, table.x_axis, False) and
-            _label_support(gray, bounds, table.y_axis, True)):
-        return ImageCheck(state="unverified", reason="scale", **evidence)
-
-    if any(scale_status(gray, grid, axis, vertical) == "conflict"
-           for vertical, axis in enumerate((table.x_axis, table.y_axis))):
-        return ImageCheck(state="unverified", reason="scale", **evidence)
 
     def project(value, axis, lines):
         # A thick axis may shift the apparent endpoint by a few pixels.
@@ -162,6 +316,24 @@ def _verify(gray: np.ndarray, table: GraphTable, grid) -> ImageCheck:
             tolerance = max(3, tolerance)
         return pixel, tolerance
 
+    if unmarked:
+        # No dots to compare. The line itself must pass through every proposed corner.
+        corners = [(project(p.x, table.x_axis, xs)[0], project(p.y, table.y_axis, ys[::-1])[0])
+                   for p in table.points]
+        if not _follows_line(gray, grid, corners):
+            return ImageCheck(state="unverified", reason="ambiguous", **evidence)
+
+    if not (_label_support(gray, bounds, table.x_axis, False) and
+            _label_support(gray, bounds, table.y_axis, True)):
+        return ImageCheck(state="unverified", reason="scale", **evidence)
+
+    if any(scale_status(gray, grid, axis, vertical) == "conflict"
+           for vertical, axis in enumerate((table.x_axis, table.y_axis))):
+        return ImageCheck(state="unverified", reason="scale", **evidence)
+
+    if unmarked:
+        return ImageCheck(state="aligned", reason="markers", **evidence)
+
     unused = set(markers)
     missing = []
     ascending_y = ys[::-1]
@@ -173,6 +345,14 @@ def _verify(gray: np.ndarray, table: GraphTable, grid) -> ImageCheck:
             unused.remove(candidates[0])
         else:
             missing.append(i)
+    pieces = _joined(gray, bounds, markers)
+    if min((share for _, share in pieces), default=0) < .85:
+        # Weigh the pieces by length, because a flat pair can lie on a dark ruling.
+        seen = sum(length for length, _ in pieces)
+        bare = seen > .15*(right-left) and sum(n*share for n, share in pieces) < .3*seen
+        # Shadows can look like dots, so only call it unjoined when every dot is a reading.
+        reason = "unjoined" if bare and not missing and not unused else "ambiguous"
+        return ImageCheck(state="unverified", reason=reason, markers=markers, **evidence)
     return ImageCheck(state="suspicious" if missing or unused else "aligned", reason="markers",
                       markers=markers, unmatched_rows=missing, extra_markers=len(unused), **evidence)
 
@@ -188,7 +368,7 @@ def image_evidence(png: bytes, table: GraphTable, problems: list[str]):
     try:
         gray = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
         if gray is not None:
-            grid = detect_grid(gray)
+            grid = detect_grid(gray, ticks=True)
             return _verify(gray, table, grid), grid
     except (cv2.error, ValueError, ArithmeticError):
         log.exception("Could not verify graph pixels")

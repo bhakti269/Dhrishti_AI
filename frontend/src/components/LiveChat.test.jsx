@@ -210,10 +210,39 @@ it('uses opt-in intent routing, ignores late suggestions, and falls back to grou
 it('answers an addressed hands-free question without treating background words as a submission', async () => {
   await say('Stop listening')
   await act(async () => find('.hands .primary').click())
+  tutor.mockResolvedValueOnce({kind:'reading',reading_x:4,reply:'At 4 minutes the distance is 2 kilometres.',level:0})
   await say('Hey Drishti, what about four minutes?')
   expect(tutor.mock.lastCall[0].answer).toBe('what about four minutes?')
-  await say('When did the bus stop?')
-  expect(tutor).toHaveBeenCalledOnce()
+  // Still in conversation: a follow-up question needs no name, other talk is ignored.
+  await say('And at 7 minutes?')
+  expect(tutor).toHaveBeenCalledTimes(2)
+  await say('What is the distance at 2 minutes?')
+  expect(tutor).toHaveBeenCalledTimes(3)
+  await say('The bus stopped at seven')
+  await say('Can you get me a coffee')
+  expect(tutor).toHaveBeenCalledTimes(3)
+  // After a quiet minute it says once that it is resting, and needs its name again.
+  const resting = () => speech.filter(s => s.text.includes('I am still here')).length
+  await act(async () => vi.advanceTimersByTimeAsync(61000))
+  expect(resting()).toBe(1)
+  await say('What is the distance at 2 minutes?')
+  expect(tutor).toHaveBeenCalledTimes(3)
+  await say('Hey Drishti, what about four minutes?')
+  expect(tutor).toHaveBeenCalledTimes(4)
+  await act(async () => vi.advanceTimersByTimeAsync(61000))
+  expect(resting()).toBe(1)
+})
+
+it('does not count the time the app itself is speaking', async () => {
+  await say('Stop listening')
+  await act(async () => find('.hands .primary').click())
+  await say('Hey Drishti, describe graph')
+  speechSynthesis.speaking = true
+  await act(async () => vi.advanceTimersByTimeAsync(70000))
+  speechSynthesis.speaking = false
+  await act(async () => vi.advanceTimersByTimeAsync(20000))
+  await say('Play the graph')
+  expect(audio).toHaveBeenCalledOnce()
 })
 
 it('uses a verified tutor reading as the starting point for the next control', async () => {
@@ -491,4 +520,48 @@ it('keeps volume issues out of grading and accepts a direct lesson request', asy
   await say('Play the graph')
   expect(audio).toHaveBeenCalledOnce()
   expect(tutor).not.toHaveBeenCalled()
+})
+
+it.each(['Start a live chat', 'start chat', 'live chat'])('starts when a student says "%s"', async words => {
+  await say('Stop listening')
+  await act(async () => find('.hands .primary').click())
+  await say('Hey Drishti')
+  await say(words)
+  expect(find('.live-toggle').textContent).toContain('End live chat')
+})
+
+it.each(['Stop', 'and live chat', 'End chat'])('ends when a student says "%s", and voice control stays on', async words => {
+  await say('Stop listening')
+  await act(async () => find('.hands .primary').click())
+  await say('Hey Drishti, start live chat')
+  await say(words)
+  expect(find('.live-toggle').textContent).toContain('Start live chat')
+  expect(tutor).not.toHaveBeenCalled()
+  expect(speech.at(-1).text).toContain('Voice control is still on')
+  await say('Play the graph')
+  expect(audio).toHaveBeenCalledOnce()
+})
+
+it('pauses a playing graph before "stop" can end the chat', async () => {
+  vi.spyOn(AudioEngine.prototype, 'stop').mockReturnValue(2)
+  await say('Play the graph')
+  await say('Stop')
+  expect(find('.live-toggle').textContent).toContain('End live chat')
+  await say('Stop')
+  expect(find('.live-toggle').textContent).toContain('Start live chat')
+  // This chat was started with the button, so the microphone stays off.
+  expect(find('.hands .mic-off')).toBeNull()
+})
+
+it('goes quiet when a student says "stop" over the app voice', async () => {
+  tutor.mockImplementationOnce(async () => {
+    speechSynthesis.speaking = true
+    return { reply:'A long explanation', level:1 }
+  })
+  await say('Give me a random reading')
+  await act(async () => vi.advanceTimersByTimeAsync(700))
+  speechSynthesis.cancel.mockClear()
+  await say('Stop')
+  expect(speechSynthesis.cancel).toHaveBeenCalled()
+  expect(find('.live-toggle').textContent).toContain('End live chat')
 })
