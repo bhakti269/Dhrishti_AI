@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { mayContinue } from '../lib/conversation.js'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
@@ -12,7 +13,7 @@ const say = async transcript => {
   await act(async () => {
     current.onresult({ results: [Object.assign([{ transcript }], { isFinal:true })] })
     current.onend()
-    await vi.advanceTimersByTimeAsync(400)
+    await vi.advanceTimersByTimeAsync(mayContinue(transcript) ? 1900 : 400)
   })
 }
 beforeEach(async () => {

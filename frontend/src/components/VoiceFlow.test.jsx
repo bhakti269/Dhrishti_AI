@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { mayContinue } from '../lib/conversation.js'
 import { expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -34,7 +35,7 @@ it.each(['en', 'hi', 'kn'])('waits for consent, wakes, changes view, drafts with
     await act(async () => {
       current.onresult({results:[result]})
       current.onend()
-      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(mayContinue(phrase) ? 1900 : 400)
     })
   }
   try {
@@ -108,7 +109,7 @@ it('only resolves unfamiliar wake-window speech with consent and cancels stale r
     await act(async () => {
       current.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] })
       current.onend()
-      await vi.advanceTimersByTimeAsync(400)
+      await vi.advanceTimersByTimeAsync(mayContinue(transcript) ? 1900 : 400)
     })
   }
   try {

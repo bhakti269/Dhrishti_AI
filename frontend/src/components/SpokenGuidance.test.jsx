@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { mayContinue } from '../lib/conversation.js'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -174,6 +175,7 @@ it('writes down a spoken answer without sending it, and says what it heard', asy
     await act(async () => {
       now.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] })
       now.onend()
+      if (mayContinue(transcript)) { mic = null; await new Promise(done => setTimeout(done, 1600)) } // the app waits for more words
     })
   }
   const before = spoken.length
@@ -230,6 +232,7 @@ it.each([
     await act(async () => {
       now.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] })
       now.onend()
+      if (mayContinue(transcript)) { mic = null; await new Promise(done => setTimeout(done, 1600)) } // the app waits for more words
     })
   }
   await hear(openIt)
@@ -253,4 +256,30 @@ it('F twice starts hands-free even when F is the very first key', async () => {
   await press('f')
   expect(last()).toBe(VOICE.en.handsOn)
   expect(start).toHaveBeenCalled()
+})
+
+it('reads an answer back before sending it, even when it says “did not”', async () => {
+  vi.useFakeTimers()
+  let mic
+  vi.stubGlobal('SpeechRecognition', class { start() { mic = this } stop() { this.onend?.() } abort() {} })
+  vi.spyOn(api, 'lessons').mockResolvedValue([])
+  const tutor = vi.spyOn(api, 'tutorTurn').mockResolvedValue({ kind: 'hint', reply: 'Listen again.', level: 1 })
+  const host = document.body.appendChild(document.createElement('div')), root = createRoot(host)
+  const hear = (transcript) => act(async () => {
+    const now = mic
+    now.onresult({ results: [Object.assign([{ transcript }], { isFinal: true })] })
+    now.onend()
+    await vi.advanceTimersByTimeAsync(2500)
+  })
+  await act(async () => root.render(<App lang="en" studentChange={{ current: null }} health={{ tutor: 'gemini' }} />))
+  await act(async () => { host.querySelector('.hands .primary').click(); await vi.advanceTimersByTimeAsync(400) })
+  await hear('Hey Drishti')
+  await hear('the bus moved at a steady speed because the sound did not change')
+  expect(host.querySelector('#answer').value).toBe('the bus moved at a steady speed because the sound did not change')
+  expect(tutor).not.toHaveBeenCalled()
+  await hear('send my answer')
+  expect(tutor).toHaveBeenCalledOnce()
+  await act(async () => root.unmount())
+  host.remove()
+  vi.useRealTimers()
 })

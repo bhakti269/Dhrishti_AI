@@ -132,6 +132,8 @@ export function command(text, active) {
   const known = ACTIONS.get(spoken) || familiar.get(polite) ||
     (['play', 'stop', 'pause', 'resume', 'stop listening'].includes(polite) ? polite : null)
   if (known) return { ...found, action: known }
+  // A clear, whole request to send. Vague speech such as "send it" is not enough.
+  if (/^(?:send|submit) (?:my|the|this) answer$/.test(polite)) return { ...found, action: 'submit answer' }
   const lesson = lessonNumber(spoken)
   if (lesson) return { ...found, action: `open lesson ${lesson}` }
   // Speech services often add a small word: "open a lesson 2".
@@ -243,14 +245,18 @@ const plain = (text) => fold(text.replace(/[,.!?।]/g, ' '))
 const START_LIVE = [
   // The last word is often misheard, so "start live" with any one word is enough.
   /^(?:please )?(?:start|open|begin)(?: a| the)? (?:live|life|light)(?: [a-z]+)?$/,
+  // The first word too ("tati live chat"), unless it ends or refuses a chat.
+  /^(?!(?:end|ended|ending|and|an|in|stop|close|exit|finish|quit|no|not|is|leave)\b)[a-z]+ (?:live|life) chat$/,
   /^(?:please )?(?:(?:start|open|begin|turn on|switch on) )?(?:(?:a|the|my) )?(?:live|life|light) (?:chat|chart|chatting)(?: please| now)?$/,
   /^(?:please )?(?:start|open|begin)(?: a| the)? (?:chat|chatting)(?: please| now)?$/,
   /^(?:लाइव|लाईव|live) (?:चैट|chat)(?: (?:शुरू|चालू|स्टार्ट|start)(?: (?:करो|करें|कीजिए|करिए))?)?$/,
   /^(?:ಲೈವ್|live) (?:ಚಾಟ್|ಚ್ಯಾಟ್|chat)(?: (?:ಆರಂಭಿಸಿ|ಆರಂಭಿಸು|ಶುರು ಮಾಡಿ|ಶುರು ಮಾಡು|ಪ್ರಾರಂಭಿಸಿ|ಸ್ಟಾರ್ಟ್ ಮಾಡಿ))?$/,
 ].map((pattern) => new RegExp(fold(pattern.source), 'u'))
 const END_LIVE = [
-  // "End" is often heard as "and".
-  /^(?:please )?(?:end|and|an|stop|close|exit|finish|quit)(?: the| this| my)? (?:(?:live|life|light) (?:chat|chart)|chat)(?: please| now)?$/,
+  // During a chat, "India live chart" can only be a misheard request to end it.
+  /^(?!(?:start|open|begin|what|how|is|a|the|this|my|no|not)\b)[a-z]+ (?:live|life) (?:chat|chart)$/,
+  // "End" is often heard as "and" or "in".
+  /^(?:please )?(?:end|ended|ending|and|an|in|leave|stop|close|exit|finish|quit)(?: the| this| my)? (?:(?:live|life|light) (?:chat|chart)|chat)(?: please| now)?$/,
   /^(?:लाइव |लाईव |live )?(?:चैट|chat) (?:बंद|खत्म|समाप्त)(?: (?:करो|करें|कीजिए|कर दो))?$/,
   /^(?:ಲೈವ್ |live )?(?:ಚಾಟ್|ಚ್ಯಾಟ್|chat) (?:ನಿಲ್ಲಿಸಿ|ನಿಲ್ಲಿಸು|ಮುಗಿಸಿ|ಮುಚ್ಚಿ|ಬಂದ್ ಮಾಡಿ)$/,
 ].map((pattern) => new RegExp(fold(pattern.source), 'u'))
